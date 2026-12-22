@@ -89,14 +89,14 @@ void APuzzleCameraPawn::SetLookingAround(bool bEnabled)
 	bLookingAround = bEnabled;
 }
 
-TOptional<double> APuzzleCameraPawn::FindClearerYaw(TFunctionRef<int32(const FVector& ViewLocation)> CountHidden) const
+TOptional<double> APuzzleCameraPawn::FindClearerYaw(TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore) const
 {
 	TOptional<double> Best;
-	int32 Fewest = CountHidden(GetRestLocation(ViewYaw));
+	int32 Fewest = GetHiddenScore(GetRestLocation(ViewYaw));
 	for (const double Offset : {90.0, -90.0, 180.0})
 	{
 		const double Yaw = FRotator::NormalizeAxis(ViewYaw + Offset);
-		const int32 Hidden = CountHidden(GetRestLocation(Yaw));
+		const int32 Hidden = GetHiddenScore(GetRestLocation(Yaw));
 		if (Hidden < Fewest)
 		{
 			Fewest = Hidden;

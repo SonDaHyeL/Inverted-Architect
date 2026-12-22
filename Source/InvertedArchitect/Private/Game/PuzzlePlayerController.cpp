@@ -192,7 +192,7 @@ void APuzzlePlayerController::FaceHoles()
 
 TOptional<double> APuzzlePlayerController::FindYawToHoles() const
 {
-	return GetPawn<APuzzleCameraPawn>()->FindClearerYaw([this](const FVector& ViewLocation) { return Cube->CountHiddenSlots(ViewLocation); });
+	return GetPawn<APuzzleCameraPawn>()->FindClearerYaw([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); });
 }
 
 void APuzzlePlayerController::ShowHint(double CameraYawDegrees)
@@ -245,10 +245,13 @@ FText APuzzlePlayerController::GetNoticeText() const
 	}
 	const FText Notice = Cube->GetNotice();
 	const APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
-	if (Notice.IsEmpty() && CameraPawn && Cube->CountHiddenSlots(CameraPawn->GetViewLocation()) > 0)
+	const int32 HiddenScore = Notice.IsEmpty() && CameraPawn ? Cube->GetHiddenSlotScore(CameraPawn->GetViewLocation()) : 0;
+	const bool bCanFace = HiddenScore > 0 && FindYawToHoles().IsSet();
+	// 더 나은 쪽이 없을 때 조금 가려진 정도는 알리지 않는다.
+	if (bCanFace || HiddenScore >= 2)
 	{
-		return FindYawToHoles()
-			? LOCTEXT("HoleBehind", "구멍이 반대쪽에 있습니다. Space를 누르면 그쪽을 봅니다")
+		return bCanFace
+			? LOCTEXT("HoleBehind", "구멍이 가려져 있습니다. Space를 누르면 보이는 쪽으로 돌아갑니다")
 			: LOCTEXT("HoleBelow", "구멍이 아래를 보고 있습니다. 큐브를 굴려 보세요");
 	}	return Notice;
 }

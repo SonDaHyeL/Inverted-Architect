@@ -24,8 +24,8 @@ public:
 
 	void SetViewYaw(double YawDegrees) { ViewYaw = YawDegrees; }
 
-	/** 지금보다 CountHidden이 가장 작아지는 방향. 더 나은 방향이 없으면 비어 있다. */
-	TOptional<double> FindClearerYaw(TFunctionRef<int32(const FVector& ViewLocation)> CountHidden) const;
+	/** 지금보다 GetHiddenScore가 가장 작아지는 방향. 더 나은 방향이 없으면 비어 있다. */
+	TOptional<double> FindClearerYaw(TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore) const;
 
 	/** 조작 키의 기준 방향. 둘러보는 동안에는 바뀌지 않는다. */
 	double GetControlYaw() const { return ViewYaw; }

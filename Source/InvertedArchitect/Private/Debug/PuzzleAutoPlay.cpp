@@ -20,7 +20,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
  * 지금 상태에서 가장 짧은 답을 찾아 끝까지 푼다. Play의 지시로 solve를 써도 된다.
  *
  * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 알맞은 키를 찾아 누른다.
- * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, shot 은 화면 저장, quit 은 종료.
+ * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, wait=초 는 기다리기, shot 은 화면 저장, quit 은 종료.
  */
 class FPuzzleAutoPlay
 {
@@ -90,6 +90,10 @@ private:
 		else if (Token.StartsWith(TEXT("key=")))
 		{
 			Press(*Player, FKey(*Token.RightChop(4)));
+		}
+		else if (Token.StartsWith(TEXT("wait=")))
+		{
+			Wait = FCString::Atof(*Token.RightChop(5));
 		}
 		else if (Token.StartsWith(TEXT("down=")))
 		{
