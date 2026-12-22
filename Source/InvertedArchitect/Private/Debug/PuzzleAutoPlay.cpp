@@ -1,26 +1,30 @@
 #include "Containers/Ticker.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Game/GravityCubeManager.h"
 #include "Game/PuzzleCameraPawn.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "Puzzle/PuzzleSolver.h"
 #include "UnrealClient.h"
+#include "Widgets/SViewport.h"
 
 #if !UE_BUILD_SHIPPING
 
 DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
 
 /**
- * 실제 키 입력으로 퍼즐을 자동 진행한다. 화면 확인과 영상 촬영에 쓴다.
+ * 퍼즐을 자동으로 진행한다. 화면 확인과 영상 촬영에 쓴다.
  *   Architect.Play c-X c-Z c+Y g+Y g+X
  *   Architect.Solve
  * 지금 상태에서 가장 짧은 답을 찾아 끝까지 푼다. Play의 지시로 solve를 써도 된다.
  *
- * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 알맞은 키를 찾아 누른다.
- * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, wait=초 는 기다리기, shot 은 화면 저장, quit 은 종료.
+ * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 돌린다.
+ * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, wait=초 는 기다리기,
+ * grab=X:Y 는 화면의 그 픽셀을 왼쪽 버튼으로 잡기, drag=X:Y 는 거기까지 끌기, drop 은 놓기, shot 은 화면 저장, quit 은 종료.
  */
 class FPuzzleAutoPlay
 {
@@ -50,8 +54,14 @@ private:
 			return World != nullptr;
 		}
 
+		if (bGrabbing)
+		{
+			// 실제 커서가 끼어들지 않도록 매 프레임 위치를 다시 알린다.
+			Hand = FMath::Vector2DInterpConstantTo(Hand, HandTarget, DeltaTime, 600.f);
+			SendMouse(*World, EKeys::Invalid);
+		}
 		Wait -= DeltaTime;
-		if (Wait > 0 || !Cube->IsIdle())
+		if (Wait > 0 || (bGrabbing ? Hand != HandTarget : !Cube->IsIdle()))
 		{
 			return true;
 		}
@@ -104,17 +114,32 @@ private:
 			Send(*Player, FKey(*Token.RightChop(3)), IE_Released, 0);
 			Wait = 1.f;
 		}
+		else if (Token.StartsWith(TEXT("grab=")))
+		{
+			Hand = HandTarget = ParsePoint(Token.RightChop(5));
+			SendMouse(*World, EKeys::Invalid);
+			bGrabbing = true;
+			SendMouse(*World, EKeys::LeftMouseButton);
+		}
+		else if (Token.StartsWith(TEXT("drag=")))
+		{
+			HandTarget = ParsePoint(Token.RightChop(5));
+		}
+		else if (Token == TEXT("drop"))
+		{
+			bGrabbing = false;
+			SendMouse(*World, EKeys::LeftMouseButton);
+		}
 		else if (Token.StartsWith(TEXT("mouse=")))
 		{
-			FString X, Y;
-			Token.RightChop(6).Split(TEXT(":"), &X, &Y);
-			Send(*Player, EKeys::MouseX, IE_Axis, FCString::Atof(*X));
-			Send(*Player, EKeys::MouseY, IE_Axis, FCString::Atof(*Y));
+			const FVector2D Delta = ParsePoint(Token.RightChop(6));
+			Send(*Player, EKeys::MouseX, IE_Axis, Delta.X);
+			Send(*Player, EKeys::MouseY, IE_Axis, Delta.Y);
 			Wait = 0.5f;
 		}
 		else
 		{
-			PressTurnToward(*Player, *Cube, Camera->GetControlYaw(), Token);
+			TurnToward(*Cube, Camera->GetControlYaw(), Token);
 		}
 		return true;
 	}
@@ -141,7 +166,7 @@ private:
 		Tokens.Insert(TEXT("solve"), At);
 	}
 
-	void PressTurnToward(APlayerController& Player, const AGravityCubeManager& Cube, double Yaw, const FString& Token)
+	static void TurnToward(AGravityCubeManager& Cube, double Yaw, const FString& Token)
 	{
 		const int32 Dir = MakeArrayView(DirNames).IndexOfByPredicate([&Token](const TCHAR* Name) { return Token.RightChop(1) == Name; });
 		const bool bBias = Token.StartsWith(TEXT("g"));
@@ -150,16 +175,11 @@ private:
 			const FPuzzleMove Move{bBias ? EPuzzleMoveKind::RotateBias : EPuzzleMoveKind::RotateCube, static_cast<EPuzzleDir>(Dir)};
 			if (const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move, Cube.GetSession().GetState().BiasDir, Cube.GetCubeRotation(), Yaw))
 			{
-				if (bBias)
-				{
-					Press(Player, EKeys::LeftShift);
-				}
-				const FKey Keys[] = {EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::Q, EKeys::E};	// EPuzzleTurn 순서
-				Press(Player, Keys[static_cast<int32>(Turn.GetValue())]);
+				Cube.RequestTurn(Turn.GetValue(), bBias, Yaw);
 				return;
 			}
 		}
-		UE_LOG(LogPuzzleAutoPlay, Error, TEXT("No key performs %s"), *Token);
+		UE_LOG(LogPuzzleAutoPlay, Error, TEXT("No turn performs %s"), *Token);
 	}
 
 	void Press(APlayerController& Player, const FKey& Key)
@@ -172,6 +192,44 @@ private:
 	static void Send(APlayerController& Player, const FKey& Key, EInputEvent Event, float Amount)
 	{
 		Player.InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, Event, Amount, false, FPlatformTime::Cycles64()));
+	}
+
+	static FVector2D ParsePoint(const FString& Text)
+	{
+		FString X, Y;
+		Text.Split(TEXT(":"), &X, &Y);
+		return FVector2D(FCString::Atof(*X), FCString::Atof(*Y));
+	}
+
+	/** Button이 있으면 bGrabbing에 맞춰 누르거나 떼고, 없으면 움직이기만 한다. 진짜 마우스와 같은 길로 보낸다. */
+	void SendMouse(const UWorld& World, const FKey& Button)
+	{
+		const UGameViewportClient* Client = World.GetGameViewport();
+		const TSharedPtr<SViewport> Viewport = Client ? Client->GetGameViewportWidget() : nullptr;
+		if (!Viewport)
+		{
+			return;
+		}
+		const FVector2D Position = FVector2D(Viewport->GetCachedGeometry().GetAbsolutePosition()) + Hand;
+		TSet<FKey> Pressed;
+		if (bGrabbing)
+		{
+			Pressed.Add(EKeys::LeftMouseButton);
+		}
+		const FPointerEvent Event(0, Position, Position, Pressed, Button, 0, FModifierKeysState());
+		FSlateApplication& Slate = FSlateApplication::Get();
+		if (!Button.IsValid())
+		{
+			Slate.ProcessMouseMoveEvent(Event);
+		}
+		else if (bGrabbing)
+		{
+			Slate.ProcessMouseButtonDownEvent(nullptr, Event);
+		}
+		else
+		{
+			Slate.ProcessMouseButtonUpEvent(Event);
+		}
 	}
 
 	void LogState(const AGravityCubeManager& Cube, double ViewYaw)
@@ -189,11 +247,14 @@ private:
 	FString LastKeys;
 	int32 Next = 0;
 	float Wait = 1.f;
+	FVector2D Hand = FVector2D::ZeroVector;
+	FVector2D HandTarget = FVector2D::ZeroVector;
+	bool bGrabbing = false;
 };
 
 static FAutoConsoleCommandWithWorldAndArgs GPuzzleAutoPlayCommand(
 	TEXT("Architect.Play"),
-	TEXT("실제 키 입력으로 퍼즐을 자동 진행한다. 예: Architect.Play c-X c-Z g+Y shot"),
+	TEXT("퍼즐을 자동으로 진행한다. 예: Architect.Play c-X c-Z g+Y shot"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FPuzzleAutoPlay::Start));
 
 static FAutoConsoleCommandWithWorldAndArgs GPuzzleSolveCommand(

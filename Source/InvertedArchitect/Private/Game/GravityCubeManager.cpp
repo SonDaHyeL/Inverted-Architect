@@ -20,6 +20,7 @@ namespace
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
 	constexpr float ClearSpinSpeed = 20.f;		// 도/초
 	constexpr float AppearSeconds = 0.25f;
+	constexpr double DragCommitDegrees = 20.0;	// 이보다 덜 돌리고 놓으면 제자리로 돌아간다.
 	constexpr float LatchPoint = 0.75f;		// 회전 시간 중 딱 걸리는 시점
 	constexpr float ClearStart = 0.4f;
 	constexpr float ClearInterval = 0.2f;
@@ -252,6 +253,91 @@ void AGravityCubeManager::RequestReset()
 	Request({ERequestType::Reset});
 }
 
+bool AGravityCubeManager::BeginDrag(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees)
+{
+	if (!IsIdle() || Session.IsCleared())
+	{
+		return false;
+	}
+	NoticeUntil = 0;
+	if (bTurnBias && !CheckBiasUnlocked())
+	{
+		return false;
+	}
+	Drag = {ERequestType::Turn, Turn, bTurnBias, CameraYawDegrees};
+	DragAngle = 0;
+	TurnStart = CubeRotation;
+	BiasStart = BiasRotation;
+	Stage = EStage::Dragging;
+	return true;
+}
+
+void AGravityCubeManager::SetDragAngle(double Degrees)
+{
+	if (Stage != EStage::Dragging)
+	{
+		return;
+	}
+	DragAngle = FMath::Clamp(Degrees, -90.0, 90.0);
+	const FVector Axis = FPuzzleOrientation::MakeTurn(Drag.Turn, Drag.CameraYawDegrees).GetRotationAxis();
+	const FQuat Turned(Axis, FMath::DegreesToRadians(DragAngle));
+	if (Drag.bTurnBias)
+	{
+		BiasRotation = TurnStart.Inverse() * Turned * TurnStart * BiasStart;	// 편향 자세는 큐브 기준이다.
+	}
+	else
+	{
+		CubeRotation = Turned * TurnStart;
+	}
+}
+
+void AGravityCubeManager::EndDrag()
+{
+	if (Stage != EStage::Dragging)
+	{
+		return;
+	}
+	Stage = EStage::Idle;
+	if (FMath::Abs(DragAngle) >= DragCommitDegrees)
+	{
+		if (DragAngle < 0)
+		{
+			Drag.Turn = FPuzzleOrientation::Opposite(Drag.Turn);
+		}
+		CubeRotation = TurnStart;
+		BiasRotation = BiasStart;
+		Execute(Drag);
+		if (Stage == EStage::Turning)
+		{
+			TurnProgress = FMath::Abs(DragAngle) / 90.0;
+			StageDuration = TurnSeconds * FMath::Lerp(1.f, 0.4f, TurnProgress);
+		}
+		return;
+	}
+	Events.Reset();
+	NextEvent = 0;
+	TurnDelta = TurnStart * CubeRotation.Inverse();
+	BiasDelta = BiasStart * BiasRotation.Inverse();
+	StartTurning(RestoreSeconds);
+}
+
+bool AGravityCubeManager::TraceCube(const FVector& Origin, const FVector& Direction, FVector& OutPoint, FVector& OutNormal) const
+{
+	const FVector Half(Session.GetLevel().GridSize * CellSize * 0.5);
+	float Time = 0;
+	return FMath::LineExtentBoxIntersection(FBox(GetActorLocation() - Half, GetActorLocation() + Half), Origin, Origin + Direction * 10000.0, FVector::ZeroVector, OutPoint, OutNormal, Time);
+}
+
+bool AGravityCubeManager::CheckBiasUnlocked()
+{
+	if (Session.GetState().CurrentPhase >= Session.GetLevel().BiasUnlockPhase)
+	{
+		return true;
+	}
+	ShowNotice(LOCTEXT("BiasLocked", "중력 회전은 3단계부터 쓸 수 있습니다"));
+	return false;
+}
+
 void AGravityCubeManager::Request(const FRequest& NewRequest)
 {
 	if (Stage == EStage::Idle)
@@ -299,9 +385,8 @@ void AGravityCubeManager::ExecuteTurn(const FRequest& NewRequest)
 
 	if (NewRequest.bTurnBias)
 	{
-		if (State.CurrentPhase < Session.GetLevel().BiasUnlockPhase)
+		if (!CheckBiasUnlocked())
 		{
-			ShowNotice(LOCTEXT("BiasLocked", "중력 회전은 3단계부터 쓸 수 있습니다"));
 			return;
 		}
 		const FVector OldLocal = DirVector(State.BiasDir);
@@ -351,6 +436,7 @@ void AGravityCubeManager::StartTurning(float Duration)
 	bLatched = false;
 	StageTime = 0;
 	StageDuration = Duration;
+	TurnProgress = 0;
 	TurnStart = CubeRotation;
 	BiasStart = BiasRotation;
 	CellsStart = ShownCells;
@@ -435,10 +521,13 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 		}
 		break;
 
+	case EStage::Dragging:
+		break;
+
 	case EStage::Turning:
 	{
 		const float Time = FMath::Min(StageTime / StageDuration, 1.f);
-		const float Alpha = LatchCurve(Time);
+		const float Alpha = FMath::Lerp(TurnProgress, 1.f, LatchCurve(Time));
 		if (!bLatched && Time >= LatchPoint)
 		{
 			bLatched = true;
