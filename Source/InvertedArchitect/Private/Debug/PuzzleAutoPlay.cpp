@@ -150,7 +150,7 @@ private:
 				{
 					Press(Player, EKeys::LeftShift);
 				}
-				const FKey Keys[] = {EKeys::W, EKeys::S, EKeys::Q, EKeys::E, EKeys::A, EKeys::D};	// EPuzzleTurn 순서
+				const FKey Keys[] = {EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::Q, EKeys::E};	// EPuzzleTurn 순서
 				Press(Player, Keys[static_cast<int32>(Turn.GetValue())]);
 				return;
 			}

@@ -18,10 +18,10 @@ namespace
 	const TPair<FKey, EPuzzleTurn> TurnKeys[] = {
 		{EKeys::W, EPuzzleTurn::RollForward},
 		{EKeys::S, EPuzzleTurn::RollBack},
-		{EKeys::Q, EPuzzleTurn::RollLeft},
-		{EKeys::E, EPuzzleTurn::RollRight},
-		{EKeys::A, EPuzzleTurn::TurnLeft},
-		{EKeys::D, EPuzzleTurn::TurnRight}
+		{EKeys::A, EPuzzleTurn::RollLeft},
+		{EKeys::D, EPuzzleTurn::RollRight},
+		{EKeys::Q, EPuzzleTurn::TurnLeft},
+		{EKeys::E, EPuzzleTurn::TurnRight}
 	};
 }
 
@@ -49,7 +49,7 @@ void APuzzlePlayerController::BeginPlay()
 	Phase->SetText(MakeAttributeUObject(this, &APuzzlePlayerController::GetPhaseText));
 	NoticeText->SetText(MakeAttributeUObject(this, &APuzzlePlayerController::GetNoticeText));
 	Help->SetText(LOCTEXT("Help",
-		"W S Q E  큐브 굴리기\nA D  큐브 돌려 보기\nShift + 회전 키  중력 돌리기\n\n"
+		"W A S D  큐브 굴리기\nQ E  제자리에서 돌려 보기 (부품은 그대로)\nShift + 회전 키  중력 돌리기\n\n"
 		"우클릭 드래그  둘러보기 (놓으면 돌아옴)\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터\n\nH  힌트"));
 
 	const TSharedRef<SOverlay> Labels = SNew(SOverlay);
@@ -213,7 +213,7 @@ FText APuzzlePlayerController::GetNoticeText() const
 	const FText Notice = Cube->GetNotice();
 	if (Notice.IsEmpty() && PlayerCameraManager && Cube->HasHiddenSlot(PlayerCameraManager->GetCameraLocation()))
 	{
-		return LOCTEXT("HiddenSlot", "구멍이 뒤쪽이나 아래쪽에 있습니다. A D로 큐브를 돌리거나 우클릭 드래그로 둘러보세요");
+		return LOCTEXT("HiddenSlot", "구멍이 뒤쪽이나 아래쪽에 있습니다. Q E로 큐브를 돌리거나 우클릭 드래그로 둘러보세요");
 	}
 	return Notice;
 }
