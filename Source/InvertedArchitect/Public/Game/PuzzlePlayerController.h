@@ -7,7 +7,7 @@
 class AGravityCubeManager;
 class STextBlock;
 
-/** 키보드와 마우스 입력을 큐브 조작과 시점 이동으로 바꾼다. */
+/** 마우스와 키보드 입력을 큐브 조작과 시점 이동으로 바꾼다. */
 UCLASS()
 class INVERTEDARCHITECT_API APuzzlePlayerController : public APlayerController
 {
@@ -31,8 +31,8 @@ private:
 	void FaceHoles();
 	TOptional<double> FindYawToHoles() const;
 
-	/** 누르면 굴러갈 쪽이나 화살표가 향할 면에 키 글자를 띄운다. */
-	void UpdateKeyLabels(bool bTurnBias, double CameraYawDegrees);
+	/** 힌트가 보이는 동안 끌어야 할 쪽에 표시를 띄운다. */
+	void UpdateHintMarker();
 	FText GetPhaseText() const;
 	FText GetNoticeText() const;
 
@@ -42,7 +42,9 @@ private:
 	/** 시점을 맞춰 준 마지막 단계. */
 	int32 FacedPhase = INDEX_NONE;
 
-	/** 힌트를 보여줄 때의 시점과, 그 뒤로 조작이 없었는지. */
+	/** 힌트로 알려준 회전과 그때의 시점. 조작하면 bHintShown이 꺼진다. */
+	EPuzzleTurn HintTurn = EPuzzleTurn::RollForward;
+	bool bHintBias = false;
 	double HintYaw = 0;
 	bool bHintShown = false;
 
@@ -55,5 +57,5 @@ private:
 	TOptional<FPuzzleDragTurn> GrabTurn;
 
 	TSharedPtr<SWidget> Hud;
-	TArray<TSharedRef<STextBlock>> KeyLabels;
+	TSharedPtr<STextBlock> HintMarker;
 };

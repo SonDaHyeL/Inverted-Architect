@@ -16,15 +16,6 @@ namespace
 	constexpr float OrbitDegreesPerUnit = 2.5f;
 	constexpr double GrabDeadZone = 10.0;		// 이만큼 끌어야 돌릴 방향을 정한다 (픽셀).
 	constexpr double MinPixelsPerRadian = 100.0;	// 비스듬히 보이는 면에서 너무 빨리 돌지 않게 한다.
-
-	const TPair<FKey, EPuzzleTurn> TurnKeys[] = {
-		{EKeys::W, EPuzzleTurn::RollForward},
-		{EKeys::S, EPuzzleTurn::RollBack},
-		{EKeys::A, EPuzzleTurn::RollLeft},
-		{EKeys::D, EPuzzleTurn::RollRight},
-		{EKeys::Q, EPuzzleTurn::TurnLeft},
-		{EKeys::E, EPuzzleTurn::TurnRight}
-	};
 }
 
 void APuzzlePlayerController::BeginPlay()
@@ -52,21 +43,15 @@ void APuzzlePlayerController::BeginPlay()
 	NoticeText->SetText(MakeAttributeUObject(this, &APuzzlePlayerController::GetNoticeText));
 	Help->SetText(LOCTEXT("Help",
 		"큐브를 잡고 끌기  큐브 돌리기\nShift + 끌기  중력 돌리기\n\n"
-		"W A S D  큐브 굴리기\nQ E  제자리에서 돌려 보기 (부품은 그대로)\nShift + 회전 키  중력 돌리기\n\n"
 		"Space  구멍 쪽 보기\n우클릭 드래그  시점 돌리기\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터\n\nH  힌트"));
 
-	const TSharedRef<SOverlay> Labels = SNew(SOverlay);
-	for (const TPair<FKey, EPuzzleTurn>& Entry : TurnKeys)
-	{
-		const TSharedRef<STextBlock> Label = MakeText(26);
-		FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", 26);
-		Font.OutlineSettings.OutlineSize = 2;
-		Label->SetFont(Font);
-		Label->SetText(Entry.Key.GetDisplayName());
-		Label->SetVisibility(EVisibility::Hidden);
-		KeyLabels.Add(Label);
-		Labels->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top)[Label];
-	}
+	const TSharedRef<STextBlock> Marker = MakeText(26);
+	FSlateFontInfo MarkerFont = FCoreStyle::GetDefaultFontStyle("Bold", 26);
+	MarkerFont.OutlineSettings.OutlineSize = 2;
+	Marker->SetFont(MarkerFont);
+	Marker->SetText(LOCTEXT("HintMarker", "이쪽"));
+	Marker->SetVisibility(EVisibility::Hidden);
+	HintMarker = Marker;
 
 	// 배경이 밝은 곳에서도 글자가 읽히게 어두운 판을 깐다.
 	const auto OnPanel = [](const TSharedRef<STextBlock>& Text)
@@ -78,7 +63,7 @@ void APuzzlePlayerController::BeginPlay()
 	};
 	Hud = SNew(SOverlay)
 		.Visibility(EVisibility::HitTestInvisible)
-		+ SOverlay::Slot()[Labels]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)[Marker]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(16)[OnPanel(Phase)]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24, 110)[NoticeText]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(16)[OnPanel(Help)];
@@ -96,7 +81,7 @@ void APuzzlePlayerController::EndPlay(const EEndPlayReason::Type Reason)
 		Viewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
 	}
 	Hud.Reset();
-	KeyLabels.Reset();
+	HintMarker.Reset();
 	Super::EndPlay(Reason);
 }
 
@@ -143,19 +128,11 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	const double ControlYaw = CameraPawn->GetControlYaw();
 	if (bHintShown && ControlYaw != HintYaw && !Cube->GetNotice().IsEmpty())
 	{
-		// 시점이 바뀌면 힌트의 키도 달라진다.
+		// 시점이 바뀌면 같은 수라도 회전의 이름이 달라진다.
 		ShowHint(ControlYaw);
 	}
 	UpdateGrab(bShift, ControlYaw);
 	Cube->SetBiasPreview(Cube->IsDragging() ? bGrabBias : bShift);
-	for (const TPair<FKey, EPuzzleTurn>& Entry : TurnKeys)
-	{
-		if (WasInputKeyJustPressed(Entry.Key))
-		{
-			bHintShown = false;
-			Cube->RequestTurn(Entry.Value, bShift, ControlYaw);
-		}
-	}
 	if (WasInputKeyJustPressed(EKeys::Z))
 	{
 		bHintShown = false;
@@ -170,7 +147,7 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	{
 		ShowHint(ControlYaw);
 	}
-	UpdateKeyLabels(bShift, ControlYaw);
+	UpdateHintMarker();
 }
 
 void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees)
@@ -209,6 +186,7 @@ void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees
 		}
 		if (bGrabBias && !Cube->CheckBiasUnlocked())
 		{
+			bHintShown = false;
 			bGrabbed = false;
 			return;
 		}
@@ -250,25 +228,22 @@ void APuzzlePlayerController::Grab(const FVector2D& Mouse, bool bTurnBias)
 	GrabPoint = Point - Cube->GetActorLocation();
 }
 
-void APuzzlePlayerController::UpdateKeyLabels(bool bTurnBias, double CameraYawDegrees)
+void APuzzlePlayerController::UpdateHintMarker()
 {
 	if (!Hud)
 	{
 		return;
 	}
-	const float Scale = FMath::Max(Hud->GetCachedGeometry().Scale, UE_KINDA_SMALL_NUMBER);
-	for (int32 Index = 0; Index < KeyLabels.Num(); ++Index)
+	const TOptional<FVector> Target = bHintShown && !Cube->IsDragging() && !Cube->GetNotice().IsEmpty()
+		? Cube->GetTurnTarget(HintTurn, bHintBias, HintYaw) : TOptional<FVector>();
+	FVector2D Screen;
+	const bool bShow = Target && ProjectWorldLocationToScreen(Target.GetValue(), Screen, true);
+	HintMarker->SetVisibility(bShow ? EVisibility::HitTestInvisible : EVisibility::Hidden);
+	if (bShow)
 	{
-		STextBlock& Label = *KeyLabels[Index];
-		const TOptional<FVector> Target = Cube->GetTurnTarget(TurnKeys[Index].Value, bTurnBias, CameraYawDegrees);
-		FVector2D Screen;
-		const bool bShow = !Cube->IsDragging() && Target && ProjectWorldLocationToScreen(Target.GetValue(), Screen, true);
-		Label.SetVisibility(bShow ? EVisibility::HitTestInvisible : EVisibility::Hidden);
-		if (bShow)
-		{
-			Label.SetColorAndOpacity(bTurnBias ? FLinearColor(0.15f, 0.55f, 1.f) : FLinearColor(1.f, 0.7f, 0.15f));
-			Label.SetRenderTransform(FSlateRenderTransform(FVector2f(Screen) / Scale - FVector2f(Label.GetDesiredSize()) * 0.5f));
-		}
+		const float Scale = FMath::Max(Hud->GetCachedGeometry().Scale, UE_KINDA_SMALL_NUMBER);
+		HintMarker->SetColorAndOpacity(bHintBias ? FLinearColor(0.15f, 0.55f, 1.f) : FLinearColor(1.f, 0.7f, 0.15f));
+		HintMarker->SetRenderTransform(FSlateRenderTransform(FVector2f(Screen) / Scale - FVector2f(HintMarker->GetDesiredSize()) * 0.5f));
 	}
 }
 
@@ -293,18 +268,17 @@ void APuzzlePlayerController::ShowHint(double CameraYawDegrees)
 		return;
 	}
 	const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move.GetValue(), Cube->GetSession().GetState().BiasDir, Cube->GetCubeRotation(), CameraYawDegrees);
-	for (const TPair<FKey, EPuzzleTurn>& Entry : TurnKeys)
+	if (!Turn)
 	{
-		if (Turn == Entry.Value)
-		{
-			HintYaw = CameraYawDegrees;
-			bHintShown = true;
-			const FText Key = Entry.Key.GetDisplayName();
-			Cube->ShowNotice(Move->Kind == EPuzzleMoveKind::RotateBias
-				? FText::Format(LOCTEXT("HintBias", "힌트: Shift + {0}  (화살표를 {0} 쪽으로 끌어도 됩니다)"), Key)
-				: FText::Format(LOCTEXT("HintCube", "힌트: {0}  (윗면을 {0} 쪽으로 끌어도 됩니다)"), Key));
-		}
+		return;
 	}
+	HintTurn = Turn.GetValue();
+	HintYaw = CameraYawDegrees;
+	bHintBias = Move->Kind == EPuzzleMoveKind::RotateBias;
+	bHintShown = true;
+	Cube->ShowNotice(bHintBias
+		? LOCTEXT("HintBias", "힌트: Shift를 누르고, 화살표가 '이쪽'을 향하게 끌어 보세요")
+		: LOCTEXT("HintCube", "힌트: 큐브 윗면을 '이쪽'으로 끌어 보세요"));
 }
 
 FText APuzzlePlayerController::GetPhaseText() const
@@ -318,7 +292,7 @@ FText APuzzlePlayerController::GetPhaseText() const
 	const FText Goals[] = {
 		LOCTEXT("Goal1", "구멍이 위를 보게 큐브를 굴려 노란 부품을 떨어뜨리세요"),
 		LOCTEXT("Goal2", "회색 돌기에 걸어 구멍 앞에 세운 다음 넣으세요"),
-		LOCTEXT("Goal3", "Shift를 누르고 회전하면 파란 부품만 화살표 쪽으로 움직입니다"),
+		LOCTEXT("Goal3", "Shift를 누르고 끌면 파란 부품만 화살표 쪽으로 움직입니다"),
 		LOCTEXT("Goal4", "노란 부품과 파란 부품을 같은 색 구멍에 각각 넣으세요"),
 		LOCTEXT("Goal5", "노란 블록은 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요")
 	};

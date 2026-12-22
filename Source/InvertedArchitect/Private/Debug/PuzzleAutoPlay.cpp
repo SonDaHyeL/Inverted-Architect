@@ -17,12 +17,12 @@
 DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
 
 /**
- * 실제 키 입력으로 퍼즐을 자동 진행한다. 화면 확인과 영상 촬영에 쓴다.
+ * 퍼즐을 자동으로 진행한다. 화면 확인과 영상 촬영에 쓴다.
  *   Architect.Play c-X c-Z c+Y g+Y g+X
  *   Architect.Solve
  * 지금 상태에서 가장 짧은 답을 찾아 끝까지 푼다. Play의 지시로 solve를 써도 된다.
  *
- * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 알맞은 키를 찾아 누른다.
+ * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 돌린다.
  * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, wait=초 는 기다리기,
  * grab=X:Y 는 화면의 그 픽셀을 왼쪽 버튼으로 잡기, drag=X:Y 는 거기까지 끌기, drop 은 놓기, shot 은 화면 저장, quit 은 종료.
  */
@@ -139,7 +139,7 @@ private:
 		}
 		else
 		{
-			PressTurnToward(*Player, *Cube, Camera->GetControlYaw(), Token);
+			TurnToward(*Cube, Camera->GetControlYaw(), Token);
 		}
 		return true;
 	}
@@ -166,7 +166,7 @@ private:
 		Tokens.Insert(TEXT("solve"), At);
 	}
 
-	void PressTurnToward(APlayerController& Player, const AGravityCubeManager& Cube, double Yaw, const FString& Token)
+	static void TurnToward(AGravityCubeManager& Cube, double Yaw, const FString& Token)
 	{
 		const int32 Dir = MakeArrayView(DirNames).IndexOfByPredicate([&Token](const TCHAR* Name) { return Token.RightChop(1) == Name; });
 		const bool bBias = Token.StartsWith(TEXT("g"));
@@ -175,16 +175,11 @@ private:
 			const FPuzzleMove Move{bBias ? EPuzzleMoveKind::RotateBias : EPuzzleMoveKind::RotateCube, static_cast<EPuzzleDir>(Dir)};
 			if (const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move, Cube.GetSession().GetState().BiasDir, Cube.GetCubeRotation(), Yaw))
 			{
-				if (bBias)
-				{
-					Press(Player, EKeys::LeftShift);
-				}
-				const FKey Keys[] = {EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::Q, EKeys::E};	// EPuzzleTurn 순서
-				Press(Player, Keys[static_cast<int32>(Turn.GetValue())]);
+				Cube.RequestTurn(Turn.GetValue(), bBias, Yaw);
 				return;
 			}
 		}
-		UE_LOG(LogPuzzleAutoPlay, Error, TEXT("No key performs %s"), *Token);
+		UE_LOG(LogPuzzleAutoPlay, Error, TEXT("No turn performs %s"), *Token);
 	}
 
 	void Press(APlayerController& Player, const FKey& Key)
@@ -259,7 +254,7 @@ private:
 
 static FAutoConsoleCommandWithWorldAndArgs GPuzzleAutoPlayCommand(
 	TEXT("Architect.Play"),
-	TEXT("실제 키 입력으로 퍼즐을 자동 진행한다. 예: Architect.Play c-X c-Z g+Y shot"),
+	TEXT("퍼즐을 자동으로 진행한다. 예: Architect.Play c-X c-Z g+Y shot"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FPuzzleAutoPlay::Start));
 
 static FAutoConsoleCommandWithWorldAndArgs GPuzzleSolveCommand(
