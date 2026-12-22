@@ -1,0 +1,57 @@
+# 언리얼 엔진: 다시 만들 수 있는 폴더 (플러그인 안쪽 포함)
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# 패키징 결과물. 아이콘 같은 플랫폼 설정 파일은 Build/에 남겨 커밋한다.
+/Build/*/*
+!/Build/*/*.ico
+!/Build/*/*.png
+!/Build/*/Resources/
+/Packaged/
+/Releases/
+*.pak
+*.ucas
+*.utoc
+
+# 에디터가 만드는 개인용 콘텐츠
+/Content/Developers/
+/Content/__ExternalActors__/Developers/
+/Content/__ExternalObjects__/Developers/
+
+# Visual Studio: .uproject에서 다시 생성한다
+.vs/
+*.sln
+*.slnx
+*.suo
+*.user
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.vcxproj
+*.vcxproj.filters
+.vsconfig
+
+# Rider / VS Code
+.idea/
+.vscode/
+*.code-workspace
+.ignore
+
+# 백업과 임시 파일
+*.tmp
+*.bak
+*.blend1
+*~
+
+# 운영체제
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 비밀 정보
+.env
+*.pfx
+*.keystore

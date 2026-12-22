@@ -1,0 +1,112 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/** 큐브 기준 6방향. 같은 축의 두 방향은 이웃한 값이다. */
+enum class EPuzzleDir : uint8
+{
+	PosX, NegX,
+	PosY, NegY,
+	PosZ, NegZ
+};
+
+inline constexpr EPuzzleDir AllPuzzleDirs[] = {
+	EPuzzleDir::PosX, EPuzzleDir::NegX,
+	EPuzzleDir::PosY, EPuzzleDir::NegY,
+	EPuzzleDir::PosZ, EPuzzleDir::NegZ
+};
+
+INVERTEDARCHITECT_API FIntVector PuzzleDirToVector(EPuzzleDir Dir);
+
+/** 두 방향이 직각이면 true. 한 번의 90도 회전으로 갈 수 있는 관계다. */
+constexpr bool ArePerpendicular(EPuzzleDir A, EPuzzleDir B)
+{
+	return (static_cast<uint8>(A) / 2) != (static_cast<uint8>(B) / 2);
+}
+
+enum class EPuzzleGravity : uint8
+{
+	Normal,	// 공방 바닥 쪽으로 떨어진다. 큐브 회전에 반응한다.
+	Biased	// 큐브에 붙은 편향 화살표 쪽으로 떨어진다. 중력 회전에 반응한다.
+};
+
+enum class EPuzzleMoveKind : uint8
+{
+	RotateCube,
+	RotateBias
+};
+
+/**
+ * 조작 한 번. 회전축 대신 회전 뒤의 방향으로 표현한다.
+ * RotateCube는 새 바닥 면, RotateBias는 새 편향 방향이다 (둘 다 큐브 기준).
+ * 수직축 큐브 회전은 상태를 바꾸지 않으므로 여기에 포함하지 않는다.
+ */
+struct FPuzzleMove
+{
+	EPuzzleMoveKind Kind = EPuzzleMoveKind::RotateCube;
+	EPuzzleDir NewDir = EPuzzleDir::NegZ;
+};
+
+struct FPuzzlePart
+{
+	FName Id;
+	EPuzzleGravity Gravity = EPuzzleGravity::Normal;
+	FIntVector Start = FIntVector::ZeroValue;
+
+	/** 비어 있으면 조립되지 않는 받침 부품이다. */
+	TOptional<FIntVector> Slot;
+
+	/** 이 Phase가 시작될 때 풀려난다. 그전에는 벽처럼 작동한다. */
+	int32 Phase = 0;
+};
+
+/** 변하지 않는 레벨 정의. */
+struct FPuzzleLevel
+{
+	int32 GridSize = 5;
+	int32 NumPhases = 1;
+
+	/** 이 Phase부터 중력 회전을 쓸 수 있다. */
+	int32 BiasUnlockPhase = 0;
+
+	EPuzzleDir StartFloor = EPuzzleDir::NegZ;
+	EPuzzleDir StartBias = EPuzzleDir::NegZ;
+	TArray<FIntVector> Walls;
+	TArray<FPuzzlePart> Parts;
+
+	/** 기획서 4장의 데모 스테이지. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeDemo();
+};
+
+/** 변하는 퍼즐 상태 전체. 이 구조체만 저장하면 완전히 되돌릴 수 있다. */
+struct FPuzzleState
+{
+	EPuzzleDir FloorDir = EPuzzleDir::NegZ;
+	EPuzzleDir BiasDir = EPuzzleDir::NegZ;
+
+	/** FPuzzleLevel::Parts와 같은 순서. */
+	TArray<FIntVector> PartCells;
+	TArray<bool> Assembled;
+
+	/** NumPhases와 같으면 클리어. */
+	int32 CurrentPhase = 0;
+
+	bool operator==(const FPuzzleState& Other) const = default;
+};
+
+enum class EPuzzleEventType : uint8
+{
+	PartFell,
+	PartAssembled,
+	PhaseCompleted
+};
+
+/** 조작 결과를 일어난 순서대로 기록한다. 연출은 이 목록을 재생하면 된다. */
+struct FPuzzleEvent
+{
+	EPuzzleEventType Type = EPuzzleEventType::PartFell;
+	int32 PartIndex = INDEX_NONE;	// PhaseCompleted에서는 쓰지 않는다.
+	FIntVector From = FIntVector::ZeroValue;
+	FIntVector To = FIntVector::ZeroValue;
+	int32 Phase = INDEX_NONE;		// PhaseCompleted에서 끝난 Phase.
+};
