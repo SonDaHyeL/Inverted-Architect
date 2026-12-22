@@ -50,10 +50,24 @@ void APuzzlePlayerController::BeginPlay()
 	NoticeText->SetText(MakeAttributeUObject(this, &APuzzlePlayerController::GetNoticeText));
 	Help->SetText(LOCTEXT("Help",
 		"W S Q E  큐브 굴리기\nA D  큐브 돌려 보기\nShift + 회전 키  중력 돌리기\n\n"
-		"우클릭 드래그  시점\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터\n\nH  힌트"));
+		"우클릭 드래그  둘러보기 (놓으면 돌아옴)\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터\n\nH  힌트"));
+
+	const TSharedRef<SOverlay> Labels = SNew(SOverlay);
+	for (const TPair<FKey, EPuzzleTurn>& Entry : TurnKeys)
+	{
+		const TSharedRef<STextBlock> Label = MakeText(26);
+		FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", 26);
+		Font.OutlineSettings.OutlineSize = 2;
+		Label->SetFont(Font);
+		Label->SetText(Entry.Key.GetDisplayName());
+		Label->SetVisibility(EVisibility::Hidden);
+		KeyLabels.Add(Label);
+		Labels->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top)[Label];
+	}
 
 	Hud = SNew(SOverlay)
 		.Visibility(EVisibility::HitTestInvisible)
+		+ SOverlay::Slot()[Labels]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24)[Phase]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24, 110)[NoticeText]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24)[Help];
@@ -71,6 +85,7 @@ void APuzzlePlayerController::EndPlay(const EEndPlayReason::Type Reason)
 		Viewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
 	}
 	Hud.Reset();
+	KeyLabels.Reset();
 	Super::EndPlay(Reason);
 }
 
@@ -84,7 +99,9 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		return;
 	}
 
-	if (IsInputKeyDown(EKeys::RightMouseButton))
+	const bool bLookAround = IsInputKeyDown(EKeys::RightMouseButton);
+	CameraPawn->SetLookingAround(bLookAround);
+	if (bLookAround)
 	{
 		float DeltaX = 0;
 		float DeltaY = 0;
@@ -101,12 +118,13 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	}
 
 	const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+	const double ControlYaw = CameraPawn->GetControlYaw();
 	Cube->SetBiasPreview(bShift);
 	for (const TPair<FKey, EPuzzleTurn>& Entry : TurnKeys)
 	{
 		if (WasInputKeyJustPressed(Entry.Key))
 		{
-			Cube->RequestTurn(Entry.Value, bShift, CameraPawn->GetViewYaw());
+			Cube->RequestTurn(Entry.Value, bShift, ControlYaw);
 		}
 	}
 	if (WasInputKeyJustPressed(EKeys::Z))
@@ -119,7 +137,30 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	}
 	if (WasInputKeyJustPressed(EKeys::H))
 	{
-		ShowHint(CameraPawn->GetViewYaw());
+		ShowHint(ControlYaw);
+	}
+	UpdateKeyLabels(bShift, ControlYaw);
+}
+
+void APuzzlePlayerController::UpdateKeyLabels(bool bTurnBias, double CameraYawDegrees)
+{
+	if (!Hud)
+	{
+		return;
+	}
+	const float Scale = FMath::Max(Hud->GetCachedGeometry().Scale, UE_KINDA_SMALL_NUMBER);
+	for (int32 Index = 0; Index < KeyLabels.Num(); ++Index)
+	{
+		STextBlock& Label = *KeyLabels[Index];
+		const TOptional<FVector> Target = Cube->GetTurnTarget(TurnKeys[Index].Value, bTurnBias, CameraYawDegrees);
+		FVector2D Screen;
+		const bool bShow = Target && ProjectWorldLocationToScreen(Target.GetValue(), Screen, true);
+		Label.SetVisibility(bShow ? EVisibility::HitTestInvisible : EVisibility::Hidden);
+		if (bShow)
+		{
+			Label.SetColorAndOpacity(bTurnBias ? FLinearColor(0.15f, 0.55f, 1.f) : FLinearColor(1.f, 0.7f, 0.15f));
+			Label.SetRenderTransform(FSlateRenderTransform(FVector2f(Screen) / Scale - FVector2f(Label.GetDesiredSize()) * 0.5f));
+		}
 	}
 }
 
@@ -172,7 +213,7 @@ FText APuzzlePlayerController::GetNoticeText() const
 	const FText Notice = Cube->GetNotice();
 	if (Notice.IsEmpty() && PlayerCameraManager && Cube->HasHiddenSlot(PlayerCameraManager->GetCameraLocation()))
 	{
-		return LOCTEXT("HiddenSlot", "구멍이 뒤쪽이나 아래쪽에 있습니다. A D나 우클릭 드래그로 살펴보세요");
+		return LOCTEXT("HiddenSlot", "구멍이 뒤쪽이나 아래쪽에 있습니다. A D로 큐브를 돌리거나 우클릭 드래그로 둘러보세요");
 	}
 	return Notice;
 }

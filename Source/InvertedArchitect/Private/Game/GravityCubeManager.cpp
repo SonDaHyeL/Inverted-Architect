@@ -490,6 +490,28 @@ TOptional<FPuzzleMove> AGravityCubeManager::FindNextMove() const
 	return Solution ? TOptional<FPuzzleMove>(Solution.GetValue()[0]) : TOptional<FPuzzleMove>();
 }
 
+TOptional<FVector> AGravityCubeManager::GetTurnTarget(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees) const
+{
+	const FPuzzleState& State = Session.GetState();
+	const bool bBiasReady = Stage == EStage::Idle && State.CurrentPhase >= Session.GetLevel().BiasUnlockPhase;
+	if (Session.IsCleared() || (bTurnBias && !bBiasReady))
+	{
+		return {};
+	}
+
+	const float Half = Session.GetLevel().GridSize * CellSize * 0.5f;
+	const FVector From = bTurnBias ? CubeRotation.RotateVector(DirVector(State.BiasDir)) : FVector::UpVector;
+	const FVector To = FPuzzleOrientation::MakeTurn(Turn, CameraYawDegrees).RotateVector(From);
+	if (FVector::DotProduct(From, To) > 0.5)
+	{
+		return {};	// 자기 축으로 도는 회전
+	}
+	// 뒤쪽 글자는 큐브에 겹치지 않게 더 멀리, 위쪽 글자는 안내 문구에 닿지 않게 가까이 둔다.
+	const double Away = FMath::Max(0.0, FVector::DotProduct(To, FRotator(0, CameraYawDegrees, 0).Vector()));
+	const double Margin = To.Z > 0.5 ? 0.0 : 24.0 + 30.0 * Away;
+	return GetActorLocation() + To * (Half + Margin) + (bTurnBias ? FVector::ZeroVector : FVector::DownVector * Half);
+}
+
 FText AGravityCubeManager::GetNotice() const
 {
 	if (Session.IsCleared() && Stage == EStage::Idle)

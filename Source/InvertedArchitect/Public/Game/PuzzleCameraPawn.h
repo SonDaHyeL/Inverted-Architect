@@ -15,11 +15,18 @@ class INVERTEDARCHITECT_API APuzzleCameraPawn : public APawn
 public:
 	APuzzleCameraPawn();
 
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** 켜져 있는 동안만 둘러본다. 끄면 원래 시점으로 돌아온다. */
+	void SetLookingAround(bool bEnabled) { bLookingAround = bEnabled; }
 	void Orbit(float YawDegrees, float PitchDegrees);
 	void Zoom(float Steps);
-	double GetViewYaw() const;
+	/** 조작 키의 기준 방향. 둘러보는 중에도 바뀌지 않는다. */
+	static double GetControlYaw();
 
 private:
+	bool bLookingAround = false;
+
 	UPROPERTY()
 	TObjectPtr<USpringArmComponent> Arm;
 

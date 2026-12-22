@@ -20,7 +20,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
  * 지금 상태에서 가장 짧은 답을 찾아 끝까지 푼다. Play의 지시로 solve를 써도 된다.
  *
  * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 알맞은 키를 찾아 누른다.
- * key=Z 는 키 하나, orbit=X:Y 는 우클릭 드래그, shot 은 화면 저장, quit 은 종료.
+ * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, shot 은 화면 저장, quit 은 종료.
  */
 class FPuzzleAutoPlay
 {
@@ -91,18 +91,26 @@ private:
 		{
 			Press(*Player, FKey(*Token.RightChop(4)));
 		}
-		else if (Token.StartsWith(TEXT("orbit=")))
+		else if (Token.StartsWith(TEXT("down=")))
+		{
+			Send(*Player, FKey(*Token.RightChop(5)), IE_Pressed, 1);
+		}
+		else if (Token.StartsWith(TEXT("up=")))
+		{
+			Send(*Player, FKey(*Token.RightChop(3)), IE_Released, 0);
+			Wait = 1.f;
+		}
+		else if (Token.StartsWith(TEXT("mouse=")))
 		{
 			FString X, Y;
 			Token.RightChop(6).Split(TEXT(":"), &X, &Y);
-			Press(*Player, EKeys::RightMouseButton);
 			Send(*Player, EKeys::MouseX, IE_Axis, FCString::Atof(*X));
 			Send(*Player, EKeys::MouseY, IE_Axis, FCString::Atof(*Y));
 			Wait = 0.5f;
 		}
 		else
 		{
-			PressTurnToward(*Player, *Cube, Camera->GetViewYaw(), Token);
+			PressTurnToward(*Player, *Cube, Camera->GetControlYaw(), Token);
 		}
 		return true;
 	}
