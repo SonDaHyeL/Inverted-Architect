@@ -26,6 +26,20 @@ public:
 	void RequestUndo();
 	void RequestReset();
 
+	/** 중력 회전을 쓸 수 있는지. 아직 잠겨 있으면 안내를 띄운다. */
+	bool CheckBiasUnlocked();
+
+	/** 손으로 돌리기 시작한다. 놓을 때까지 큐브나 편향 화살표가 SetDragAngle을 그대로 따라간다. 지금 돌릴 수 없으면 false. */
+	bool BeginDrag(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees);
+	/** Turn 방향이 양수이고, 반대로 끌면 음수이다. */
+	void SetDragAngle(double Degrees);
+	/** 충분히 돌렸으면 90도를 채우고, 아니면 제자리로 돌아간다. */
+	void EndDrag();
+	bool IsDragging() const { return Stage == EStage::Dragging; }
+
+	/** 월드 광선이 큐브 겉면에 닿는 곳과 그 면의 방향. */
+	bool TraceCube(const FVector& Origin, const FVector& Direction, FVector& OutPoint, FVector& OutNormal) const;
+
 	/** 켜면 편향 부품을, 끄면 일반 부품을 지금 움직이는 부품으로 강조한다. */
 	void SetBiasPreview(bool bEnabled);
 
@@ -50,7 +64,7 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	enum class EStage : uint8 { Idle, Turning, Falling, Pausing };
+	enum class EStage : uint8 { Idle, Dragging, Turning, Falling, Pausing };
 	enum class ERequestType : uint8 { Turn, Undo, Reset };
 
 	struct FRequest
@@ -102,6 +116,13 @@ private:
 	EStage Stage = EStage::Idle;
 	float StageTime = 0;
 	float StageDuration = 0;
+
+	/** 손으로 미리 돌려 둔 만큼은 건너뛰고 나머지만 돈다. */
+	float TurnProgress = 0;
+
+	/** 끌고 있는 회전. 자세는 TurnStart와 BiasStart에서 시작한다. */
+	FRequest Drag;
+	double DragAngle = 0;
 
 	/** 재생할 이벤트와 다음 위치. */
 	TArray<FPuzzleEvent> Events;

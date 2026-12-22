@@ -276,4 +276,52 @@ bool FPuzzleOrientationTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleDragTest, "InvertedArchitect.Puzzle.Drag", PuzzleTests::Flags)
+bool FPuzzleDragTest::RunTest(const FString&)
+{
+	using enum EPuzzleTurn;
+	for (const EPuzzleTurn Turn : {RollForward, RollLeft, TurnLeft})
+	{
+		TestTrue(TEXT("Opposite undoes the turn"), (FPuzzleOrientation::MakeTurn(FPuzzleOrientation::Opposite(Turn), 54) * FPuzzleOrientation::MakeTurn(Turn, 54)).IsIdentity(1.e-6));
+	}
+
+	// 게임과 같은 네 시점에서 화면 오른쪽이 +X, 아래가 +Y인 평행 투영으로 확인한다.
+	for (const double Yaw : {-126.0, -36.0, 54.0, 144.0})
+	{
+		const FRotationMatrix View(FRotator(-24, Yaw, 0));
+		const auto Project = [&View](const FVector& Point)
+		{
+			return FVector2D(FVector::DotProduct(Point, View.GetScaledAxis(EAxis::Y)), -FVector::DotProduct(Point, View.GetScaledAxis(EAxis::Z))) * 3.0;
+		};
+		const auto Find = [&](const FVector& Normal, const FVector2D& Drag)
+		{
+			return FPuzzleOrientation::FindDragTurn(Normal * 75.0, Drag, Yaw, {Normal}, Project);
+		};
+		// 윗면은 끄는 쪽으로 굴러간다.
+		for (const EPuzzleTurn Turn : {RollForward, RollBack, RollLeft, RollRight})
+		{
+			const FVector Toward = FPuzzleOrientation::MakeTurn(Turn, Yaw).RotateVector(FVector::UpVector);
+			const TOptional<FPuzzleDragTurn> Found = Find(FVector::UpVector, Project(Toward));
+			TestTrue(TEXT("Top face rolls toward the drag"), Found && Found->Turn == Turn);
+		}
+		// 보이는 옆면은 가로로 끌면 제자리에서 돌고, 아래로 끌면 앞으로 넘어온다.
+		for (const FVector& Normal : {FVector::XAxisVector, -FVector::XAxisVector, FVector::YAxisVector, -FVector::YAxisVector})
+		{
+			if (FVector::DotProduct(Normal, View.GetScaledAxis(EAxis::X)) > 0)
+			{
+				continue;
+			}
+			const TOptional<FPuzzleDragTurn> Left = Find(Normal, FVector2D(-20, 0));
+			TestTrue(TEXT("Side face turns left"), Left && Left->Turn == TurnLeft);
+			const TOptional<FPuzzleDragTurn> Right = Find(Normal, FVector2D(20, 0));
+			TestTrue(TEXT("Side face turns right"), Right && Right->Turn == TurnRight);
+			const TOptional<FPuzzleDragTurn> Down = Find(Normal, FVector2D(0, 20));
+			TestTrue(TEXT("Side face rolls down"), Down && FPuzzleOrientation::MakeTurn(Down->Turn, Yaw).RotateVector(Normal).Equals(FVector::DownVector, 1.e-3));
+		}
+		const TOptional<FPuzzleDragTurn> Blocked = FPuzzleOrientation::FindDragTurn(FVector(0, 0, 75), FVector2D(20, 0), Yaw, {FVector::XAxisVector, FVector::YAxisVector}, Project);
+		TestFalse(TEXT("Skipped axes are never used"), Blocked.IsSet());
+	}
+	return true;
+}
+
 #endif

@@ -63,6 +63,35 @@ TOptional<EPuzzleTurn> FPuzzleOrientation::FindTurn(const FPuzzleMove& Move, EPu
 	return {};
 }
 
+EPuzzleTurn FPuzzleOrientation::Opposite(EPuzzleTurn Turn)
+{
+	return static_cast<EPuzzleTurn>(static_cast<uint8>(Turn) ^ 1);	// 반대 회전끼리 나란히 선언되어 있다.
+}
+
+TOptional<FPuzzleDragTurn> FPuzzleOrientation::FindDragTurn(const FVector& Grab, const FVector2D& Drag, double CameraYawDegrees, TConstArrayView<FVector> SkippedAxes, TFunctionRef<FVector2D(const FVector&)> Project)
+{
+	using enum EPuzzleTurn;
+	constexpr double Step = 0.01;
+	double Best = 0.5;	// 60도 넘게 어긋난 방향으로는 돌리지 않는다.
+	TOptional<FPuzzleDragTurn> Result;
+	for (const EPuzzleTurn Turn : {RollForward, RollBack, RollLeft, RollRight, TurnLeft, TurnRight})
+	{
+		const FVector Axis = MakeTurn(Turn, CameraYawDegrees).GetRotationAxis();
+		if (SkippedAxes.ContainsByPredicate([&Axis](const FVector& Skipped) { return FMath::Abs(FVector::DotProduct(Axis, Skipped)) > 0.5; }))
+		{
+			continue;
+		}
+		const FVector2D PerRadian = (Project(Grab + FVector::CrossProduct(Axis, Grab) * Step) - Project(Grab)) / Step;
+		const double Match = FVector2D::DotProduct(PerRadian.GetSafeNormal(), Drag.GetSafeNormal());
+		if (Match > Best)
+		{
+			Best = Match;
+			Result = FPuzzleDragTurn{Turn, PerRadian};
+		}
+	}
+	return Result;
+}
+
 FQuat FPuzzleOrientation::Align(const FVector& From, const FVector& To)
 {
 	const double Dot = FVector::DotProduct(From, To);

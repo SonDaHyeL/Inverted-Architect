@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GameFramework/PlayerController.h"
+#include "Puzzle/PuzzleOrientation.h"
 #include "PuzzlePlayerController.generated.h"
 
 class AGravityCubeManager;
@@ -22,6 +23,10 @@ protected:
 private:
 	void ShowHint(double CameraYawDegrees);
 
+	/** 왼쪽 버튼으로 큐브를 잡고 끄는 동안 손을 따라 돌린다. */
+	void UpdateGrab(bool bTurnBias, double CameraYawDegrees);
+	void Grab(const FVector2D& Mouse, bool bTurnBias);
+
 	/** 채울 구멍이 더 잘 보이는 쪽으로 시점을 돌린다. */
 	void FaceHoles();
 	TOptional<double> FindYawToHoles() const;
@@ -40,6 +45,14 @@ private:
 	/** 힌트를 보여줄 때의 시점과, 그 뒤로 조작이 없었는지. */
 	double HintYaw = 0;
 	bool bHintShown = false;
+
+	/** 잡은 곳. 지점은 큐브 중심 기준이고, 끄는 방향이 정해지면 GrabTurn이 채워진다. */
+	bool bGrabbed = false;
+	bool bGrabBias = false;
+	FVector2D GrabMouse = FVector2D::ZeroVector;
+	FVector GrabPoint = FVector::ZeroVector;
+	FVector GrabNormal = FVector::ZeroVector;
+	TOptional<FPuzzleDragTurn> GrabTurn;
 
 	TSharedPtr<SWidget> Hud;
 	TArray<TSharedRef<STextBlock>> KeyLabels;
