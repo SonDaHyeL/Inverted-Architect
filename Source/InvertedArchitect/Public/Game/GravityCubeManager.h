@@ -6,6 +6,8 @@
 #include "GravityCubeManager.generated.h"
 
 class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -38,8 +40,8 @@ public:
 	/** 이 회전이 큐브를 굴려 보낼 쪽, 또는 편향 화살표가 향하게 될 면의 월드 위치. 쓸 수 없으면 비어 있다. */
 	TOptional<FVector> GetTurnTarget(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees) const;
 
-	/** 지금 채워야 할 구멍 중에 이 위치에서 보이지 않는 것의 수. */
-	int32 CountHiddenSlots(const FVector& ViewLocation) const;
+	/** 지금 채워야 할 구멍이 이 위치에서 얼마나 안 보이는지. 구멍마다 등지고 있으면 2, 가려져 있으면 1을 더한다. */
+	int32 GetHiddenSlotScore(const FVector& ViewLocation) const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -65,6 +67,24 @@ private:
 	void StartTurning(float Duration);
 	void PlayNextEvents();
 	void FinishTurning();
+
+	/** 부품이 멈추는 순간. 멀리서 떨어질수록 크게 부딪힌다. */
+	void LandPart(const FPuzzleEvent& Fall);
+	/** 부품이 구멍에 맞물리는 순간. */
+	void LockPart(int32 PartIndex);
+	/** 큐브 전체를 월드 방향으로 툭 밀었다가 되돌린다. */
+	void Jolt(const FVector& WorldDir, float Strength);
+	/** 구멍을 차례로 켠 뒤 큐브를 황금빛으로 물들인다. */
+	void TickClear(float DeltaSeconds);
+	float GetClearFinaleTime() const;
+	float GetGoldAlpha() const;
+	/** 맞물린 직후 1에서 0으로 줄어든다. */
+	float GetFlash(int32 PartIndex) const;
+	void PlayEffect(USoundBase* Sound, float Volume = 1.f, float Pitch = 1.f) const;
+	void PlayNote(int32 Step) const;
+
+	/** 구멍 입구에서 시점까지 다른 부품이나 돌기가 가로막는지. 제 짝은 막는 것으로 치지 않는다. */
+	bool IsSlotCovered(int32 PartIndex, const FVector& OpeningCell, const FVector& ViewLocation) const;
 
 	void BuildCore();
 	FVector CellToLocal(const FVector& Cell) const;
@@ -100,6 +120,20 @@ private:
 	int32 ShownPhase = 0;
 	float PhaseTime = 0;
 	float ClearSpin = 0;
+	float ClearTime = 0;
+	int32 ClearStep = 0;
+
+	/** 충격 연출. 시간은 월드 시간이고, 벡터에는 세기가 곱해져 있다. */
+	bool bLatched = false;
+	TArray<bool> Landed;
+	TArray<double> LandTimes;
+	TArray<FVector> LandImpacts;
+	TArray<double> LockTimes;
+	FVector JoltImpact = FVector::ZeroVector;
+	double JoltTime = 0;
+
+	/** 구멍이 있는 부품의 인덱스. */
+	TArray<int32> SlotParts;
 
 	bool bBiasPreview = false;
 	FText Notice;
@@ -121,6 +155,13 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> SlotCovers;
+
+	/** 구멍을 비추는 빛. 부품 인덱스별이고, 구멍이 없으면 비어 있다. */
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> SlotLights;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> CoreMeshes;
 
 	/** FPuzzleLevel::Bumps와 같은 순서. */
 	UPROPERTY()
@@ -146,4 +187,19 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> BaseMaterial;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> TurnSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> BiasSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> LandSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> LockSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> NoteSound;
 };

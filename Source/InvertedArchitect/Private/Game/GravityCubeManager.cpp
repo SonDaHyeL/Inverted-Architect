@@ -1,9 +1,12 @@
 #include "Game/GravityCubeManager.h"
 
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Puzzle/PuzzleSolver.h"
+#include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
 #define LOCTEXT_NAMESPACE "GravityCube"
@@ -11,12 +14,15 @@
 namespace
 {
 	constexpr float CellSize = 20.f;
-	constexpr float TurnSeconds = 0.35f;
+	constexpr float TurnSeconds = 0.4f;
 	constexpr float RestoreSeconds = 0.25f;
 	constexpr float AssemblePause = 0.25f;
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
 	constexpr float ClearSpinSpeed = 20.f;		// 도/초
 	constexpr float AppearSeconds = 0.25f;
+	constexpr float LatchPoint = 0.75f;		// 회전 시간 중 딱 걸리는 시점
+	constexpr float ClearStart = 0.4f;
+	constexpr float ClearInterval = 0.2f;
 	constexpr float IdleDim = 0.3f;			// 지금 움직이지 않는 쪽의 밝기
 
 	const FLinearColor Brass(0.95f, 0.42f, 0.03f);
@@ -30,6 +36,17 @@ namespace
 	const FLinearColor& GravityColor(EPuzzleGravity Gravity)
 	{
 		return Gravity == EPuzzleGravity::Normal ? Brass : Blue;
+	}
+
+	/** 점점 빨라지다가 딱 걸리고, 살짝 지나쳤다가 제자리에 앉는다. */
+	float LatchCurve(float Time)
+	{
+		if (Time < LatchPoint)
+		{
+			return FMath::Pow(Time / LatchPoint, 2.2f);
+		}
+		const float Settle = (Time - LatchPoint) / (1.f - LatchPoint);
+		return 1.f + 0.035f * FMath::Sin(Settle * UE_PI) * (1.f - Settle);
 	}
 
 	FVector DirVector(EPuzzleDir Dir)
@@ -58,6 +75,17 @@ AGravityCubeManager::AGravityCubeManager()
 	CylinderMesh = CylinderFinder.Object;
 	ConeMesh = ConeFinder.Object;
 	BaseMaterial = MaterialFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> TurnFinder(TEXT("/Game/Audio/S_Turn.S_Turn"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> BiasFinder(TEXT("/Game/Audio/S_Bias.S_Bias"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> LandFinder(TEXT("/Game/Audio/S_Land.S_Land"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> LockFinder(TEXT("/Game/Audio/S_Lock.S_Lock"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> NoteFinder(TEXT("/Game/Audio/S_Note.S_Note"));
+	TurnSound = TurnFinder.Object;
+	BiasSound = BiasFinder.Object;
+	LandSound = LandFinder.Object;
+	LockSound = LockFinder.Object;
+	NoteSound = NoteFinder.Object;
 }
 
 void AGravityCubeManager::BeginPlay()
@@ -94,6 +122,7 @@ void AGravityCubeManager::BeginPlay()
 
 		USceneComponent* SlotRoot = nullptr;
 		UStaticMeshComponent* Cover = nullptr;
+		UPointLightComponent* Light = nullptr;
 		if (Part.Slot.IsSet())
 		{
 			const FIntVector Slot = Part.Slot.GetValue();
@@ -108,6 +137,16 @@ void AGravityCubeManager::BeginPlay()
 				{
 					const FVector Out = DirVector(Dir);
 					AddFrame(SlotRoot, Out * CellSize * 0.5, (FVector::OneVector - Out.GetAbs()) * CellSize * 0.44, 2.2f, GravityColor(Part.Gravity));
+
+					Light = NewObject<UPointLightComponent>(this);
+					Light->SetMobility(EComponentMobility::Movable);
+					Light->SetupAttachment(CubeRoot);
+					Light->SetRelativeLocation(CellToLocal(FVector(Slot) + Out * 1.1));
+					Light->SetAttenuationRadius(CellSize * 4);
+					Light->SetCastShadows(false);
+					Light->SetLightColor(GravityColor(Part.Gravity));
+					Light->SetIntensity(0);
+					Light->RegisterComponent();
 				}
 			}
 			// 구멍 안에 짝이 되는 부품의 모양을 작고 어둡게 보여준다.
@@ -116,12 +155,22 @@ void AGravityCubeManager::BeginPlay()
 		}
 		SlotRoots.Add(SlotRoot);
 		SlotCovers.Add(Cover);
+		SlotLights.Add(Light);
+		if (SlotRoot)
+		{
+			SlotParts.Add(PartMeshes.Num() - 1);
+		}
 	}
 
 	for (const FIntVector& Cell : State.PartCells)
 	{
 		ShownCells.Add(FVector(Cell));
 	}
+	Landed.Init(true, Level.Parts.Num());
+	LandTimes.Init(-1000, Level.Parts.Num());
+	LandImpacts.Init(FVector::ZeroVector, Level.Parts.Num());
+	LockTimes.Init(-1000, Level.Parts.Num());
+	JoltTime = -1000;
 	ShownAssembled = State.Assembled;
 	ShownPhase = State.CurrentPhase;
 	CubeRotation = FPuzzleOrientation::Align(DirVector(State.FloorDir), FVector::DownVector);
@@ -144,7 +193,7 @@ void AGravityCubeManager::BuildCore()
 				if (Level.IsCore(Cell) && !bIsSlot)
 				{
 					// 칸 사이의 틈이 겉면의 칸 수를 보여준다.
-					AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Cell)), FVector(CellSize * 0.97f), CoreColor);
+					CoreMeshes.Add(AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Cell)), FVector(CellSize * 0.97f), CoreColor));
 				}
 			}
 		}
@@ -250,6 +299,10 @@ void AGravityCubeManager::StartRestore()
 	Events.Reset();
 	NextEvent = 0;
 	ClearSpin = 0;
+	ClearTime = 0;
+	ClearStep = 0;
+	LockTimes.Init(-1000, LockTimes.Num());
+	LandTimes.Init(-1000, LandTimes.Num());
 	TurnDelta = FPuzzleOrientation::Align(CubeRotation.RotateVector(DirVector(State.FloorDir)).GridSnap(1.0), FVector::DownVector);
 	BiasDelta = FPuzzleOrientation::Align(BiasRotation.GetAxisZ().GridSnap(1.0), DirVector(State.BiasDir));
 	ShownAssembled = State.Assembled;
@@ -261,6 +314,7 @@ void AGravityCubeManager::StartRestore()
 void AGravityCubeManager::StartTurning(float Duration)
 {
 	Stage = EStage::Turning;
+	bLatched = false;
 	StageTime = 0;
 	StageDuration = Duration;
 	TurnStart = CubeRotation;
@@ -298,6 +352,7 @@ void AGravityCubeManager::PlayNextEvents()
 			const FIntVector Delta = Event.To - Event.From;
 			Longest = FMath::Max(Longest, FMath::Abs(Delta.X) + FMath::Abs(Delta.Y) + FMath::Abs(Delta.Z));
 			FallingNow.Add(Event);
+			Landed[Event.PartIndex] = false;
 		}
 		Stage = EStage::Falling;
 		StageDuration = FMath::Sqrt(2.f * Longest / FallAcceleration);
@@ -310,11 +365,16 @@ void AGravityCubeManager::PlayNextEvents()
 		if (Event.Type == EPuzzleEventType::PartAssembled)
 		{
 			ShownAssembled[Event.PartIndex] = true;
+			LockPart(Event.PartIndex);
 		}
 		else
 		{
 			ShownPhase = Event.Phase + 1;
 			PhaseTime = 0;
+			if (ShownPhase < Level.NumPhases)
+			{
+				PlayNote(Event.Phase);
+			}
 			if (ShownPhase == Level.BiasUnlockPhase)
 			{
 				ShowNotice(LOCTEXT("BiasUnlocked", "중력 회전이 열렸습니다!"));
@@ -337,13 +397,20 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	case EStage::Idle:
 		if (Session.IsCleared())
 		{
-			ClearSpin += ClearSpinSpeed * DeltaSeconds;
+			TickClear(DeltaSeconds);
 		}
 		break;
 
 	case EStage::Turning:
 	{
-		const float Alpha = FMath::InterpEaseInOut(0.f, 1.f, FMath::Min(StageTime / StageDuration, 1.f), 2.5f);
+		const float Time = FMath::Min(StageTime / StageDuration, 1.f);
+		const float Alpha = LatchCurve(Time);
+		if (!bLatched && Time >= LatchPoint)
+		{
+			bLatched = true;
+			const bool bCubeTurned = !TurnDelta.IsIdentity(1.e-3);
+			PlayEffect(bCubeTurned ? TurnSound : BiasSound, Events.IsEmpty() ? 0.5f : 1.f);
+		}
 		CubeRotation = FQuat::Slerp(FQuat::Identity, TurnDelta, Alpha) * TurnStart;
 		BiasRotation = FQuat::Slerp(FQuat::Identity, BiasDelta, Alpha) * BiasStart;
 		if (Events.IsEmpty())
@@ -352,7 +419,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 			const FPuzzleState& State = Session.GetState();
 			for (int32 Index = 0; Index < ShownCells.Num(); ++Index)
 			{
-				ShownCells[Index] = FMath::Lerp(CellsStart[Index], FVector(State.PartCells[Index]), Alpha);
+				ShownCells[Index] = FMath::Lerp(CellsStart[Index], FVector(State.PartCells[Index]), FMath::Min(Alpha, 1.f));
 			}
 		}
 		if (bDone)
@@ -370,6 +437,11 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 			const FVector From(Event.From);
 			const FVector To(Event.To);
 			ShownCells[Event.PartIndex] = bDone ? To : From + (To - From).GetClampedToMaxSize(Distance);
+			if (!Landed[Event.PartIndex] && (bDone || Distance >= FVector::Dist(From, To)))
+			{
+				Landed[Event.PartIndex] = true;
+				LandPart(Event);
+			}
 		}
 		if (bDone)
 		{
@@ -397,6 +469,85 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	}
 }
 
+void AGravityCubeManager::LandPart(const FPuzzleEvent& Fall)
+{
+	if (Session.GetLevel().Parts[Fall.PartIndex].Slot == Fall.To)
+	{
+		return;	// 맞물리는 연출이 대신한다.
+	}
+	const FVector Path(Fall.To - Fall.From);
+	const float Strength = FMath::Sqrt(FMath::Min(Path.Size() / (Session.GetLevel().GridSize - 1), 1.0));
+	LandTimes[Fall.PartIndex] = GetWorld()->GetTimeSeconds();
+	LandImpacts[Fall.PartIndex] = Path.GetSafeNormal() * Strength;
+	Jolt(CubeRotation.RotateVector(Path.GetSafeNormal()), Strength);
+	PlayEffect(LandSound, 0.3f + 0.7f * Strength, FMath::Lerp(1.3f, 0.9f, Strength));
+}
+
+void AGravityCubeManager::LockPart(int32 PartIndex)
+{
+	LockTimes[PartIndex] = GetWorld()->GetTimeSeconds();
+	const FPuzzleState& State = Session.GetState();
+	const EPuzzleDir Dir = Session.GetLevel().Parts[PartIndex].Gravity == EPuzzleGravity::Normal ? State.FloorDir : State.BiasDir;
+	Jolt(CubeRotation.RotateVector(DirVector(Dir)), 1.3f);
+	PlayEffect(LockSound);
+}
+
+void AGravityCubeManager::Jolt(const FVector& WorldDir, float Strength)
+{
+	JoltImpact = WorldDir * Strength;
+	JoltTime = GetWorld()->GetTimeSeconds();
+}
+
+void AGravityCubeManager::TickClear(float DeltaSeconds)
+{
+	ClearTime += DeltaSeconds;
+	while (ClearStep < SlotParts.Num() && ClearTime >= ClearStart + ClearStep * ClearInterval)
+	{
+		LockTimes[SlotParts[ClearStep]] = GetWorld()->GetTimeSeconds();
+		PlayNote(ClearStep++);
+	}
+	if (ClearTime < GetClearFinaleTime())
+	{
+		return;
+	}
+	if (ClearStep == SlotParts.Num())
+	{
+		++ClearStep;
+		Jolt(FVector::UpVector, 1.5f);
+		for (const int32 Step : {0, 2, 3, 5})
+		{
+			PlayNote(Step);
+		}
+	}
+	ClearSpin += ClearSpinSpeed * DeltaSeconds;
+}
+
+float AGravityCubeManager::GetClearFinaleTime() const
+{
+	return ClearStart + SlotParts.Num() * ClearInterval + 0.3f;
+}
+
+float AGravityCubeManager::GetGoldAlpha() const
+{
+	return FMath::Clamp((ClearTime - GetClearFinaleTime()) / 0.8f, 0.f, 1.f);
+}
+
+float AGravityCubeManager::GetFlash(int32 PartIndex) const
+{
+	return FMath::Exp(-4.0 * (GetWorld()->GetTimeSeconds() - LockTimes[PartIndex]));
+}
+
+void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Volume, float Pitch) const
+{
+	UGameplayStatics::PlaySound2D(this, Sound, Volume, Pitch);
+}
+
+void AGravityCubeManager::PlayNote(int32 Step) const
+{
+	constexpr int32 Semitones[] = {0, 2, 4, 7, 9, 12};	// 펜타토닉이라 겹쳐도 어울린다.
+	PlayEffect(NoteSound, 0.6f, FMath::Pow(2.f, Semitones[FMath::Min<int32>(Step, UE_ARRAY_COUNT(Semitones) - 1)] / 12.f));
+}
+
 FVector AGravityCubeManager::CellToLocal(const FVector& Cell) const
 {
 	return (Cell - FVector((Session.GetLevel().GridSize - 1) * 0.5)) * CellSize;
@@ -407,6 +558,10 @@ void AGravityCubeManager::UpdateTransforms()
 	CubeRoot->SetRelativeRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(ClearSpin)) * CubeRotation);
 	BiasRoot->SetRelativeRotation(BiasRotation);
 
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double JoltAge = Now - JoltTime;
+	CubeRoot->SetRelativeLocation(JoltImpact * 2.0 * FMath::Sin(JoltAge * 35.0) * FMath::Exp(-JoltAge * 12.0));
+
 	const float PhaseAppear = ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.05f, 1.f) : 1.f;
 	for (UStaticMeshComponent* Bump : BumpMeshes)
 	{
@@ -415,8 +570,11 @@ void AGravityCubeManager::UpdateTransforms()
 	for (int32 Index = 0; Index < PartMeshes.Num(); ++Index)
 	{
 		const float Appear = Session.GetLevel().Parts[Index].Phase == ShownPhase ? PhaseAppear : 1.f;
-		PartMeshes[Index]->SetRelativeScale3D(FVector(CellSize * 0.8f / 100.f * Appear));
-		PartMeshes[Index]->SetRelativeLocation(CellToLocal(ShownCells[Index]));
+		PartMeshes[Index]->SetRelativeScale3D(FVector(CellSize * 0.8f / 100.f * Appear * (1.f + 0.2f * GetFlash(Index))));
+		// 부딪힌 면에서 작게 튕긴다.
+		const double LandAge = Now - LandTimes[Index];
+		const FVector Bounce = LandImpacts[Index] * -0.15 * FMath::Abs(FMath::Sin(LandAge * 22.0)) * FMath::Exp(-LandAge * 11.0);
+		PartMeshes[Index]->SetRelativeLocation(CellToLocal(ShownCells[Index] + Bounce));
 		if (Session.GetLevel().Parts[Index].Gravity == EPuzzleGravity::Biased)
 		{
 			PartMeshes[Index]->SetRelativeRotation(BiasRotation);	// 뾰족한 끝이 편향 방향을 가리킨다.
@@ -428,6 +586,11 @@ void AGravityCubeManager::UpdateColors()
 {
 	const FPuzzleLevel& Level = Session.GetLevel();
 	const bool bCleared = ShownPhase >= Level.NumPhases;
+	const float GoldAlpha = GetGoldAlpha();
+	for (UStaticMeshComponent* Mesh : CoreMeshes)
+	{
+		SetColor(Mesh, FMath::Lerp(CoreColor, Gold * 0.25f, GoldAlpha));
+	}
 	const EPuzzleGravity ActiveGravity = bBiasPreview ? EPuzzleGravity::Biased : EPuzzleGravity::Normal;
 	const float Pulse = 1.f + 0.35f * FMath::Sin(GetWorld()->GetTimeSeconds() * 5.0);
 
@@ -435,19 +598,26 @@ void AGravityCubeManager::UpdateColors()
 	{
 		const FPuzzlePart& Part = Level.Parts[Index];
 		FLinearColor Color = GravityColor(Part.Gravity) * (Part.Gravity == ActiveGravity ? Pulse : IdleDim);
-		if (bCleared)
+		if (bCleared || ShownAssembled[Index])
 		{
-			Color = Gold;
-		}
-		else if (ShownAssembled[Index])
-		{
-			Color = Assembled;
+			Color = FMath::Lerp(Assembled, Gold, GoldAlpha);
 		}
 		SetColor(PartMeshes[Index], Color);
 		PartMeshes[Index]->SetVisibility(Part.Phase <= ShownPhase);
 		if (SlotRoots[Index])
 		{
-			SlotRoots[Index]->SetVisibility(Part.Phase == ShownPhase && !ShownAssembled[Index], true);
+			// 채운 구멍은 번쩍인 뒤 은은하게 켜져 있다.
+			const bool bFilled = ShownAssembled[Index];
+			const float Flash = GetFlash(Index);
+			SlotRoots[Index]->SetVisibility(Part.Phase == ShownPhase || bFilled, true);
+			SlotLights[Index]->SetIntensity(bFilled ? 4.f + 150.f * Flash : 0.f);
+			const FLinearColor Base = FMath::Lerp(GravityColor(Part.Gravity), Gold, GoldAlpha) * (bFilled ? FMath::Max(Flash, FMath::Lerp(0.12f, 0.8f, GoldAlpha)) : 1.f);
+			const TArray<TObjectPtr<USceneComponent>>& Edges = SlotRoots[Index]->GetAttachChildren();
+			for (int32 Child = 0; Child < Edges.Num(); ++Child)
+			{
+				// 마지막은 구멍 안의 작은 모양이다.
+				SetColor(CastChecked<UStaticMeshComponent>(Edges[Child]), Base * (Child == Edges.Num() - 1 ? 0.3f : 1.f));
+			}
 			SlotCovers[Index]->SetVisibility(Part.Phase > ShownPhase);
 		}
 	}
@@ -514,14 +684,38 @@ TOptional<FVector> AGravityCubeManager::GetTurnTarget(EPuzzleTurn Turn, bool bTu
 
 FText AGravityCubeManager::GetNotice() const
 {
-	if (Session.IsCleared() && Stage == EStage::Idle)
+	if (GetGoldAlpha() > 0)
 	{
 		return LOCTEXT("Cleared", "완성!");
 	}
 	return GetWorld()->GetTimeSeconds() < NoticeUntil ? Notice : FText::GetEmpty();
 }
 
-int32 AGravityCubeManager::CountHiddenSlots(const FVector& ViewLocation) const
+bool AGravityCubeManager::IsSlotCovered(int32 PartIndex, const FVector& OpeningCell, const FVector& ViewLocation) const
+{
+	const FPuzzleLevel& Level = Session.GetLevel();
+	const FVector ViewLocal = CubeRotation.UnrotateVector(ViewLocation - GetActorLocation());
+	const FVector Step = (ViewLocal - CellToLocal(OpeningCell)).GetSafeNormal() * 0.1;
+	for (int32 Count = 1; Count <= Level.GridSize * 10; ++Count)
+	{
+		const FVector Point = OpeningCell + Step * Count;
+		const FIntVector Cell(FMath::RoundToInt32(Point.X), FMath::RoundToInt32(Point.Y), FMath::RoundToInt32(Point.Z));
+		if (Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Phase == ShownPhase && Bump.Cell == Cell; }))
+		{
+			return true;
+		}
+		for (int32 Other = 0; Other < Level.Parts.Num(); ++Other)
+		{
+			if (Other != PartIndex && Level.Parts[Other].Phase <= ShownPhase && Session.GetState().PartCells[Other] == Cell)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+int32 AGravityCubeManager::GetHiddenSlotScore(const FVector& ViewLocation) const
 {
 	if (Stage != EStage::Idle)
 	{
@@ -536,17 +730,22 @@ int32 AGravityCubeManager::CountHiddenSlots(const FVector& ViewLocation) const
 		{
 			continue;
 		}
-		bool bVisible = false;
 		for (const EPuzzleDir Dir : AllPuzzleDirs)
 		{
 			if (!Level.IsCore(Part.Slot.GetValue() + PuzzleDirToVector(Dir)))
 			{
 				const FVector Opening = CubeRoot->GetComponentTransform().TransformPosition(CellToLocal(FVector(Part.Slot.GetValue()) + DirVector(Dir) * 0.5));
 				const FVector Normal = CubeRoot->GetComponentQuat().RotateVector(DirVector(Dir));
-				bVisible |= FVector::DotProduct(Normal, (ViewLocation - Opening).GetSafeNormal()) > 0.15;
+				if (FVector::DotProduct(Normal, (ViewLocation - Opening).GetSafeNormal()) < 0.15)
+				{
+					Hidden += 2;
+				}
+				else if (IsSlotCovered(Index, FVector(Part.Slot.GetValue()) + DirVector(Dir) * 0.5, ViewLocation))
+				{
+					Hidden += 1;
+				}
 			}
 		}
-		Hidden += bVisible ? 0 : 1;
 	}
 	return Hidden;
 }
