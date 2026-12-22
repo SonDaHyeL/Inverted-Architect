@@ -33,6 +33,15 @@ namespace
 	const FLinearColor BumpColor(0.3f, 0.3f, 0.31f);
 	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 
+	const FPuzzleFinish NormalFinish{0.9f, 0.3f, 0.12f};
+	const FPuzzleFinish BiasedFinish{0.7f, 0.22f, 0.25f};
+	const FPuzzleFinish CoreFinish{0.35f, 0.45f, 0.f};
+	const FPuzzleFinish BumpFinish{0.f, 0.75f, 0.f};
+	const FPuzzleFinish FrameFinish{1.f, 0.35f, 0.f};
+	const FPuzzleFinish SlotFinish{0.6f, 0.3f, 0.9f};	// 채울 구멍이 가장 먼저 눈에 띄게 한다.
+	const FPuzzleFinish GhostFinish{0.f, 0.6f, 0.2f};
+	const FPuzzleFinish MarkFinish{0.8f, 0.3f, 0.3f};
+
 	const FLinearColor& GravityColor(EPuzzleGravity Gravity)
 	{
 		return Gravity == EPuzzleGravity::Normal ? Brass : Blue;
@@ -66,15 +75,25 @@ AGravityCubeManager::AGravityCubeManager()
 	BiasRoot->SetupAttachment(CubeRoot);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneFinder(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeFinder(TEXT("/Engine/BasicShapes/Cone.Cone"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MaterialFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BlockFinder(TEXT("/Game/Meshes/SM_Block.SM_Block"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BallFinder(TEXT("/Game/Meshes/SM_Ball.SM_Ball"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RollerFinder(TEXT("/Game/Meshes/SM_Roller.SM_Roller"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> GearFinder(TEXT("/Game/Meshes/SM_Gear.SM_Gear"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrystalFinder(TEXT("/Game/Meshes/SM_Crystal.SM_Crystal"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SurfaceFinder(TEXT("/Game/Materials/M_Surface.M_Surface"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlassFinder(TEXT("/Game/Materials/M_Glass.M_Glass"));
 	CubeMesh = CubeFinder.Object;
-	SphereMesh = SphereFinder.Object;
+	PlaneMesh = PlaneFinder.Object;
 	CylinderMesh = CylinderFinder.Object;
-	ConeMesh = ConeFinder.Object;
-	BaseMaterial = MaterialFinder.Object;
+	BlockMesh = BlockFinder.Object;
+	BallMesh = BallFinder.Object;
+	RollerMesh = RollerFinder.Object;
+	GearMesh = GearFinder.Object;
+	CrystalMesh = CrystalFinder.Object;
+	SurfaceMaterial = SurfaceFinder.Object;
+	GlassMaterial = GlassFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> TurnFinder(TEXT("/Game/Audio/S_Turn.S_Turn"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> BiasFinder(TEXT("/Game/Audio/S_Bias.S_Bias"));
@@ -96,33 +115,45 @@ void AGravityCubeManager::BeginPlay()
 	const FPuzzleState& State = Session.GetState();
 	const float Half = Level.GridSize * CellSize * 0.5f;
 
-	AddFrame(CubeRoot, FVector::ZeroVector, FVector(Half + 1), 1.2f, FrameColor);
+	AddFrame(CubeRoot, FVector::ZeroVector, FVector(Half + 1), 1.6f, FrameColor, FrameFinish);
+	for (int32 Corner = 0; Corner < 8; ++Corner)
+	{
+		const FVector Sign(Corner & 1 ? 1 : -1, Corner & 2 ? 1 : -1, Corner & 4 ? 1 : -1);
+		AddMesh(BallMesh, CubeRoot, Sign * (Half + 1), FVector(4.5), FrameColor, FrameFinish)->SetCastShadow(false);
+	}
+	for (const EPuzzleDir Dir : AllPuzzleDirs)
+	{
+		// 바깥만 보이는 유리라서 앞쪽 면만 비친다.
+		const FTransform Pane(FPuzzleOrientation::Align(FVector::UpVector, DirVector(Dir)), DirVector(Dir) * (Half + 1), FVector(Half * 2 / 100));
+		PuzzleVisuals::AddMesh(PlaneMesh, CubeRoot, Pane, GlassMaterial)->SetCastShadow(false);
+	}
 	for (const FPuzzleBump& Bump : Level.Bumps)
 	{
-		BumpMeshes.Add(AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Bump.Cell)), FVector(CellSize * 0.9f), BumpColor));
+		BumpMeshes.Add(AddMesh(BlockMesh, CubeRoot, CellToLocal(FVector(Bump.Cell)), FVector(CellSize * 0.9f), BumpColor, BumpFinish));
 	}
 	BuildCore();
 
 	// 바닥 표시는 공방에 고정되고, 편향 표시는 큐브와 함께 돈다.
-	AddFrame(RootComponent, FVector(0, 0, -Half - 5), FVector(Half + 5, Half + 5, 0), 2.5f, Brass, &FloorMarks);
-	AddFrame(BiasRoot, FVector(0, 0, Half + 2.5f), FVector(Half - 6, Half - 6, 0), 2.f, Blue, &BiasMarks);
-	BiasMarks.Add(AddMesh(CylinderMesh, BiasRoot, FVector(0, 0, Half + 10), FVector(3, 3, 14), Blue));
-	BiasMarks.Add(AddMesh(ConeMesh, BiasRoot, FVector(0, 0, Half + 23), FVector(12, 12, 14), Blue));
+	AddFrame(RootComponent, FVector(0, 0, -Half - 5), FVector(Half + 5, Half + 5, 0), 2.5f, Brass, MarkFinish, &FloorMarks);
+	AddFrame(BiasRoot, FVector(0, 0, Half + 2.5f), FVector(Half - 6, Half - 6, 0), 2.f, Blue, MarkFinish, &BiasMarks);
+	BiasMarks.Add(AddMesh(CylinderMesh, BiasRoot, FVector(0, 0, Half + 10), FVector(3, 3, 14), Blue, MarkFinish));
+	BiasMarks.Add(AddMesh(CrystalMesh, BiasRoot, FVector(0, 0, Half + 23), FVector(12, 12, 14), Blue, MarkFinish));
 
 	for (const FPuzzlePart& Part : Level.Parts)
 	{
 		const bool bNormal = Part.Gravity == EPuzzleGravity::Normal;
 		// 일반 부품은 둥글거나 네모난 모양, 편향 부품은 뾰족한 모양으로 구분한다.
-		UStaticMesh* Mesh = ConeMesh;
+		UStaticMesh* Mesh = CrystalMesh;
 		if (bNormal)
 		{
-			Mesh = !Part.Slot.IsSet() ? CubeMesh : (Part.Phase == 0 ? SphereMesh : CylinderMesh);
+			Mesh = !Part.Slot.IsSet() ? BlockMesh : (Part.Phase == 0 ? BallMesh : (Part.Phase == 1 ? RollerMesh : GearMesh));
 		}
-		PartMeshes.Add(AddMesh(Mesh, CubeRoot, FVector::ZeroVector, FVector(CellSize * 0.75f), GravityColor(Part.Gravity)));
+		PartMeshes.Add(AddMesh(Mesh, CubeRoot, FVector::ZeroVector, FVector(CellSize * 0.75f), GravityColor(Part.Gravity), bNormal ? NormalFinish : BiasedFinish));
 
 		USceneComponent* SlotRoot = nullptr;
 		UStaticMeshComponent* Cover = nullptr;
 		UPointLightComponent* Light = nullptr;
+		FQuat Facing = FQuat::Identity;
 		if (Part.Slot.IsSet())
 		{
 			const FIntVector Slot = Part.Slot.GetValue();
@@ -136,7 +167,9 @@ void AGravityCubeManager::BeginPlay()
 				if (!Level.IsCore(Slot + PuzzleDirToVector(Dir)))
 				{
 					const FVector Out = DirVector(Dir);
-					AddFrame(SlotRoot, Out * CellSize * 0.5, (FVector::OneVector - Out.GetAbs()) * CellSize * 0.44, 2.2f, GravityColor(Part.Gravity));
+					AddFrame(SlotRoot, Out * CellSize * 0.5, (FVector::OneVector - Out.GetAbs()) * CellSize * 0.44, 2.2f, GravityColor(Part.Gravity), SlotFinish);
+					// 톱니바퀴는 정면이 보이게, 결정은 뾰족한 끝부터 들어가게 놓는다.
+					Facing = FPuzzleOrientation::Align(FVector::UpVector, bNormal ? Out : -Out);
 
 					Light = NewObject<UPointLightComponent>(this);
 					Light->SetMobility(EComponentMobility::Movable);
@@ -150,8 +183,9 @@ void AGravityCubeManager::BeginPlay()
 				}
 			}
 			// 구멍 안에 짝이 되는 부품의 모양을 작고 어둡게 보여준다.
-			AddMesh(Mesh, SlotRoot, FVector::ZeroVector, FVector(CellSize * 0.4f), GravityColor(Part.Gravity) * 0.3f);
-			Cover = AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Slot)), FVector(CellSize * 0.97f), CoreColor);
+			AddMesh(Mesh, SlotRoot, FVector::ZeroVector, FVector(CellSize * 0.4f), GravityColor(Part.Gravity) * 0.3f, GhostFinish)->SetRelativeRotation(Facing);
+			PartMeshes.Last()->SetRelativeRotation(Facing);
+			Cover = AddMesh(BlockMesh, CubeRoot, CellToLocal(FVector(Slot)), FVector(CellSize * 0.97f), CoreColor, CoreFinish);
 		}
 		SlotRoots.Add(SlotRoot);
 		SlotCovers.Add(Cover);
@@ -193,7 +227,7 @@ void AGravityCubeManager::BuildCore()
 				if (Level.IsCore(Cell) && !bIsSlot)
 				{
 					// 칸 사이의 틈이 겉면의 칸 수를 보여준다.
-					CoreMeshes.Add(AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Cell)), FVector(CellSize * 0.97f), CoreColor));
+					CoreMeshes.Add(AddMesh(BlockMesh, CubeRoot, CellToLocal(FVector(Cell)), FVector(CellSize * 0.97f), CoreColor, CoreFinish));
 				}
 			}
 		}
@@ -750,21 +784,12 @@ int32 AGravityCubeManager::GetHiddenSlotScore(const FVector& ViewLocation) const
 	return Hidden;
 }
 
-UStaticMeshComponent* AGravityCubeManager::AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color)
+UStaticMeshComponent* AGravityCubeManager::AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color, const FPuzzleFinish& Finish)
 {
-	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
-	Component->SetStaticMesh(Mesh);
-	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Component->SetupAttachment(Parent);
-	Component->SetRelativeLocation(Location);
-	Component->SetRelativeScale3D(SizeCm / 100.0);	// 엔진 기본 도형은 한 변이 100cm이다.
-	Component->SetMaterial(0, UMaterialInstanceDynamic::Create(BaseMaterial, this));
-	SetColor(Component, Color);
-	Component->RegisterComponent();
-	return Component;
+	return PuzzleVisuals::AddMesh(Mesh, Parent, FTransform(FQuat::Identity, Location, SizeCm / 100.0), SurfaceMaterial, Color, Finish);	// 모든 메시는 한 변이 100cm이다.
 }
 
-void AGravityCubeManager::AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges)
+void AGravityCubeManager::AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges)
 {
 	for (int32 Axis = 0; Axis < 3; ++Axis)
 	{
@@ -788,7 +813,7 @@ void AGravityCubeManager::AddFrame(USceneComponent* Parent, const FVector& Cente
 				FVector Offset = FVector::ZeroVector;
 				Offset[AxisB] = SignB * HalfSize[AxisB];
 				Offset[AxisC] = SignC * HalfSize[AxisC];
-				UStaticMeshComponent* Edge = AddMesh(CubeMesh, Parent, Center + Offset, Size, Color);
+				UStaticMeshComponent* Edge = AddMesh(CubeMesh, Parent, Center + Offset, Size, Color, Finish);
 				Edge->SetCastShadow(false);
 				if (OutEdges)
 				{

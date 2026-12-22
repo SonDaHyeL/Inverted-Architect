@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GameFramework/Actor.h"
+#include "Game/PuzzleVisuals.h"
 #include "Puzzle/PuzzleOrientation.h"
 #include "Puzzle/PuzzleSession.h"
 #include "GravityCubeManager.generated.h"
@@ -91,8 +92,8 @@ private:
 	void UpdateTransforms();
 	void UpdateColors();
 
-	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color);
-	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
+	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color, const FPuzzleFinish& Finish);
+	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
 	static void SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color);
 
 	FPuzzleSession Session{FPuzzleLevel::MakeDemo()};
@@ -177,16 +178,31 @@ private:
 	TObjectPtr<UStaticMesh> CubeMesh;
 
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> SphereMesh;
+	TObjectPtr<UStaticMesh> PlaneMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CylinderMesh;
 
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> ConeMesh;
+	TObjectPtr<UStaticMesh> BlockMesh;
 
 	UPROPERTY()
-	TObjectPtr<UMaterialInterface> BaseMaterial;
+	TObjectPtr<UStaticMesh> BallMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> RollerMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> GearMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CrystalMesh;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> SurfaceMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> GlassMaterial;
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> TurnSound;

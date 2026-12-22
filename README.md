@@ -11,7 +11,7 @@
 
 ## 플레이
 
-`InvertedArchitect.uproject`를 열고 **Play**를 누른다. 기본 맵은 비어 있고, 그레이박스 무대는 `APuzzleGameMode`가 만든다.
+`InvertedArchitect.uproject`를 열고 **Play**를 누른다. 기본 맵은 비어 있고, 큐브와 공방은 `APuzzleGameMode`가 만든다.
 
 | 입력 | 기능 |
 | :--- | :--- |
