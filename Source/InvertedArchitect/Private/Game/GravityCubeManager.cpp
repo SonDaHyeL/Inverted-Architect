@@ -1,0 +1,608 @@
+#include "Game/GravityCubeManager.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Puzzle/PuzzleSolver.h"
+#include "UObject/ConstructorHelpers.h"
+
+#define LOCTEXT_NAMESPACE "GravityCube"
+
+namespace
+{
+	constexpr float CellSize = 20.f;
+	constexpr float TurnSeconds = 0.35f;
+	constexpr float RestoreSeconds = 0.25f;
+	constexpr float AssemblePause = 0.25f;
+	constexpr float FallAcceleration = 45.f;	// 칸/초^2
+	constexpr float ClearSpinSpeed = 20.f;		// 도/초
+	constexpr float AppearSeconds = 0.25f;
+	constexpr float IdleDim = 0.3f;			// 지금 움직이지 않는 쪽의 밝기
+
+	const FLinearColor Brass(0.95f, 0.42f, 0.03f);
+	const FLinearColor Blue(0.02f, 0.35f, 1.f);
+	const FLinearColor Gold(1.f, 0.6f, 0.05f);
+	const FLinearColor Assembled(0.3f, 0.27f, 0.22f);
+	const FLinearColor CoreColor(0.1f, 0.11f, 0.135f);
+	const FLinearColor BumpColor(0.3f, 0.3f, 0.31f);
+	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
+
+	const FLinearColor& GravityColor(EPuzzleGravity Gravity)
+	{
+		return Gravity == EPuzzleGravity::Normal ? Brass : Blue;
+	}
+
+	FVector DirVector(EPuzzleDir Dir)
+	{
+		return FVector(PuzzleDirToVector(Dir));
+	}
+}
+
+AGravityCubeManager::AGravityCubeManager()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	CubeRoot = CreateDefaultSubobject<USceneComponent>(TEXT("CubeRoot"));
+	CubeRoot->SetupAttachment(RootComponent);
+	BiasRoot = CreateDefaultSubobject<USceneComponent>(TEXT("BiasRoot"));
+	BiasRoot->SetupAttachment(CubeRoot);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeFinder(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MaterialFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	CubeMesh = CubeFinder.Object;
+	SphereMesh = SphereFinder.Object;
+	CylinderMesh = CylinderFinder.Object;
+	ConeMesh = ConeFinder.Object;
+	BaseMaterial = MaterialFinder.Object;
+}
+
+void AGravityCubeManager::BeginPlay()
+{
+	Super::BeginPlay();
+
+	const FPuzzleLevel& Level = Session.GetLevel();
+	const FPuzzleState& State = Session.GetState();
+	const float Half = Level.GridSize * CellSize * 0.5f;
+
+	AddFrame(CubeRoot, FVector::ZeroVector, FVector(Half + 1), 1.2f, FrameColor);
+	for (const FPuzzleBump& Bump : Level.Bumps)
+	{
+		BumpMeshes.Add(AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Bump.Cell)), FVector(CellSize * 0.9f), BumpColor));
+	}
+	BuildCore();
+
+	// 바닥 표시는 공방에 고정되고, 편향 표시는 큐브와 함께 돈다.
+	AddFrame(RootComponent, FVector(0, 0, -Half - 5), FVector(Half + 5, Half + 5, 0), 2.5f, Brass, &FloorMarks);
+	AddFrame(BiasRoot, FVector(0, 0, Half + 2.5f), FVector(Half - 6, Half - 6, 0), 2.f, Blue, &BiasMarks);
+	BiasMarks.Add(AddMesh(CylinderMesh, BiasRoot, FVector(0, 0, Half + 10), FVector(3, 3, 14), Blue));
+	BiasMarks.Add(AddMesh(ConeMesh, BiasRoot, FVector(0, 0, Half + 23), FVector(12, 12, 14), Blue));
+
+	for (const FPuzzlePart& Part : Level.Parts)
+	{
+		const bool bNormal = Part.Gravity == EPuzzleGravity::Normal;
+		// 일반 부품은 둥글거나 네모난 모양, 편향 부품은 뾰족한 모양으로 구분한다.
+		UStaticMesh* Mesh = ConeMesh;
+		if (bNormal)
+		{
+			Mesh = !Part.Slot.IsSet() ? CubeMesh : (Part.Phase == 0 ? SphereMesh : CylinderMesh);
+		}
+		PartMeshes.Add(AddMesh(Mesh, CubeRoot, FVector::ZeroVector, FVector(CellSize * 0.75f), GravityColor(Part.Gravity)));
+
+		USceneComponent* SlotRoot = nullptr;
+		UStaticMeshComponent* Cover = nullptr;
+		if (Part.Slot.IsSet())
+		{
+			const FIntVector Slot = Part.Slot.GetValue();
+			SlotRoot = NewObject<USceneComponent>(this);
+			SlotRoot->SetupAttachment(CubeRoot);
+			SlotRoot->SetRelativeLocation(CellToLocal(FVector(Slot)));
+			SlotRoot->RegisterComponent();
+			for (const EPuzzleDir Dir : AllPuzzleDirs)
+			{
+				// 바깥으로 뚫린 쪽에만 테두리를 두른다.
+				if (!Level.IsCore(Slot + PuzzleDirToVector(Dir)))
+				{
+					const FVector Out = DirVector(Dir);
+					AddFrame(SlotRoot, Out * CellSize * 0.5, (FVector::OneVector - Out.GetAbs()) * CellSize * 0.44, 2.2f, GravityColor(Part.Gravity));
+				}
+			}
+			// 구멍 안에 짝이 되는 부품의 모양을 작고 어둡게 보여준다.
+			AddMesh(Mesh, SlotRoot, FVector::ZeroVector, FVector(CellSize * 0.4f), GravityColor(Part.Gravity) * 0.3f);
+			Cover = AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Slot)), FVector(CellSize * 0.97f), CoreColor);
+		}
+		SlotRoots.Add(SlotRoot);
+		SlotCovers.Add(Cover);
+	}
+
+	for (const FIntVector& Cell : State.PartCells)
+	{
+		ShownCells.Add(FVector(Cell));
+	}
+	ShownAssembled = State.Assembled;
+	ShownPhase = State.CurrentPhase;
+	CubeRotation = FPuzzleOrientation::Align(DirVector(State.FloorDir), FVector::DownVector);
+	BiasRotation = FPuzzleOrientation::Align(FVector::UpVector, DirVector(State.BiasDir));
+	UpdateTransforms();
+	UpdateColors();
+}
+
+void AGravityCubeManager::BuildCore()
+{
+	const FPuzzleLevel& Level = Session.GetLevel();
+	for (int32 X = 0; X < Level.GridSize; ++X)
+	{
+		for (int32 Y = 0; Y < Level.GridSize; ++Y)
+		{
+			for (int32 Z = 0; Z < Level.GridSize; ++Z)
+			{
+				const FIntVector Cell(X, Y, Z);
+				const bool bIsSlot = Level.Parts.ContainsByPredicate([&Cell](const FPuzzlePart& Part) { return Part.Slot == Cell; });
+				if (Level.IsCore(Cell) && !bIsSlot)
+				{
+					// 칸 사이의 틈이 겉면의 칸 수를 보여준다.
+					AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Cell)), FVector(CellSize * 0.97f), CoreColor);
+				}
+			}
+		}
+	}
+}
+
+void AGravityCubeManager::RequestTurn(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees)
+{
+	NoticeUntil = 0;	// 이미 따라 한 힌트가 남지 않게 한다.
+	Request({ERequestType::Turn, Turn, bTurnBias, CameraYawDegrees});
+}
+
+void AGravityCubeManager::RequestUndo()
+{
+	NoticeUntil = 0;
+	Request({ERequestType::Undo});
+}
+
+void AGravityCubeManager::RequestReset()
+{
+	NoticeUntil = 0;
+	Request({ERequestType::Reset});
+}
+
+void AGravityCubeManager::Request(const FRequest& NewRequest)
+{
+	if (Stage == EStage::Idle)
+	{
+		Execute(NewRequest);
+	}
+	else
+	{
+		Pending = NewRequest;
+	}
+}
+
+void AGravityCubeManager::Execute(const FRequest& NewRequest)
+{
+	switch (NewRequest.Type)
+	{
+	case ERequestType::Turn:
+		ExecuteTurn(NewRequest);
+		break;
+	case ERequestType::Undo:
+		if (Session.Undo())
+		{
+			StartRestore();
+		}
+		break;
+	case ERequestType::Reset:
+		if (Session.ResetPhase())
+		{
+			StartRestore();
+		}
+		break;
+	}
+}
+
+void AGravityCubeManager::ExecuteTurn(const FRequest& NewRequest)
+{
+	if (Session.IsCleared())
+	{
+		return;
+	}
+	const FQuat Turn = FPuzzleOrientation::MakeTurn(NewRequest.Turn, NewRequest.CameraYawDegrees);
+	const FPuzzleState& State = Session.GetState();
+	Events.Reset();
+	NextEvent = 0;
+
+	if (NewRequest.bTurnBias)
+	{
+		if (State.CurrentPhase < Session.GetLevel().BiasUnlockPhase)
+		{
+			ShowNotice(LOCTEXT("BiasLocked", "중력 회전은 3단계부터 쓸 수 있습니다"));
+			return;
+		}
+		const FVector OldLocal = DirVector(State.BiasDir);
+		const FVector NewWorld = Turn.RotateVector(CubeRotation.RotateVector(OldLocal));
+		const EPuzzleDir NewDir = FPuzzleOrientation::ToLocalDir(CubeRotation, NewWorld);
+		if (!Session.TryMove({EPuzzleMoveKind::RotateBias, NewDir}, &Events))
+		{
+			return;	// 화살표를 자기 축으로 돌린 경우
+		}
+		TurnDelta = FQuat::Identity;
+		BiasDelta = FPuzzleOrientation::Align(OldLocal, DirVector(NewDir));
+	}
+	else
+	{
+		const EPuzzleDir NewFloor = FPuzzleOrientation::ToLocalDir(Turn * CubeRotation, FVector::DownVector);
+		if (NewFloor != State.FloorDir)
+		{
+			Session.TryMove({EPuzzleMoveKind::RotateCube, NewFloor}, &Events);
+		}
+		TurnDelta = Turn;
+		BiasDelta = FQuat::Identity;
+	}
+	StartTurning(TurnSeconds);
+}
+
+void AGravityCubeManager::StartRestore()
+{
+	const FPuzzleState& State = Session.GetState();
+	Events.Reset();
+	NextEvent = 0;
+	ClearSpin = 0;
+	TurnDelta = FPuzzleOrientation::Align(CubeRotation.RotateVector(DirVector(State.FloorDir)).GridSnap(1.0), FVector::DownVector);
+	BiasDelta = FPuzzleOrientation::Align(BiasRotation.GetAxisZ().GridSnap(1.0), DirVector(State.BiasDir));
+	ShownAssembled = State.Assembled;
+	ShownPhase = State.CurrentPhase;
+	UpdateColors();
+	StartTurning(RestoreSeconds);
+}
+
+void AGravityCubeManager::StartTurning(float Duration)
+{
+	Stage = EStage::Turning;
+	StageTime = 0;
+	StageDuration = Duration;
+	TurnStart = CubeRotation;
+	BiasStart = BiasRotation;
+	CellsStart = ShownCells;
+}
+
+void AGravityCubeManager::FinishTurning()
+{
+	CubeRotation = FPuzzleOrientation::Snap(TurnDelta * TurnStart);
+	BiasRotation = FPuzzleOrientation::Snap(BiasDelta * BiasStart);
+	PlayNextEvents();
+}
+
+void AGravityCubeManager::PlayNextEvents()
+{
+	FallingNow.Reset();
+	StageTime = 0;
+	if (NextEvent >= Events.Num())
+	{
+		Stage = EStage::Idle;
+		return;
+	}
+
+	const FPuzzleLevel& Level = Session.GetLevel();
+	if (Events[NextEvent].Type == EPuzzleEventType::PartFell)
+	{
+		// 같은 중력으로 이어지는 낙하는 함께 보여준다.
+		const EPuzzleGravity Gravity = Level.Parts[Events[NextEvent].PartIndex].Gravity;
+		int32 Longest = 0;
+		while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartFell
+			&& Level.Parts[Events[NextEvent].PartIndex].Gravity == Gravity)
+		{
+			const FPuzzleEvent& Event = Events[NextEvent++];
+			const FIntVector Delta = Event.To - Event.From;
+			Longest = FMath::Max(Longest, FMath::Abs(Delta.X) + FMath::Abs(Delta.Y) + FMath::Abs(Delta.Z));
+			FallingNow.Add(Event);
+		}
+		Stage = EStage::Falling;
+		StageDuration = FMath::Sqrt(2.f * Longest / FallAcceleration);
+		return;
+	}
+
+	while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type != EPuzzleEventType::PartFell)
+	{
+		const FPuzzleEvent& Event = Events[NextEvent++];
+		if (Event.Type == EPuzzleEventType::PartAssembled)
+		{
+			ShownAssembled[Event.PartIndex] = true;
+		}
+		else
+		{
+			ShownPhase = Event.Phase + 1;
+			PhaseTime = 0;
+			if (ShownPhase == Level.BiasUnlockPhase)
+			{
+				ShowNotice(LOCTEXT("BiasUnlocked", "중력 회전이 열렸습니다!"));
+			}
+		}
+	}
+	UpdateColors();
+	Stage = EStage::Pausing;
+	StageDuration = AssemblePause;
+}
+
+void AGravityCubeManager::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	StageTime += DeltaSeconds;
+	const bool bDone = StageTime >= StageDuration;
+	switch (Stage)
+	{
+	case EStage::Idle:
+		if (Session.IsCleared())
+		{
+			ClearSpin += ClearSpinSpeed * DeltaSeconds;
+		}
+		break;
+
+	case EStage::Turning:
+	{
+		const float Alpha = FMath::InterpEaseInOut(0.f, 1.f, FMath::Min(StageTime / StageDuration, 1.f), 2.5f);
+		CubeRotation = FQuat::Slerp(FQuat::Identity, TurnDelta, Alpha) * TurnStart;
+		BiasRotation = FQuat::Slerp(FQuat::Identity, BiasDelta, Alpha) * BiasStart;
+		if (Events.IsEmpty())
+		{
+			// 되돌리기에서는 부품도 함께 제자리로 돌아간다. 일반 회전이면 위치가 같다.
+			const FPuzzleState& State = Session.GetState();
+			for (int32 Index = 0; Index < ShownCells.Num(); ++Index)
+			{
+				ShownCells[Index] = FMath::Lerp(CellsStart[Index], FVector(State.PartCells[Index]), Alpha);
+			}
+		}
+		if (bDone)
+		{
+			FinishTurning();
+		}
+		break;
+	}
+
+	case EStage::Falling:
+	{
+		const float Distance = 0.5f * FallAcceleration * FMath::Square(StageTime);
+		for (const FPuzzleEvent& Event : FallingNow)
+		{
+			const FVector From(Event.From);
+			const FVector To(Event.To);
+			ShownCells[Event.PartIndex] = bDone ? To : From + (To - From).GetClampedToMaxSize(Distance);
+		}
+		if (bDone)
+		{
+			PlayNextEvents();
+		}
+		break;
+	}
+
+	case EStage::Pausing:
+		if (bDone)
+		{
+			PlayNextEvents();
+		}
+		break;
+	}
+	PhaseTime += DeltaSeconds;
+	UpdateTransforms();
+	UpdateColors();
+
+	if (Stage == EStage::Idle && Pending.IsSet())
+	{
+		const FRequest Next = Pending.GetValue();
+		Pending.Reset();
+		Execute(Next);
+	}
+}
+
+FVector AGravityCubeManager::CellToLocal(const FVector& Cell) const
+{
+	return (Cell - FVector((Session.GetLevel().GridSize - 1) * 0.5)) * CellSize;
+}
+
+void AGravityCubeManager::UpdateTransforms()
+{
+	CubeRoot->SetRelativeRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(ClearSpin)) * CubeRotation);
+	BiasRoot->SetRelativeRotation(BiasRotation);
+
+	const float PhaseAppear = ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.05f, 1.f) : 1.f;
+	for (UStaticMeshComponent* Bump : BumpMeshes)
+	{
+		Bump->SetRelativeScale3D(FVector(CellSize * 0.9f / 100.f * PhaseAppear));
+	}
+	for (int32 Index = 0; Index < PartMeshes.Num(); ++Index)
+	{
+		const float Appear = Session.GetLevel().Parts[Index].Phase == ShownPhase ? PhaseAppear : 1.f;
+		PartMeshes[Index]->SetRelativeScale3D(FVector(CellSize * 0.8f / 100.f * Appear));
+		PartMeshes[Index]->SetRelativeLocation(CellToLocal(ShownCells[Index]));
+		if (Session.GetLevel().Parts[Index].Gravity == EPuzzleGravity::Biased)
+		{
+			PartMeshes[Index]->SetRelativeRotation(BiasRotation);	// 뾰족한 끝이 편향 방향을 가리킨다.
+		}
+	}
+}
+
+void AGravityCubeManager::UpdateColors()
+{
+	const FPuzzleLevel& Level = Session.GetLevel();
+	const bool bCleared = ShownPhase >= Level.NumPhases;
+	const EPuzzleGravity ActiveGravity = bBiasPreview ? EPuzzleGravity::Biased : EPuzzleGravity::Normal;
+	const float Pulse = 1.f + 0.35f * FMath::Sin(GetWorld()->GetTimeSeconds() * 5.0);
+
+	for (int32 Index = 0; Index < PartMeshes.Num(); ++Index)
+	{
+		const FPuzzlePart& Part = Level.Parts[Index];
+		FLinearColor Color = GravityColor(Part.Gravity) * (Part.Gravity == ActiveGravity ? Pulse : IdleDim);
+		if (bCleared)
+		{
+			Color = Gold;
+		}
+		else if (ShownAssembled[Index])
+		{
+			Color = Assembled;
+		}
+		SetColor(PartMeshes[Index], Color);
+		PartMeshes[Index]->SetVisibility(Part.Phase <= ShownPhase);
+		if (SlotRoots[Index])
+		{
+			SlotRoots[Index]->SetVisibility(Part.Phase == ShownPhase && !ShownAssembled[Index], true);
+			SlotCovers[Index]->SetVisibility(Part.Phase > ShownPhase);
+		}
+	}
+
+	for (int32 Index = 0; Index < BumpMeshes.Num(); ++Index)
+	{
+		BumpMeshes[Index]->SetVisibility(Level.Bumps[Index].Phase == ShownPhase);
+	}
+
+	const bool bBiasUnlocked = ShownPhase >= Level.BiasUnlockPhase;
+	for (UStaticMeshComponent* Mark : FloorMarks)
+	{
+		SetColor(Mark, Brass * (bBiasPreview ? IdleDim : 1.f));
+	}
+	for (UStaticMeshComponent* Mark : BiasMarks)
+	{
+		SetColor(Mark, Blue * (bBiasPreview ? 1.f : IdleDim));
+		Mark->SetVisibility(bBiasUnlocked);
+	}
+}
+
+void AGravityCubeManager::SetBiasPreview(bool bEnabled)
+{
+	bBiasPreview = bEnabled && ShownPhase >= Session.GetLevel().BiasUnlockPhase;
+}
+
+void AGravityCubeManager::ShowNotice(const FText& Text)
+{
+	Notice = Text;
+	NoticeUntil = GetWorld()->GetTimeSeconds() + 4.0;
+}
+
+TOptional<FPuzzleMove> AGravityCubeManager::FindNextMove() const
+{
+	if (!IsIdle())
+	{
+		return {};
+	}
+	const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
+	return Solution ? TOptional<FPuzzleMove>(Solution.GetValue()[0]) : TOptional<FPuzzleMove>();
+}
+
+TOptional<FVector> AGravityCubeManager::GetTurnTarget(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees) const
+{
+	const FPuzzleState& State = Session.GetState();
+	const bool bBiasReady = Stage == EStage::Idle && State.CurrentPhase >= Session.GetLevel().BiasUnlockPhase;
+	if (Session.IsCleared() || (bTurnBias && !bBiasReady))
+	{
+		return {};
+	}
+
+	const float Half = Session.GetLevel().GridSize * CellSize * 0.5f;
+	const FVector From = bTurnBias ? CubeRotation.RotateVector(DirVector(State.BiasDir)) : FVector::UpVector;
+	const FVector To = FPuzzleOrientation::MakeTurn(Turn, CameraYawDegrees).RotateVector(From);
+	if (FVector::DotProduct(From, To) > 0.5)
+	{
+		return {};	// 자기 축으로 도는 회전
+	}
+	// 뒤쪽 글자는 큐브에 겹치지 않게 더 멀리, 위쪽 글자는 안내 문구에 닿지 않게 가까이 둔다.
+	const double Away = FMath::Max(0.0, FVector::DotProduct(To, FRotator(0, CameraYawDegrees, 0).Vector()));
+	const double Margin = To.Z > 0.5 ? 0.0 : 24.0 + 30.0 * Away;
+	return GetActorLocation() + To * (Half + Margin) + (bTurnBias ? FVector::ZeroVector : FVector::DownVector * Half);
+}
+
+FText AGravityCubeManager::GetNotice() const
+{
+	if (Session.IsCleared() && Stage == EStage::Idle)
+	{
+		return LOCTEXT("Cleared", "완성!");
+	}
+	return GetWorld()->GetTimeSeconds() < NoticeUntil ? Notice : FText::GetEmpty();
+}
+
+int32 AGravityCubeManager::CountHiddenSlots(const FVector& ViewLocation) const
+{
+	if (Stage != EStage::Idle)
+	{
+		return 0;
+	}
+	int32 Hidden = 0;
+	const FPuzzleLevel& Level = Session.GetLevel();
+	for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
+	{
+		const FPuzzlePart& Part = Level.Parts[Index];
+		if (!Part.Slot.IsSet() || Part.Phase != ShownPhase || ShownAssembled[Index])
+		{
+			continue;
+		}
+		bool bVisible = false;
+		for (const EPuzzleDir Dir : AllPuzzleDirs)
+		{
+			if (!Level.IsCore(Part.Slot.GetValue() + PuzzleDirToVector(Dir)))
+			{
+				const FVector Opening = CubeRoot->GetComponentTransform().TransformPosition(CellToLocal(FVector(Part.Slot.GetValue()) + DirVector(Dir) * 0.5));
+				const FVector Normal = CubeRoot->GetComponentQuat().RotateVector(DirVector(Dir));
+				bVisible |= FVector::DotProduct(Normal, (ViewLocation - Opening).GetSafeNormal()) > 0.15;
+			}
+		}
+		Hidden += bVisible ? 0 : 1;
+	}
+	return Hidden;
+}
+
+UStaticMeshComponent* AGravityCubeManager::AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color)
+{
+	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
+	Component->SetStaticMesh(Mesh);
+	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Component->SetupAttachment(Parent);
+	Component->SetRelativeLocation(Location);
+	Component->SetRelativeScale3D(SizeCm / 100.0);	// 엔진 기본 도형은 한 변이 100cm이다.
+	Component->SetMaterial(0, UMaterialInstanceDynamic::Create(BaseMaterial, this));
+	SetColor(Component, Color);
+	Component->RegisterComponent();
+	return Component;
+}
+
+void AGravityCubeManager::AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges)
+{
+	for (int32 Axis = 0; Axis < 3; ++Axis)
+	{
+		if (HalfSize[Axis] <= 0)
+		{
+			continue;
+		}
+		const int32 AxisB = (Axis + 1) % 3;
+		const int32 AxisC = (Axis + 2) % 3;
+		FVector Size(Thickness);
+		Size[Axis] = HalfSize[Axis] * 2 + Thickness;
+		for (const int32 SignB : {-1, 1})
+		{
+			for (const int32 SignC : {-1, 1})
+			{
+				// 두께가 없는 축에서는 같은 자리에 두 번 만들지 않는다.
+				if ((HalfSize[AxisB] <= 0 && SignB > 0) || (HalfSize[AxisC] <= 0 && SignC > 0))
+				{
+					continue;
+				}
+				FVector Offset = FVector::ZeroVector;
+				Offset[AxisB] = SignB * HalfSize[AxisB];
+				Offset[AxisC] = SignC * HalfSize[AxisC];
+				UStaticMeshComponent* Edge = AddMesh(CubeMesh, Parent, Center + Offset, Size, Color);
+				Edge->SetCastShadow(false);
+				if (OutEdges)
+				{
+					OutEdges->Add(Edge);
+				}
+			}
+		}
+	}
+}
+
+void AGravityCubeManager::SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color)
+{
+	CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), Color);
+}
+
+#undef LOCTEXT_NAMESPACE

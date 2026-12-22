@@ -53,10 +53,17 @@ struct FPuzzlePart
 	EPuzzleGravity Gravity = EPuzzleGravity::Normal;
 	FIntVector Start = FIntVector::ZeroValue;
 
-	/** 비어 있으면 조립되지 않는 받침 부품이다. */
+	/** 비어 있으면 조립되지 않는 받침 부품이다. 다른 부품은 이 구멍에 들어가지 못한다. */
 	TOptional<FIntVector> Slot;
 
-	/** 이 Phase가 시작될 때 풀려난다. 그전에는 벽처럼 작동한다. */
+	/** 이 Phase가 시작될 때 나타난다. 그전에는 없는 것과 같다. */
+	int32 Phase = 0;
+};
+
+/** 부품을 멈춰 세우는 돌기. 정해진 Phase 동안에만 솟아 있다. */
+struct FPuzzleBump
+{
+	FIntVector Cell = FIntVector::ZeroValue;
 	int32 Phase = 0;
 };
 
@@ -71,8 +78,20 @@ struct FPuzzleLevel
 
 	EPuzzleDir StartFloor = EPuzzleDir::NegZ;
 	EPuzzleDir StartBias = EPuzzleDir::NegZ;
+
+	/** true면 맨 바깥 한 겹만 비어 있어 부품이 겉면을 따라 움직인다. 안쪽은 구멍(Slot)만 뚫려 있다. */
+	bool bSolidCore = false;
+
+	/** 항상 막혀 있는 칸. */
 	TArray<FIntVector> Walls;
+	TArray<FPuzzleBump> Bumps;
 	TArray<FPuzzlePart> Parts;
+
+	bool IsCore(const FIntVector& Cell) const
+	{
+		const auto IsInner = [this](int32 Value) { return Value > 0 && Value < GridSize - 1; };
+		return bSolidCore && IsInner(Cell.X) && IsInner(Cell.Y) && IsInner(Cell.Z);
+	}
 
 	/** 기획서 4장의 데모 스테이지. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeDemo();

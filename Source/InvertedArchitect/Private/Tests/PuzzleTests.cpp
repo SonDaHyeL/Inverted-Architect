@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Puzzle/PuzzleOrientation.h"
 #include "Puzzle/PuzzleSession.h"
 #include "Puzzle/PuzzleSolver.h"
 
@@ -18,58 +19,32 @@ namespace PuzzleTests
 		using enum EPuzzleDir;
 		return {
 			{Cube(NegX)},
-			{Cube(NegZ), Cube(PosY), Bias(PosY), Bias(PosX)},
-			{Cube(NegX), Bias(NegZ), Bias(NegX), Bias(PosZ), Bias(NegY), Bias(PosX)}
+			{Cube(PosZ), Cube(PosY)},
+			{Bias(NegY), Bias(NegZ)},
+			{Cube(PosX), Bias(NegX), Bias(PosZ)},
+			{Cube(PosZ), Bias(NegX), Bias(NegZ), Bias(NegY)}
 		};
 	}
 
-	uint64 MakeKey(const FPuzzleLevel& Level, const FPuzzleState& State)
+	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
 	{
-		uint64 Key = static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir);
-		for (int32 Index = 0; Index < State.PartCells.Num(); ++Index)
+		TSet<FIntVector> Cells(Session.GetLevel().Walls);
+		for (const FPuzzleBump& Bump : Session.GetLevel().Bumps)
 		{
-			const FIntVector Cell = State.PartCells[Index];
-			Key = Key * 125 + (Cell.X * 5 + Cell.Y) * 5 + Cell.Z;
-			Key = Key * 2 + (State.Assembled[Index] ? 1 : 0);
-		}
-		return Key;
-	}
-
-	/** 다음 Phase로 넘어가는 최소 조작 수. 풀 수 없으면 INDEX_NONE. */
-	int32 FindMinimumMoves(const FPuzzleLevel& Level, const FPuzzleState& Start)
-	{
-		TSet<uint64> Seen = {MakeKey(Level, Start)};
-		TArray<FPuzzleState> Frontier = {Start};
-		for (int32 Depth = 1; !Frontier.IsEmpty(); ++Depth)
-		{
-			TArray<FPuzzleState> Next;
-			for (const FPuzzleState& State : Frontier)
+			if (Bump.Phase == Session.GetState().CurrentPhase)
 			{
-				for (const EPuzzleMoveKind Kind : {EPuzzleMoveKind::RotateCube, EPuzzleMoveKind::RotateBias})
-				{
-					for (const EPuzzleDir Dir : AllPuzzleDirs)
-					{
-						FPuzzleState Result = State;
-						if (!FPuzzleSolver::ApplyMove(Level, Result, {Kind, Dir}))
-						{
-							continue;
-						}
-						if (Result.CurrentPhase > Start.CurrentPhase)
-						{
-							return Depth;
-						}
-						bool bAlreadySeen = false;
-						Seen.Add(MakeKey(Level, Result), &bAlreadySeen);
-						if (!bAlreadySeen)
-						{
-							Next.Add(MoveTemp(Result));
-						}
-					}
-				}
+				Cells.Add(Bump.Cell);
 			}
-			Frontier = MoveTemp(Next);
 		}
-		return INDEX_NONE;
+		for (int32 Index = 0; Index < Session.GetLevel().Parts.Num(); ++Index)
+		{
+			if (Session.GetLevel().Parts[Index].Phase <= Session.GetState().CurrentPhase)
+			{
+				bool bOccupied = false;
+				Cells.Add(Session.GetState().PartCells[Index], &bOccupied);
+				Test.TestFalse(TEXT("Parts never overlap"), bOccupied);
+			}
+		}
 	}
 }
 
@@ -81,7 +56,16 @@ bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 	for (int32 Phase = 0; Phase < Solution.Num(); ++Phase)
 	{
 		TestEqual(FString::Printf(TEXT("Phase %d minimum moves"), Phase + 1),
-			PuzzleTests::FindMinimumMoves(Session.GetLevel(), Session.GetState()), Solution[Phase].Num());
+			FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState()).Get({}).Num(), Solution[Phase].Num());
+
+		// 바닥을 보는 구멍은 큐브를 돌려 봐도 보이지 않는다.
+		for (const FPuzzlePart& Part : Session.GetLevel().Parts)
+		{
+			if (Part.Phase == Phase && Part.Slot.IsSet())
+			{
+				TestTrue(TEXT("Hole does not face the floor"), Session.GetLevel().IsCore(Part.Slot.GetValue() + PuzzleDirToVector(Session.GetState().FloorDir)));
+			}
+		}
 
 		for (const FPuzzleMove& Move : Solution[Phase])
 		{
@@ -92,6 +76,42 @@ bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("Cleared"), Session.IsCleared());
 	TestFalse(TEXT("No move after clear"), Session.TryMove(PuzzleTests::Cube(EPuzzleDir::PosY)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleFindSolutionTest, "InvertedArchitect.Puzzle.FindSolution", PuzzleTests::Flags)
+bool FPuzzleFindSolutionTest::RunTest(const FString&)
+{
+	// 아무렇게나 조작한 뒤에도 찾아낸 답대로 하면 끝까지 풀린다.
+	FRandomStream Random(11);
+	for (int32 Round = 0; Round < 5; ++Round)
+	{
+		FPuzzleSession Session(FPuzzleLevel::MakeDemo());
+		while (!Session.IsCleared())
+		{
+			const int32 Phase = Session.GetState().CurrentPhase;
+			for (int32 Step = 0; Step < 15 && Session.GetState().CurrentPhase == Phase; ++Step)
+			{
+				Session.TryMove({static_cast<EPuzzleMoveKind>(Random.RandRange(0, 1)), AllPuzzleDirs[Random.RandRange(0, 5)]});
+				PuzzleTests::TestNoOverlap(*this, Session);
+			}
+			if (Session.IsCleared())
+			{
+				break;
+			}
+			const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
+			if (!TestTrue(TEXT("Solution exists"), Solution.IsSet()))
+			{
+				return false;
+			}
+			const int32 Before = Session.GetState().CurrentPhase;
+			for (const FPuzzleMove& Move : Solution.GetValue())
+			{
+				TestTrue(TEXT("Solution move is legal"), Session.TryMove(Move));
+			}
+			TestTrue(TEXT("Solution finishes the phase"), Session.GetState().CurrentPhase > Before);
+		}
+	}
 	return true;
 }
 
@@ -141,7 +161,7 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		const FPuzzleState Before = State;
 		TestFalse(TEXT("Same floor is rejected"), FPuzzleSolver::ApplyMove(Demo, State, Cube(NegZ)));
 		TestFalse(TEXT("180 degree turn is rejected"), FPuzzleSolver::ApplyMove(Demo, State, Cube(PosZ)));
-		TestFalse(TEXT("Bias is locked in phase 1"), FPuzzleSolver::ApplyMove(Demo, State, Bias(PosX)));
+		TestFalse(TEXT("Bias is locked at first"), FPuzzleSolver::ApplyMove(Demo, State, Bias(PosX)));
 		TestTrue(TEXT("Rejected moves change nothing"), State == Before);
 	}
 
@@ -197,6 +217,61 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
 		TestEqual(TEXT("Part passed the slot"), State.PartCells[0], FIntVector(4, 0, 0));
 		TestFalse(TEXT("Passing does not assemble"), State.Assembled[0]);
+	}
+
+	{
+		// 겉면 방식: 구멍에는 짝이 맞는 부품만 들어가고, 다음 단계의 부품은 길을 막지 않는다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.NumPhases = 2;
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {2, 2, 4}), MakePart(EPuzzleGravity::Biased, {0, 0, 4}), MakePart(EPuzzleGravity::Normal, {0, 0, 2})};
+		Level.Parts[1].Slot = FIntVector(2, 2, 3);
+		Level.Parts[2].Phase = 1;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("Wrong part stays above the hole"), State.PartCells[0], FIntVector(2, 2, 4));
+		TestEqual(TEXT("Future part does not block"), State.PartCells[1], FIntVector(0, 0, 0));
+
+		Level.Parts[0].Slot = FIntVector(2, 2, 3);
+		Level.Parts[1].Slot = Unreachable;
+		State = FPuzzleSolver::MakeInitialState(Level);
+		TestTrue(TEXT("Matching part drops into the hole"), State.Assembled[0]);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleOrientationTest, "InvertedArchitect.Puzzle.Orientation", PuzzleTests::Flags)
+bool FPuzzleOrientationTest::RunTest(const FString&)
+{
+	using enum EPuzzleTurn;
+
+	// 카메라가 +X를 볼 때 앞으로 굴리면 큐브의 +X 면이 바닥이 된다.
+	const FQuat Forward = FPuzzleOrientation::MakeTurn(RollForward, 10);
+	TestEqual(TEXT("Roll forward"), FPuzzleOrientation::ToLocalDir(Forward, FVector::DownVector), EPuzzleDir::PosX);
+	const FQuat Right = FPuzzleOrientation::MakeTurn(RollRight, 10);
+	TestEqual(TEXT("Roll right"), FPuzzleOrientation::ToLocalDir(Right, FVector::DownVector), EPuzzleDir::PosY);
+
+	FRandomStream Random(7);
+	FQuat Rotation = FQuat::Identity;
+	for (int32 Step = 0; Step < 200; ++Step)
+	{
+		const double Yaw = Random.FRandRange(-180.f, 180.f);
+		const EPuzzleDir Floor = FPuzzleOrientation::ToLocalDir(Rotation, FVector::DownVector);
+		for (const EPuzzleTurn Turn : {TurnLeft, TurnRight})
+		{
+			TestEqual(TEXT("Turning keeps the floor"), FPuzzleOrientation::ToLocalDir(FPuzzleOrientation::MakeTurn(Turn, Yaw) * Rotation, FVector::DownVector), Floor);
+		}
+		TSet<EPuzzleDir> Reached;
+		for (const EPuzzleTurn Turn : {RollForward, RollBack, RollLeft, RollRight})
+		{
+			const EPuzzleDir NewFloor = FPuzzleOrientation::ToLocalDir(FPuzzleOrientation::MakeTurn(Turn, Yaw) * Rotation, FVector::DownVector);
+			TestTrue(TEXT("Roll is a 90 degree move"), ArePerpendicular(Floor, NewFloor));
+			Reached.Add(NewFloor);
+		}
+		TestEqual(TEXT("Four rolls reach four floors"), Reached.Num(), 4);
+
+		const FQuat Next = FPuzzleOrientation::MakeTurn(static_cast<EPuzzleTurn>(Random.RandRange(0, 5)), Yaw) * Rotation;
+		Rotation = FPuzzleOrientation::Snap(Next);
+		TestTrue(TEXT("Snap keeps the orientation"), Rotation.AngularDistance(Next) < 1.e-3);
 	}
 	return true;
 }
