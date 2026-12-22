@@ -22,7 +22,8 @@ namespace
 		}
 		const auto IsOutside = [&Level](int32 Value) { return Value < 0 || Value >= Level.GridSize; };
 		return IsOutside(Cell.X) || IsOutside(Cell.Y) || IsOutside(Cell.Z)
-			|| Level.Walls.Contains(Cell);
+			|| Level.Walls.Contains(Cell)
+			|| Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Phase == State.CurrentPhase && Bump.Cell == Cell; });
 	}
 
 	/** 상태를 정수 하나로 줄인다. 5x5x5 칸에 부품 7개까지 겹치지 않는다. */

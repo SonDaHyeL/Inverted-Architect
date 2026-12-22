@@ -131,27 +131,19 @@ private:
 
 	void PressTurnToward(APlayerController& Player, const AGravityCubeManager& Cube, double Yaw, const FString& Token)
 	{
+		const int32 Dir = MakeArrayView(DirNames).IndexOfByPredicate([&Token](const TCHAR* Name) { return Token.RightChop(1) == Name; });
 		const bool bBias = Token.StartsWith(TEXT("g"));
-		const FPuzzleState& State = Cube.GetSession().GetState();
-		const TPair<FKey, EPuzzleTurn> Keys[] = {
-			{EKeys::W, EPuzzleTurn::RollForward}, {EKeys::S, EPuzzleTurn::RollBack},
-			{EKeys::Q, EPuzzleTurn::RollLeft}, {EKeys::E, EPuzzleTurn::RollRight},
-			{EKeys::A, EPuzzleTurn::TurnLeft}, {EKeys::D, EPuzzleTurn::TurnRight}
-		};
-		for (const TPair<FKey, EPuzzleTurn>& Entry : Keys)
+		if (Dir != INDEX_NONE)
 		{
-			const FQuat Turn = FPuzzleOrientation::MakeTurn(Entry.Value, Yaw);
-			const FQuat& Rotation = Cube.GetCubeRotation();
-			const EPuzzleDir Result = bBias
-				? FPuzzleOrientation::ToLocalDir(Rotation, Turn.RotateVector(Rotation.RotateVector(FVector(PuzzleDirToVector(State.BiasDir)))))
-				: FPuzzleOrientation::ToLocalDir(Turn * Rotation, FVector::DownVector);
-			if (Token.RightChop(1) == DirNames[static_cast<int32>(Result)])
+			const FPuzzleMove Move{bBias ? EPuzzleMoveKind::RotateBias : EPuzzleMoveKind::RotateCube, static_cast<EPuzzleDir>(Dir)};
+			if (const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move, Cube.GetSession().GetState().BiasDir, Cube.GetCubeRotation(), Yaw))
 			{
 				if (bBias)
 				{
 					Press(Player, EKeys::LeftShift);
 				}
-				Press(Player, Entry.Key);
+				const FKey Keys[] = {EKeys::W, EKeys::S, EKeys::Q, EKeys::E, EKeys::A, EKeys::D};	// EPuzzleTurn 순서
+				Press(Player, Keys[static_cast<int32>(Turn.GetValue())]);
 				return;
 			}
 		}
@@ -173,9 +165,9 @@ private:
 	void LogState(const AGravityCubeManager& Cube)
 	{
 		const FPuzzleState& State = Cube.GetSession().GetState();
-		UE_LOG(LogPuzzleAutoPlay, Display, TEXT("keys [%s] phase %d floor %s bias %s cells %s"), *LastKeys, State.CurrentPhase + 1,
+		UE_LOG(LogPuzzleAutoPlay, Display, TEXT("keys [%s] phase %d floor %s bias %s cells %s notice [%s]"), *LastKeys, State.CurrentPhase + 1,
 			DirNames[static_cast<int32>(State.FloorDir)], DirNames[static_cast<int32>(State.BiasDir)],
-			*FString::JoinBy(State.PartCells, TEXT(" "), [](const FIntVector& Cell) { return FString::Printf(TEXT("%d,%d,%d"), Cell.X, Cell.Y, Cell.Z); }));
+			*FString::JoinBy(State.PartCells, TEXT(" "), [](const FIntVector& Cell) { return FString::Printf(TEXT("%d,%d,%d"), Cell.X, Cell.Y, Cell.Z); }), *Cube.GetNotice().ToString());
 		LastKeys.Reset();
 	}
 

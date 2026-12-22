@@ -3,6 +3,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Puzzle/PuzzleSolver.h"
 #include "UObject/ConstructorHelpers.h"
 
 #define LOCTEXT_NAMESPACE "GravityCube"
@@ -68,9 +69,9 @@ void AGravityCubeManager::BeginPlay()
 	const float Half = Level.GridSize * CellSize * 0.5f;
 
 	AddFrame(CubeRoot, FVector::ZeroVector, FVector(Half + 1), 1.2f, FrameColor);
-	for (const FIntVector& Wall : Level.Walls)
+	for (const FPuzzleBump& Bump : Level.Bumps)
 	{
-		AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Wall)), FVector(CellSize * 0.9f), BumpColor);
+		BumpMeshes.Add(AddMesh(CubeMesh, CubeRoot, CellToLocal(FVector(Bump.Cell)), FVector(CellSize * 0.9f), BumpColor));
 	}
 	BuildCore();
 
@@ -152,16 +153,19 @@ void AGravityCubeManager::BuildCore()
 
 void AGravityCubeManager::RequestTurn(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees)
 {
+	NoticeUntil = 0;	// 이미 따라 한 힌트가 남지 않게 한다.
 	Request({ERequestType::Turn, Turn, bTurnBias, CameraYawDegrees});
 }
 
 void AGravityCubeManager::RequestUndo()
 {
+	NoticeUntil = 0;
 	Request({ERequestType::Undo});
 }
 
 void AGravityCubeManager::RequestReset()
 {
+	NoticeUntil = 0;
 	Request({ERequestType::Reset});
 }
 
@@ -214,7 +218,7 @@ void AGravityCubeManager::ExecuteTurn(const FRequest& NewRequest)
 	{
 		if (State.CurrentPhase < Session.GetLevel().BiasUnlockPhase)
 		{
-			ShowNotice(LOCTEXT("BiasLocked", "중력 회전은 다음 단계에서 열립니다"));
+			ShowNotice(LOCTEXT("BiasLocked", "중력 회전은 3단계부터 쓸 수 있습니다"));
 			return;
 		}
 		const FVector OldLocal = DirVector(State.BiasDir);
@@ -313,7 +317,7 @@ void AGravityCubeManager::PlayNextEvents()
 			PhaseTime = 0;
 			if (ShownPhase == Level.BiasUnlockPhase)
 			{
-				ShowNotice(LOCTEXT("BiasUnlocked", "중력 회전이 열렸습니다. Shift를 누른 채 회전해 보세요"));
+				ShowNotice(LOCTEXT("BiasUnlocked", "중력 회전이 열렸습니다!"));
 			}
 		}
 	}
@@ -402,10 +406,15 @@ void AGravityCubeManager::UpdateTransforms()
 {
 	CubeRoot->SetRelativeRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(ClearSpin)) * CubeRotation);
 	BiasRoot->SetRelativeRotation(BiasRotation);
+
+	const float PhaseAppear = ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.05f, 1.f) : 1.f;
+	for (UStaticMeshComponent* Bump : BumpMeshes)
+	{
+		Bump->SetRelativeScale3D(FVector(CellSize * 0.9f / 100.f * PhaseAppear));
+	}
 	for (int32 Index = 0; Index < PartMeshes.Num(); ++Index)
 	{
-		const bool bAppearing = Session.GetLevel().Parts[Index].Phase == ShownPhase && ShownPhase > 0;
-		const float Appear = bAppearing ? FMath::Clamp(PhaseTime / AppearSeconds, 0.05f, 1.f) : 1.f;
+		const float Appear = Session.GetLevel().Parts[Index].Phase == ShownPhase ? PhaseAppear : 1.f;
 		PartMeshes[Index]->SetRelativeScale3D(FVector(CellSize * 0.8f / 100.f * Appear));
 		PartMeshes[Index]->SetRelativeLocation(CellToLocal(ShownCells[Index]));
 		if (Session.GetLevel().Parts[Index].Gravity == EPuzzleGravity::Biased)
@@ -443,6 +452,11 @@ void AGravityCubeManager::UpdateColors()
 		}
 	}
 
+	for (int32 Index = 0; Index < BumpMeshes.Num(); ++Index)
+	{
+		BumpMeshes[Index]->SetVisibility(Level.Bumps[Index].Phase == ShownPhase);
+	}
+
 	const bool bBiasUnlocked = ShownPhase >= Level.BiasUnlockPhase;
 	for (UStaticMeshComponent* Mark : FloorMarks)
 	{
@@ -459,10 +473,21 @@ void AGravityCubeManager::SetBiasPreview(bool bEnabled)
 {
 	bBiasPreview = bEnabled && ShownPhase >= Session.GetLevel().BiasUnlockPhase;
 }
+
 void AGravityCubeManager::ShowNotice(const FText& Text)
 {
 	Notice = Text;
 	NoticeUntil = GetWorld()->GetTimeSeconds() + 4.0;
+}
+
+TOptional<FPuzzleMove> AGravityCubeManager::FindNextMove() const
+{
+	if (!IsIdle())
+	{
+		return {};
+	}
+	const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
+	return Solution ? TOptional<FPuzzleMove>(Solution.GetValue()[0]) : TOptional<FPuzzleMove>();
 }
 
 FText AGravityCubeManager::GetNotice() const

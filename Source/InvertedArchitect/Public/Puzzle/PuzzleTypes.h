@@ -60,6 +60,13 @@ struct FPuzzlePart
 	int32 Phase = 0;
 };
 
+/** 부품을 멈춰 세우는 돌기. 정해진 Phase 동안에만 솟아 있다. */
+struct FPuzzleBump
+{
+	FIntVector Cell = FIntVector::ZeroValue;
+	int32 Phase = 0;
+};
+
 /** 변하지 않는 레벨 정의. */
 struct FPuzzleLevel
 {
@@ -75,8 +82,9 @@ struct FPuzzleLevel
 	/** true면 맨 바깥 한 겹만 비어 있어 부품이 겉면을 따라 움직인다. 안쪽은 구멍(Slot)만 뚫려 있다. */
 	bool bSolidCore = false;
 
-	/** 부품을 멈춰 세우는 돌기. */
+	/** 항상 막혀 있는 칸. */
 	TArray<FIntVector> Walls;
+	TArray<FPuzzleBump> Bumps;
 	TArray<FPuzzlePart> Parts;
 
 	bool IsCore(const FIntVector& Cell) const

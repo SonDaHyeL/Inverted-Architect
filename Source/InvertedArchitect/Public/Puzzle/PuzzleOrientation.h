@@ -22,6 +22,9 @@ struct INVERTEDARCHITECT_API FPuzzleOrientation
 	/** 월드 방향이 큐브 기준으로 어느 축에 가장 가까운지 구한다. */
 	static EPuzzleDir ToLocalDir(const FQuat& CubeRotation, const FVector& WorldDir);
 
+	/** 이 시점에서 Move를 실행하는 회전을 찾는다. 바로 갈 수 없는 방향이면 비어 있다. */
+	static TOptional<EPuzzleTurn> FindTurn(const FPuzzleMove& Move, EPuzzleDir CurrentBias, const FQuat& CubeRotation, double CameraYawDegrees);
+
 	/** 축 방향 From을 To로 보내는, 축에 나란한 회전. */
 	static FQuat Align(const FVector& From, const FVector& To);
 

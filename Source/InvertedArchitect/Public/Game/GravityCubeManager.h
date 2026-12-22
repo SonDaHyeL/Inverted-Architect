@@ -30,6 +30,10 @@ public:
 	const FPuzzleSession& GetSession() const { return Session; }
 	const FQuat& GetCubeRotation() const { return CubeRotation; }
 	FText GetNotice() const;
+	void ShowNotice(const FText& Text);
+
+	/** 가장 짧은 답의 다음 한 수. 멈춰 있을 때만 찾는다. */
+	TOptional<FPuzzleMove> FindNextMove() const;
 
 	/** 지금 채워야 할 구멍 중에 이 시점에서 보이지 않는 것이 있는지. */
 	bool HasHiddenSlot(const FVector& ViewLocation) const;
@@ -63,7 +67,6 @@ private:
 	FVector CellToLocal(const FVector& Cell) const;
 	void UpdateTransforms();
 	void UpdateColors();
-	void ShowNotice(const FText& Text);
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color);
 	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
@@ -115,6 +118,10 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> SlotCovers;
+
+	/** FPuzzleLevel::Bumps와 같은 순서. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> BumpMeshes;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> FloorMarks;

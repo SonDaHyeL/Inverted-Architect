@@ -19,6 +19,7 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	void ShowHint(double CameraYawDegrees);
 	FText GetPhaseText() const;
 	FText GetNoticeText() const;
 

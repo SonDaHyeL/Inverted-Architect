@@ -45,6 +45,24 @@ EPuzzleDir FPuzzleOrientation::ToLocalDir(const FQuat& CubeRotation, const FVect
 	return EPuzzleDir::NegZ;
 }
 
+TOptional<EPuzzleTurn> FPuzzleOrientation::FindTurn(const FPuzzleMove& Move, EPuzzleDir CurrentBias, const FQuat& CubeRotation, double CameraYawDegrees)
+{
+	using enum EPuzzleTurn;
+	const FVector BiasWorld = CubeRotation.RotateVector(FVector(PuzzleDirToVector(CurrentBias)));
+	for (const EPuzzleTurn Turn : {RollForward, RollBack, RollLeft, RollRight, TurnLeft, TurnRight})
+	{
+		const FQuat Rotation = MakeTurn(Turn, CameraYawDegrees);
+		const EPuzzleDir Result = Move.Kind == EPuzzleMoveKind::RotateBias
+			? ToLocalDir(CubeRotation, Rotation.RotateVector(BiasWorld))
+			: ToLocalDir(Rotation * CubeRotation, FVector::DownVector);
+		if (Result == Move.NewDir)
+		{
+			return Turn;
+		}
+	}
+	return {};
+}
+
 FQuat FPuzzleOrientation::Align(const FVector& From, const FVector& To)
 {
 	const double Dot = FVector::DotProduct(From, To);

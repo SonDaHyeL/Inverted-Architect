@@ -18,15 +18,24 @@ namespace PuzzleTests
 	{
 		using enum EPuzzleDir;
 		return {
-			{Cube(PosX), Cube(PosY)},
-			{Cube(NegZ), Bias(NegX), Bias(PosZ)},
-			{Cube(PosY), Bias(PosY), Bias(NegZ), Bias(NegX), Bias(NegY), Bias(PosX)}
+			{Cube(NegX)},
+			{Cube(PosZ), Cube(PosY)},
+			{Bias(NegY), Bias(NegZ)},
+			{Cube(PosX), Bias(NegX), Bias(PosZ)},
+			{Cube(PosZ), Bias(NegX), Bias(NegZ), Bias(NegY)}
 		};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
 	{
 		TSet<FIntVector> Cells(Session.GetLevel().Walls);
+		for (const FPuzzleBump& Bump : Session.GetLevel().Bumps)
+		{
+			if (Bump.Phase == Session.GetState().CurrentPhase)
+			{
+				Cells.Add(Bump.Cell);
+			}
+		}
 		for (int32 Index = 0; Index < Session.GetLevel().Parts.Num(); ++Index)
 		{
 			if (Session.GetLevel().Parts[Index].Phase <= Session.GetState().CurrentPhase)
@@ -48,6 +57,15 @@ bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 	{
 		TestEqual(FString::Printf(TEXT("Phase %d minimum moves"), Phase + 1),
 			FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState()).Get({}).Num(), Solution[Phase].Num());
+
+		// 바닥을 보는 구멍은 큐브를 돌려 봐도 보이지 않는다.
+		for (const FPuzzlePart& Part : Session.GetLevel().Parts)
+		{
+			if (Part.Phase == Phase && Part.Slot.IsSet())
+			{
+				TestTrue(TEXT("Hole does not face the floor"), Session.GetLevel().IsCore(Part.Slot.GetValue() + PuzzleDirToVector(Session.GetState().FloorDir)));
+			}
+		}
 
 		for (const FPuzzleMove& Move : Solution[Phase])
 		{
@@ -143,7 +161,7 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		const FPuzzleState Before = State;
 		TestFalse(TEXT("Same floor is rejected"), FPuzzleSolver::ApplyMove(Demo, State, Cube(NegZ)));
 		TestFalse(TEXT("180 degree turn is rejected"), FPuzzleSolver::ApplyMove(Demo, State, Cube(PosZ)));
-		TestFalse(TEXT("Bias is locked in phase 1"), FPuzzleSolver::ApplyMove(Demo, State, Bias(PosX)));
+		TestFalse(TEXT("Bias is locked at first"), FPuzzleSolver::ApplyMove(Demo, State, Bias(PosX)));
 		TestTrue(TEXT("Rejected moves change nothing"), State == Before);
 	}
 

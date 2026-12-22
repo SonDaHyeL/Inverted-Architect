@@ -50,12 +50,12 @@ void APuzzlePlayerController::BeginPlay()
 	NoticeText->SetText(MakeAttributeUObject(this, &APuzzlePlayerController::GetNoticeText));
 	Help->SetText(LOCTEXT("Help",
 		"W S Q E  큐브 굴리기\nA D  큐브 돌려 보기\nShift + 회전 키  중력 돌리기\n\n"
-		"우클릭 드래그  시점\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터"));
+		"우클릭 드래그  시점\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터\n\nH  힌트"));
 
 	Hud = SNew(SOverlay)
 		.Visibility(EVisibility::HitTestInvisible)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24)[Phase]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24, 60)[NoticeText]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24, 110)[NoticeText]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24)[Help];
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
 	{
@@ -117,6 +117,30 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	{
 		Cube->RequestReset();
 	}
+	if (WasInputKeyJustPressed(EKeys::H))
+	{
+		ShowHint(CameraPawn->GetViewYaw());
+	}
+}
+
+void APuzzlePlayerController::ShowHint(double CameraYawDegrees)
+{
+	const TOptional<FPuzzleMove> Move = Cube->FindNextMove();
+	if (!Move)
+	{
+		return;
+	}
+	const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move.GetValue(), Cube->GetSession().GetState().BiasDir, Cube->GetCubeRotation(), CameraYawDegrees);
+	for (const TPair<FKey, EPuzzleTurn>& Entry : TurnKeys)
+	{
+		if (Turn == Entry.Value)
+		{
+			const FText Key = Entry.Key.GetDisplayName();
+			Cube->ShowNotice(Move->Kind == EPuzzleMoveKind::RotateBias
+				? FText::Format(LOCTEXT("HintBias", "힌트: Shift + {0}"), Key)
+				: FText::Format(LOCTEXT("HintCube", "힌트: {0}"), Key));
+		}
+	}
 }
 
 FText APuzzlePlayerController::GetPhaseText() const
@@ -127,7 +151,16 @@ FText APuzzlePlayerController::GetPhaseText() const
 	}
 	const FPuzzleSession& Session = Cube->GetSession();
 	const int32 NumPhases = Session.GetLevel().NumPhases;
-	return FText::Format(LOCTEXT("Phase", "단계 {0} / {1}\n빛나는 부품을 같은 색 구멍에 넣으세요"), FMath::Min(Session.GetState().CurrentPhase + 1, NumPhases), NumPhases);
+	const FText Goals[] = {
+		LOCTEXT("Goal1", "구멍이 위를 보게 큐브를 굴려 노란 부품을 떨어뜨리세요"),
+		LOCTEXT("Goal2", "회색 돌기에 걸어 구멍 앞에 세운 다음 넣으세요"),
+		LOCTEXT("Goal3", "Shift를 누르고 회전하면 파란 부품만 화살표 쪽으로 움직입니다"),
+		LOCTEXT("Goal4", "노란 부품과 파란 부품을 같은 색 구멍에 각각 넣으세요"),
+		LOCTEXT("Goal5", "노란 블록은 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요")
+	};
+	const int32 Phase = FMath::Min(Session.GetState().CurrentPhase, NumPhases - 1);
+	return FText::Format(LOCTEXT("Phase", "단계 {0} / {1}\n{2}"), Phase + 1, NumPhases,
+		!Session.IsCleared() && Phase < UE_ARRAY_COUNT(Goals) ? Goals[Phase] : FText::GetEmpty());
 }
 
 FText APuzzlePlayerController::GetNoticeText() const
@@ -139,7 +172,7 @@ FText APuzzlePlayerController::GetNoticeText() const
 	const FText Notice = Cube->GetNotice();
 	if (Notice.IsEmpty() && PlayerCameraManager && Cube->HasHiddenSlot(PlayerCameraManager->GetCameraLocation()))
 	{
-		return LOCTEXT("HiddenSlot", "보이지 않는 쪽에 구멍이 있습니다. A D로 큐브를 돌려 보세요");
+		return LOCTEXT("HiddenSlot", "구멍이 뒤쪽이나 아래쪽에 있습니다. A D나 우클릭 드래그로 살펴보세요");
 	}
 	return Notice;
 }
