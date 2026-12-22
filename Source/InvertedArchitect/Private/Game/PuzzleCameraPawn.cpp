@@ -1,8 +1,8 @@
 #include "Game/PuzzleCameraPawn.h"
 
 #include "Camera/CameraComponent.h"
-#include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 
 namespace
@@ -38,12 +38,26 @@ APuzzleCameraPawn::APuzzleCameraPawn()
 	Settings.AutoExposureMinBrightness = 1.f;
 	Settings.AutoExposureMaxBrightness = 1.f;
 
+	// 큐브에만 초점을 맞추고 주변은 흐리고 어둡게 둔다.
+	Settings.bOverride_DepthOfFieldFstop = true;
+	Settings.DepthOfFieldFstop = 1.2f;
+	Settings.bOverride_DepthOfFieldFocalDistance = true;
+	Settings.DepthOfFieldFocalDistance = Arm->TargetArmLength;
+	Settings.bOverride_VignetteIntensity = true;
+	Settings.VignetteIntensity = 0.6f;
+
 	LightRig = CreateDefaultSubobject<USceneComponent>(TEXT("LightRig"));
 	LightRig->SetupAttachment(RootComponent);
-	UDirectionalLightComponent* Key = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("KeyLight"));
+	USpotLightComponent* Key = CreateDefaultSubobject<USpotLightComponent>(TEXT("KeyLight"));
 	Key->SetupAttachment(LightRig);
-	Key->SetRelativeRotation(FRotator(-50, 130, 0));
-	Key->SetIntensity(3.f);
+	const FRotator KeyRotation(-50, 130, 0);
+	Key->SetRelativeRotation(KeyRotation);
+	Key->SetRelativeLocation(KeyRotation.Vector() * -520.0);
+	Key->SetInnerConeAngle(18.f);
+	Key->SetOuterConeAngle(32.f);
+	Key->SetAttenuationRadius(1200.f);
+	Key->SetIntensityUnits(ELightUnits::Candelas);
+	Key->SetIntensity(90.f);
 	Key->SetLightColor(FLinearColor(1.f, 0.85f, 0.65f));
 
 	// 그림자 쪽 부품도 보이도록 반대편을 채운다.
@@ -58,7 +72,7 @@ APuzzleCameraPawn::APuzzleCameraPawn()
 		Fill->SetupAttachment(LightRig);
 		Fill->SetRelativeLocation(Entry.Value);
 		Fill->SetIntensity(3000.f);
-		Fill->SetAttenuationRadius(1000.f);
+		Fill->SetAttenuationRadius(500.f);
 		Fill->SetCastShadows(false);
 	}
 }
@@ -126,4 +140,5 @@ void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 void APuzzleCameraPawn::Zoom(float Steps)
 {
 	Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength - Steps * 25.f, 180.f, 500.f);
+	Camera->PostProcessSettings.DepthOfFieldFocalDistance = Arm->TargetArmLength;
 }

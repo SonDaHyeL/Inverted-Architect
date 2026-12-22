@@ -5,6 +5,7 @@
 #include "Game/PuzzleCameraPawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -64,12 +65,20 @@ void APuzzlePlayerController::BeginPlay()
 		Labels->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top)[Label];
 	}
 
+	// 배경이 밝은 곳에서도 글자가 읽히게 어두운 판을 깐다.
+	const auto OnPanel = [](const TSharedRef<STextBlock>& Text)
+	{
+		return SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
+			.BorderBackgroundColor(FLinearColor(0, 0, 0, 0.45f))
+			.Padding(FMargin(12, 8))[Text];
+	};
 	Hud = SNew(SOverlay)
 		.Visibility(EVisibility::HitTestInvisible)
 		+ SOverlay::Slot()[Labels]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24)[Phase]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(16)[OnPanel(Phase)]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24, 110)[NoticeText]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24)[Help];
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(16)[OnPanel(Help)];
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
 	{
 		Viewport->AddViewportWidgetContent(Hud.ToSharedRef());
