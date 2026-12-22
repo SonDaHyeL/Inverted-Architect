@@ -24,8 +24,4 @@
 ## 확인
 
 - 테스트: 에디터의 **Tools > Session Frontend > Automation**에서 `InvertedArchitect`를 검색해 실행한다.
-- 자동 진행: 플레이 중 콘솔에 아래를 입력하면 실제 키 입력으로 데모를 푼다.
-
-```
-Architect.Play c-X c-Z c+Y g+Y g+X c-X g-Z g-X g+Z g-Y g+X
-```
+- 정답 보기: 플레이 중 콘솔에 `Architect.Solve`를 입력하면 지금 상태에서 끝까지 자동으로 푼다.

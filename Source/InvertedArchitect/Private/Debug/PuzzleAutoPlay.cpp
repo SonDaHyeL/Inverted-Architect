@@ -6,6 +6,7 @@
 #include "HAL/IConsoleManager.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
+#include "Puzzle/PuzzleSolver.h"
 #include "UnrealClient.h"
 
 #if !UE_BUILD_SHIPPING
@@ -15,6 +16,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
 /**
  * 실제 키 입력으로 퍼즐을 자동 진행한다. 화면 확인과 영상 촬영에 쓴다.
  *   Architect.Play c-X c-Z c+Y g+Y g+X
+ *   Architect.Solve
+ * 지금 상태에서 가장 짧은 답을 찾아 끝까지 푼다. Play의 지시로 solve를 써도 된다.
+ *
  * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 알맞은 키를 찾아 누른다.
  * key=Z 는 키 하나, orbit=X:Y 는 우클릭 드래그, shot 은 화면 저장, quit 은 종료.
  */
@@ -69,7 +73,11 @@ private:
 
 		const FString Token = Tokens[Next++];
 		Wait = 0.15f;
-		if (Token == TEXT("shot"))
+		if (Token == TEXT("solve"))
+		{
+			QueueSolution(*Cube);
+		}
+		else if (Token == TEXT("shot"))
 		{
 			FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("AutoPlay_%02d.png"), Next), true, false);
 			Wait = 0.5f;
@@ -97,6 +105,28 @@ private:
 			PressTurnToward(*Player, *Cube, Camera->GetViewYaw(), Token);
 		}
 		return true;
+	}
+
+	/** 현재 단계의 답을 끼워 넣는다. 단계가 남으면 이어서 다시 찾는다. */
+	void QueueSolution(const AGravityCubeManager& Cube)
+	{
+		const FPuzzleSession& Session = Cube.GetSession();
+		if (Session.IsCleared())
+		{
+			return;
+		}
+		const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
+		if (!Solution)
+		{
+			UE_LOG(LogPuzzleAutoPlay, Error, TEXT("No solution from this state"));
+			return;
+		}
+		int32 At = Next;
+		for (const FPuzzleMove& Move : Solution.GetValue())
+		{
+			Tokens.Insert((Move.Kind == EPuzzleMoveKind::RotateCube ? TEXT("c") : TEXT("g")) + FString(DirNames[static_cast<int32>(Move.NewDir)]), At++);
+		}
+		Tokens.Insert(TEXT("solve"), At);
 	}
 
 	void PressTurnToward(APlayerController& Player, const AGravityCubeManager& Cube, double Yaw, const FString& Token)
@@ -161,5 +191,13 @@ static FAutoConsoleCommandWithWorldAndArgs GPuzzleAutoPlayCommand(
 	TEXT("Architect.Play"),
 	TEXT("실제 키 입력으로 퍼즐을 자동 진행한다. 예: Architect.Play c-X c-Z g+Y shot"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FPuzzleAutoPlay::Start));
+
+static FAutoConsoleCommandWithWorldAndArgs GPuzzleSolveCommand(
+	TEXT("Architect.Solve"),
+	TEXT("지금 상태에서 퍼즐을 끝까지 자동으로 푼다."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+	{
+		FPuzzleAutoPlay::Start({TEXT("solve")}, World);
+	}));
 
 #endif

@@ -15,6 +15,20 @@ namespace
 			|| State.PartCells.Contains(Cell);
 	}
 
+	/** 상태를 정수 하나로 줄인다. 5x5x5 칸에 부품 7개까지 겹치지 않는다. */
+	uint64 MakeKey(const FPuzzleLevel& Level, const FPuzzleState& State)
+	{
+		const int32 Size = Level.GridSize;
+		check(Size == 5 && State.PartCells.Num() <= 7);
+		uint64 Key = static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir);
+		for (int32 Index = 0; Index < State.PartCells.Num(); ++Index)
+		{
+			const FIntVector Cell = State.PartCells[Index];
+			Key = Key * (Size * Size * Size) + (Cell.X * Size + Cell.Y) * Size + Cell.Z;
+			Key = Key * 2 + (State.Assembled[Index] ? 1 : 0);
+		}
+		return Key;
+	}
 	/** 한 종류의 부품을 모두 끝까지 떨어뜨린다. 하나라도 움직이면 true. */
 	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPuzzleGravity Gravity, TArray<FPuzzleEvent>* OutEvents)
 	{
@@ -147,4 +161,52 @@ bool FPuzzleSolver::ApplyMove(const FPuzzleLevel& Level, FPuzzleState& State, co
 	(Move.Kind == EPuzzleMoveKind::RotateCube ? State.FloorDir : State.BiasDir) = Move.NewDir;
 	Settle(Level, State, OutEvents);
 	return true;
+}
+
+TOptional<TArray<FPuzzleMove>> FPuzzleSolver::FindSolution(const FPuzzleLevel& Level, const FPuzzleState& Start)
+{
+	if (IsCleared(Level, Start))
+	{
+		return {};
+	}
+
+	struct FNode
+	{
+		FPuzzleState State;
+		FPuzzleMove Move;
+		int32 Parent = INDEX_NONE;
+	};
+	TArray<FNode> Nodes = {{Start}};
+	TSet<uint64> Seen = {MakeKey(Level, Start)};
+
+	for (int32 Index = 0; Index < Nodes.Num(); ++Index)
+	{
+		for (const EPuzzleMoveKind Kind : {EPuzzleMoveKind::RotateCube, EPuzzleMoveKind::RotateBias})
+		{
+			for (const EPuzzleDir Dir : AllPuzzleDirs)
+			{
+				FNode Next{Nodes[Index].State, {Kind, Dir}, Index};
+				if (!ApplyMove(Level, Next.State, Next.Move))
+				{
+					continue;
+				}
+				if (Next.State.CurrentPhase > Start.CurrentPhase)
+				{
+					TArray<FPuzzleMove> Moves = {Next.Move};
+					for (int32 Step = Index; Nodes[Step].Parent != INDEX_NONE; Step = Nodes[Step].Parent)
+					{
+						Moves.Insert(Nodes[Step].Move, 0);
+					}
+					return Moves;
+				}
+				bool bAlreadySeen = false;
+				Seen.Add(MakeKey(Level, Next.State), &bAlreadySeen);
+				if (!bAlreadySeen)
+				{
+					Nodes.Add(MoveTemp(Next));
+				}
+			}
+		}
+	}
+	return {};
 }

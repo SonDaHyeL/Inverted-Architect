@@ -23,55 +23,6 @@ namespace PuzzleTests
 			{Cube(NegX), Bias(NegZ), Bias(NegX), Bias(PosZ), Bias(NegY), Bias(PosX)}
 		};
 	}
-
-	uint64 MakeKey(const FPuzzleLevel& Level, const FPuzzleState& State)
-	{
-		uint64 Key = static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir);
-		for (int32 Index = 0; Index < State.PartCells.Num(); ++Index)
-		{
-			const FIntVector Cell = State.PartCells[Index];
-			Key = Key * 125 + (Cell.X * 5 + Cell.Y) * 5 + Cell.Z;
-			Key = Key * 2 + (State.Assembled[Index] ? 1 : 0);
-		}
-		return Key;
-	}
-
-	/** 다음 Phase로 넘어가는 최소 조작 수. 풀 수 없으면 INDEX_NONE. */
-	int32 FindMinimumMoves(const FPuzzleLevel& Level, const FPuzzleState& Start)
-	{
-		TSet<uint64> Seen = {MakeKey(Level, Start)};
-		TArray<FPuzzleState> Frontier = {Start};
-		for (int32 Depth = 1; !Frontier.IsEmpty(); ++Depth)
-		{
-			TArray<FPuzzleState> Next;
-			for (const FPuzzleState& State : Frontier)
-			{
-				for (const EPuzzleMoveKind Kind : {EPuzzleMoveKind::RotateCube, EPuzzleMoveKind::RotateBias})
-				{
-					for (const EPuzzleDir Dir : AllPuzzleDirs)
-					{
-						FPuzzleState Result = State;
-						if (!FPuzzleSolver::ApplyMove(Level, Result, {Kind, Dir}))
-						{
-							continue;
-						}
-						if (Result.CurrentPhase > Start.CurrentPhase)
-						{
-							return Depth;
-						}
-						bool bAlreadySeen = false;
-						Seen.Add(MakeKey(Level, Result), &bAlreadySeen);
-						if (!bAlreadySeen)
-						{
-							Next.Add(MoveTemp(Result));
-						}
-					}
-				}
-			}
-			Frontier = MoveTemp(Next);
-		}
-		return INDEX_NONE;
-	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleDemoSolutionTest, "InvertedArchitect.Puzzle.DemoSolution", PuzzleTests::Flags)
@@ -82,7 +33,7 @@ bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 	for (int32 Phase = 0; Phase < Solution.Num(); ++Phase)
 	{
 		TestEqual(FString::Printf(TEXT("Phase %d minimum moves"), Phase + 1),
-			PuzzleTests::FindMinimumMoves(Session.GetLevel(), Session.GetState()), Solution[Phase].Num());
+			FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState()).Get({}).Num(), Solution[Phase].Num());
 
 		for (const FPuzzleMove& Move : Solution[Phase])
 		{
@@ -93,6 +44,41 @@ bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("Cleared"), Session.IsCleared());
 	TestFalse(TEXT("No move after clear"), Session.TryMove(PuzzleTests::Cube(EPuzzleDir::PosY)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleFindSolutionTest, "InvertedArchitect.Puzzle.FindSolution", PuzzleTests::Flags)
+bool FPuzzleFindSolutionTest::RunTest(const FString&)
+{
+	// 아무렇게나 조작한 뒤에도 찾아낸 답대로 하면 끝까지 풀린다.
+	FRandomStream Random(11);
+	for (int32 Round = 0; Round < 5; ++Round)
+	{
+		FPuzzleSession Session(FPuzzleLevel::MakeDemo());
+		while (!Session.IsCleared())
+		{
+			const int32 Phase = Session.GetState().CurrentPhase;
+			for (int32 Step = 0; Step < 15 && Session.GetState().CurrentPhase == Phase; ++Step)
+			{
+				Session.TryMove({static_cast<EPuzzleMoveKind>(Random.RandRange(0, 1)), AllPuzzleDirs[Random.RandRange(0, 5)]});
+			}
+			if (Session.IsCleared())
+			{
+				break;
+			}
+			const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
+			if (!TestTrue(TEXT("Solution exists"), Solution.IsSet()))
+			{
+				return false;
+			}
+			const int32 Before = Session.GetState().CurrentPhase;
+			for (const FPuzzleMove& Move : Solution.GetValue())
+			{
+				TestTrue(TEXT("Solution move is legal"), Session.TryMove(Move));
+			}
+			TestTrue(TEXT("Solution finishes the phase"), Session.GetState().CurrentPhase > Before);
+		}
+	}
 	return true;
 }
 

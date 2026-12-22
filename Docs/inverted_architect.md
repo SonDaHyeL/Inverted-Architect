@@ -122,7 +122,7 @@
 * 앞 Phase를 어떤 방법으로 풀어도 다음 Phase는 풀 수 있다. 이때 최소 조작 수는 Phase 2가 4~6, Phase 3이 3~10이다.
 * 앞 Phase를 정답대로 풀고 왔다면, Phase 2와 3은 두 조작을 모두 써야 풀린다. 다른 순서로 왔을 때는 확인하지 않았다.
 * 같은 조건에서 Phase 3은 받침 블록이 없으면 풀 수 없다.
-* Phase 도중 막다른 상태가 생기는지는 확인하지 않았다. `Z`와 `R`로 빠져나올 수 있다.
+* 막다른 상태가 없다. 도달할 수 있는 모든 상태에서 되돌리지 않고도 그 Phase를 풀 수 있다.
 * 재미와 체감 난이도는 사람이 직접 플레이해 확인해야 한다.
 
 ---
@@ -139,7 +139,7 @@
 | 클래스명 | 역할 및 책임 | 핵심 변수 / 함수 |
 | :--- | :--- | :--- |
 | **`FPuzzleState`** | 퍼즐 상태 전체를 담는 구조체 | `FloorDir`, `BiasDir`, `PartCells`, `AssembledParts`, `CurrentPhase` |
-| **`FPuzzleSolver`** | 액터 없이 규칙만 계산. 게임과 자동 테스트가 함께 사용 | `MakeInitialState()`, `CanApplyMove()`, `ApplyMove()` |
+| **`FPuzzleSolver`** | 액터 없이 규칙만 계산. 게임과 자동 테스트가 함께 사용 | `MakeInitialState()`, `CanApplyMove()`, `ApplyMove()`, `FindSolution()` |
 | **`FPuzzleSession`** | 현재 상태와 되돌리기 기록 관리 | `TryMove(Move)`, `Undo()`, `ResetPhase()` |
 | **`AGravityCubeManager`** | 입력을 받아 상태를 바꾸고 회전·낙하 연출을 순서대로 실행 | `RotateCube(Axis)`, `RotateBias(Axis)`, `PlayEvents(Events)` |
 | **`UGravityReceiverComponent`** | 부품의 중력 종류와 낙하 연출 담당 | `GravityType` (Normal / Biased), `Cell`, `PlayFall(Path)` |
