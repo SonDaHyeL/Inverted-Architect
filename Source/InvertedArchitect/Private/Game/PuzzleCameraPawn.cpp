@@ -1,0 +1,44 @@
+#include "Game/PuzzleCameraPawn.h"
+
+#include "Camera/CameraComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+
+APuzzleCameraPawn::APuzzleCameraPawn()
+{
+	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
+	RootComponent = Arm;
+	Arm->bDoCollisionTest = false;
+	Arm->bEnableCameraRotationLag = true;
+	Arm->CameraRotationLagSpeed = 15.f;
+	Arm->TargetArmLength = 340.f;
+	Arm->SetRelativeRotation(FRotator(-22, 160, 0));
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(Arm);
+	Camera->FieldOfView = 50.f;
+
+	// 회전할 때 밝기가 출렁이지 않게 노출을 고정한다.
+	FPostProcessSettings& Settings = Camera->PostProcessSettings;
+	Settings.bOverride_AutoExposureMinBrightness = true;
+	Settings.bOverride_AutoExposureMaxBrightness = true;
+	Settings.AutoExposureMinBrightness = 1.f;
+	Settings.AutoExposureMaxBrightness = 1.f;
+}
+
+void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
+{
+	FRotator Rotation = Arm->GetRelativeRotation();
+	Rotation.Yaw += YawDegrees;
+	Rotation.Pitch = FMath::Clamp(Rotation.Pitch + PitchDegrees, -80.0, 20.0);
+	Arm->SetRelativeRotation(Rotation);
+}
+
+void APuzzleCameraPawn::Zoom(float Steps)
+{
+	Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength - Steps * 25.f, 180.f, 500.f);
+}
+
+double APuzzleCameraPawn::GetViewYaw() const
+{
+	return Arm->GetComponentRotation().Yaw;
+}

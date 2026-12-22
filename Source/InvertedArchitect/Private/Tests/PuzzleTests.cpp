@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Puzzle/PuzzleOrientation.h"
 #include "Puzzle/PuzzleSession.h"
 #include "Puzzle/PuzzleSolver.h"
 
@@ -197,6 +198,43 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
 		TestEqual(TEXT("Part passed the slot"), State.PartCells[0], FIntVector(4, 0, 0));
 		TestFalse(TEXT("Passing does not assemble"), State.Assembled[0]);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleOrientationTest, "InvertedArchitect.Puzzle.Orientation", PuzzleTests::Flags)
+bool FPuzzleOrientationTest::RunTest(const FString&)
+{
+	using enum EPuzzleTurn;
+
+	// 카메라가 +X를 볼 때 앞으로 굴리면 큐브의 +X 면이 바닥이 된다.
+	const FQuat Forward = FPuzzleOrientation::MakeTurn(RollForward, 10);
+	TestEqual(TEXT("Roll forward"), FPuzzleOrientation::ToLocalDir(Forward, FVector::DownVector), EPuzzleDir::PosX);
+	const FQuat Right = FPuzzleOrientation::MakeTurn(RollRight, 10);
+	TestEqual(TEXT("Roll right"), FPuzzleOrientation::ToLocalDir(Right, FVector::DownVector), EPuzzleDir::PosY);
+
+	FRandomStream Random(7);
+	FQuat Rotation = FQuat::Identity;
+	for (int32 Step = 0; Step < 200; ++Step)
+	{
+		const double Yaw = Random.FRandRange(-180.f, 180.f);
+		const EPuzzleDir Floor = FPuzzleOrientation::ToLocalDir(Rotation, FVector::DownVector);
+		for (const EPuzzleTurn Turn : {TurnLeft, TurnRight})
+		{
+			TestEqual(TEXT("Turning keeps the floor"), FPuzzleOrientation::ToLocalDir(FPuzzleOrientation::MakeTurn(Turn, Yaw) * Rotation, FVector::DownVector), Floor);
+		}
+		TSet<EPuzzleDir> Reached;
+		for (const EPuzzleTurn Turn : {RollForward, RollBack, RollLeft, RollRight})
+		{
+			const EPuzzleDir NewFloor = FPuzzleOrientation::ToLocalDir(FPuzzleOrientation::MakeTurn(Turn, Yaw) * Rotation, FVector::DownVector);
+			TestTrue(TEXT("Roll is a 90 degree move"), ArePerpendicular(Floor, NewFloor));
+			Reached.Add(NewFloor);
+		}
+		TestEqual(TEXT("Four rolls reach four floors"), Reached.Num(), 4);
+
+		const FQuat Next = FPuzzleOrientation::MakeTurn(static_cast<EPuzzleTurn>(Random.RandRange(0, 5)), Yaw) * Rotation;
+		Rotation = FPuzzleOrientation::Snap(Next);
+		TestTrue(TEXT("Snap keeps the orientation"), Rotation.AngularDistance(Next) < 1.e-3);
 	}
 	return true;
 }
