@@ -18,10 +18,24 @@ namespace PuzzleTests
 	{
 		using enum EPuzzleDir;
 		return {
-			{Cube(NegX)},
-			{Cube(NegZ), Cube(PosY), Bias(PosY), Bias(PosX)},
-			{Cube(NegX), Bias(NegZ), Bias(NegX), Bias(PosZ), Bias(NegY), Bias(PosX)}
+			{Cube(PosX), Cube(PosY)},
+			{Cube(NegZ), Bias(NegX), Bias(PosZ)},
+			{Cube(PosY), Bias(PosY), Bias(NegZ), Bias(NegX), Bias(NegY), Bias(PosX)}
 		};
+	}
+
+	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
+	{
+		TSet<FIntVector> Cells(Session.GetLevel().Walls);
+		for (int32 Index = 0; Index < Session.GetLevel().Parts.Num(); ++Index)
+		{
+			if (Session.GetLevel().Parts[Index].Phase <= Session.GetState().CurrentPhase)
+			{
+				bool bOccupied = false;
+				Cells.Add(Session.GetState().PartCells[Index], &bOccupied);
+				Test.TestFalse(TEXT("Parts never overlap"), bOccupied);
+			}
+		}
 	}
 }
 
@@ -61,6 +75,7 @@ bool FPuzzleFindSolutionTest::RunTest(const FString&)
 			for (int32 Step = 0; Step < 15 && Session.GetState().CurrentPhase == Phase; ++Step)
 			{
 				Session.TryMove({static_cast<EPuzzleMoveKind>(Random.RandRange(0, 1)), AllPuzzleDirs[Random.RandRange(0, 5)]});
+				PuzzleTests::TestNoOverlap(*this, Session);
 			}
 			if (Session.IsCleared())
 			{
@@ -184,6 +199,24 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
 		TestEqual(TEXT("Part passed the slot"), State.PartCells[0], FIntVector(4, 0, 0));
 		TestFalse(TEXT("Passing does not assemble"), State.Assembled[0]);
+	}
+
+	{
+		// 겉면 방식: 구멍에는 짝이 맞는 부품만 들어가고, 다음 단계의 부품은 길을 막지 않는다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.NumPhases = 2;
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {2, 2, 4}), MakePart(EPuzzleGravity::Biased, {0, 0, 4}), MakePart(EPuzzleGravity::Normal, {0, 0, 2})};
+		Level.Parts[1].Slot = FIntVector(2, 2, 3);
+		Level.Parts[2].Phase = 1;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("Wrong part stays above the hole"), State.PartCells[0], FIntVector(2, 2, 4));
+		TestEqual(TEXT("Future part does not block"), State.PartCells[1], FIntVector(0, 0, 0));
+
+		Level.Parts[0].Slot = FIntVector(2, 2, 3);
+		Level.Parts[1].Slot = Unreachable;
+		State = FPuzzleSolver::MakeInitialState(Level);
+		TestTrue(TEXT("Matching part drops into the hole"), State.Assembled[0]);
 	}
 	return true;
 }

@@ -1,6 +1,7 @@
 #include "Game/PuzzlePlayerController.h"
 
 #include "Engine/GameViewportClient.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Game/GravityCubeManager.h"
 #include "Game/PuzzleCameraPawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -126,12 +127,21 @@ FText APuzzlePlayerController::GetPhaseText() const
 	}
 	const FPuzzleSession& Session = Cube->GetSession();
 	const int32 NumPhases = Session.GetLevel().NumPhases;
-	return FText::Format(LOCTEXT("Phase", "단계 {0} / {1}"), FMath::Min(Session.GetState().CurrentPhase + 1, NumPhases), NumPhases);
+	return FText::Format(LOCTEXT("Phase", "단계 {0} / {1}\n빛나는 부품을 같은 색 구멍에 넣으세요"), FMath::Min(Session.GetState().CurrentPhase + 1, NumPhases), NumPhases);
 }
 
 FText APuzzlePlayerController::GetNoticeText() const
 {
-	return Cube ? Cube->GetNotice() : FText::GetEmpty();
+	if (!Cube)
+	{
+		return FText::GetEmpty();
+	}
+	const FText Notice = Cube->GetNotice();
+	if (Notice.IsEmpty() && PlayerCameraManager && Cube->HasHiddenSlot(PlayerCameraManager->GetCameraLocation()))
+	{
+		return LOCTEXT("HiddenSlot", "보이지 않는 쪽에 구멍이 있습니다. A D로 큐브를 돌려 보세요");
+	}
+	return Notice;
 }
 
 #undef LOCTEXT_NAMESPACE

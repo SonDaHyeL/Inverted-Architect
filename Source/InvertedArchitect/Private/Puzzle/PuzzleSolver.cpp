@@ -7,12 +7,22 @@ namespace
 		return A.X * B.X + A.Y * B.Y + A.Z * B.Z;
 	}
 
-	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, const FIntVector& Cell)
+	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& Cell)
 	{
+		if (Level.IsCore(Cell) && Level.Parts[MovingPart].Slot != Cell)
+		{
+			return true;
+		}
+		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
+		{
+			if (Level.Parts[Index].Phase <= State.CurrentPhase && State.PartCells[Index] == Cell)
+			{
+				return true;
+			}
+		}
 		const auto IsOutside = [&Level](int32 Value) { return Value < 0 || Value >= Level.GridSize; };
 		return IsOutside(Cell.X) || IsOutside(Cell.Y) || IsOutside(Cell.Z)
-			|| Level.Walls.Contains(Cell)
-			|| State.PartCells.Contains(Cell);
+			|| Level.Walls.Contains(Cell);
 	}
 
 	/** 상태를 정수 하나로 줄인다. 5x5x5 칸에 부품 7개까지 겹치지 않는다. */
@@ -54,7 +64,7 @@ namespace
 		{
 			const FIntVector From = State.PartCells[Index];
 			FIntVector To = From;
-			while (!IsBlocked(Level, State, To + Dir))
+			while (!IsBlocked(Level, State, Index, To + Dir))
 			{
 				To += Dir;
 			}

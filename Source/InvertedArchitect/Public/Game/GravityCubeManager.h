@@ -23,13 +23,16 @@ public:
 	void RequestUndo();
 	void RequestReset();
 
-	/** 중력 회전으로 움직일 부품만 밝게 보여준다. */
+	/** 켜면 편향 부품을, 끄면 일반 부품을 지금 움직이는 부품으로 강조한다. */
 	void SetBiasPreview(bool bEnabled);
 
 	bool IsIdle() const { return Stage == EStage::Idle && !Pending.IsSet(); }
 	const FPuzzleSession& GetSession() const { return Session; }
 	const FQuat& GetCubeRotation() const { return CubeRotation; }
 	FText GetNotice() const;
+
+	/** 지금 채워야 할 구멍 중에 이 시점에서 보이지 않는 것이 있는지. */
+	bool HasHiddenSlot(const FVector& ViewLocation) const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -56,13 +59,14 @@ private:
 	void PlayNextEvents();
 	void FinishTurning();
 
+	void BuildCore();
 	FVector CellToLocal(const FVector& Cell) const;
 	void UpdateTransforms();
 	void UpdateColors();
 	void ShowNotice(const FText& Text);
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color);
-	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color);
+	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
 	static void SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color);
 
 	FPuzzleSession Session{FPuzzleLevel::MakeDemo()};
@@ -88,6 +92,7 @@ private:
 	TArray<FVector> CellsStart;
 	TArray<bool> ShownAssembled;
 	int32 ShownPhase = 0;
+	float PhaseTime = 0;
 	float ClearSpin = 0;
 
 	bool bBiasPreview = false;
@@ -104,9 +109,18 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> PartMeshes;
 
-	/** 부품 인덱스별 슬롯 테두리의 부모. 슬롯이 없으면 비어 있다. */
+	/** 부품 인덱스별 구멍 테두리와 덮개. 구멍이 없으면 비어 있다. */
 	UPROPERTY()
 	TArray<TObjectPtr<USceneComponent>> SlotRoots;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> SlotCovers;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> FloorMarks;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> BiasMarks;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CubeMesh;

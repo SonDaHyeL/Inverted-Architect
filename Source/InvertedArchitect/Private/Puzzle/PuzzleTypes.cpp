@@ -20,10 +20,8 @@ FPuzzleLevel FPuzzleLevel::MakeDemo()
 	FPuzzleLevel Level;
 	Level.NumPhases = 3;
 	Level.BiasUnlockPhase = 1;
-	Level.Walls = {
-		{0, 3, 3}, {4, 4, 3}, {1, 0, 4}, {1, 0, 3}, {2, 0, 2},
-		{2, 0, 4}, {4, 1, 1}, {4, 1, 2}, {3, 2, 2}, {2, 3, 4}
-	};
+	Level.bSolidCore = true;
+	Level.Walls = {{3, 0, 2}, {2, 3, 4}, {1, 2, 0}, {0, 1, 2}, {0, 0, 1}, {2, 4, 4}};
 
 	auto AddPart = [&Level](const TCHAR* Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase)
 	{
@@ -34,10 +32,10 @@ FPuzzleLevel FPuzzleLevel::MakeDemo()
 		Part.Slot = Slot;
 		Part.Phase = Phase;
 	};
-	AddPart(TEXT("Ball"), EPuzzleGravity::Normal, {4, 1, 4}, FIntVector(0, 1, 3), 0);
-	AddPart(TEXT("Gear"), EPuzzleGravity::Normal, {4, 0, 4}, FIntVector(3, 4, 0), 1);
-	AddPart(TEXT("Weight"), EPuzzleGravity::Biased, {0, 0, 1}, FIntVector(2, 4, 0), 1);
-	AddPart(TEXT("Core"), EPuzzleGravity::Biased, {4, 3, 1}, FIntVector(2, 2, 2), 2);
-	AddPart(TEXT("Block"), EPuzzleGravity::Normal, {3, 1, 2}, {}, 2);
+	AddPart(TEXT("Ball"), EPuzzleGravity::Normal, {0, 0, 4}, FIntVector(2, 1, 2), 0);
+	AddPart(TEXT("Gear"), EPuzzleGravity::Normal, {2, 1, 4}, FIntVector(2, 2, 3), 1);
+	AddPart(TEXT("Weight"), EPuzzleGravity::Biased, {3, 2, 0}, FIntVector(2, 2, 1), 1);
+	AddPart(TEXT("Core"), EPuzzleGravity::Biased, {4, 1, 0}, FIntVector(1, 2, 2), 2);
+	AddPart(TEXT("Block"), EPuzzleGravity::Normal, {4, 1, 4}, {}, 2);
 	return Level;
 }

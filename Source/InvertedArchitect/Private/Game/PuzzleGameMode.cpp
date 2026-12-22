@@ -35,7 +35,7 @@ void APuzzleGameMode::InitGame(const FString& MapName, const FString& Options, F
 		LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")));
 	BenchMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.09f, 0.045f, 0.02f));
 
-	ADirectionalLight* Key = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-50, 60, 0));
+	ADirectionalLight* Key = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-50, 95, 0));
 	Key->SetMobility(EComponentMobility::Movable);
 	Key->GetLightComponent()->SetIntensity(3.f);
 	Key->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.85f, 0.65f));
@@ -45,7 +45,7 @@ void APuzzleGameMode::InitGame(const FString& MapName, const FString& Options, F
 	{
 		APointLight* Fill = World->SpawnActor<APointLight>(Location, FRotator::ZeroRotator);
 		Fill->SetMobility(EComponentMobility::Movable);
-		Fill->PointLightComponent->SetIntensity(1500.f);
+		Fill->PointLightComponent->SetIntensity(3000.f);
 		Fill->PointLightComponent->SetAttenuationRadius(1000.f);
 		Fill->PointLightComponent->SetCastShadows(false);
 	}

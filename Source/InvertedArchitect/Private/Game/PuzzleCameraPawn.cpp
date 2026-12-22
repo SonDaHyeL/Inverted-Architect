@@ -11,7 +11,7 @@ APuzzleCameraPawn::APuzzleCameraPawn()
 	Arm->bEnableCameraRotationLag = true;
 	Arm->CameraRotationLagSpeed = 15.f;
 	Arm->TargetArmLength = 340.f;
-	Arm->SetRelativeRotation(FRotator(-22, 160, 0));
+	Arm->SetRelativeRotation(FRotator(-24, 118, 0));
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Arm);
