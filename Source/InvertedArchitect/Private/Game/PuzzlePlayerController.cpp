@@ -1,7 +1,6 @@
 #include "Game/PuzzlePlayerController.h"
 
 #include "Engine/GameViewportClient.h"
-#include "Camera/PlayerCameraManager.h"
 #include "Game/GravityCubeManager.h"
 #include "Game/PuzzleCameraPawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -50,7 +49,7 @@ void APuzzlePlayerController::BeginPlay()
 	NoticeText->SetText(MakeAttributeUObject(this, &APuzzlePlayerController::GetNoticeText));
 	Help->SetText(LOCTEXT("Help",
 		"W A S D  큐브 굴리기\nQ E  제자리에서 돌려 보기 (부품은 그대로)\nShift + 회전 키  중력 돌리기\n\n"
-		"우클릭 드래그  둘러보기 (놓으면 돌아옴)\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터\n\nH  힌트"));
+		"Space  구멍 쪽 보기\n우클릭 드래그  시점 돌리기\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터\n\nH  힌트"));
 
 	const TSharedRef<SOverlay> Labels = SNew(SOverlay);
 	for (const TPair<FKey, EPuzzleTurn>& Entry : TurnKeys)
@@ -118,21 +117,40 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	}
 
 	const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+
+	const int32 Phase = Cube->GetSession().GetState().CurrentPhase;
+	if (Phase != FacedPhase && Cube->IsIdle() && !bLookAround)
+	{
+		FacedPhase = Phase;
+		FaceHoles();
+	}
+	if (WasInputKeyJustPressed(EKeys::SpaceBar))
+	{
+		FaceHoles();
+	}
 	const double ControlYaw = CameraPawn->GetControlYaw();
+	if (bHintShown && ControlYaw != HintYaw && !Cube->GetNotice().IsEmpty())
+	{
+		// 시점이 바뀌면 힌트의 키도 달라진다.
+		ShowHint(ControlYaw);
+	}
 	Cube->SetBiasPreview(bShift);
 	for (const TPair<FKey, EPuzzleTurn>& Entry : TurnKeys)
 	{
 		if (WasInputKeyJustPressed(Entry.Key))
 		{
+			bHintShown = false;
 			Cube->RequestTurn(Entry.Value, bShift, ControlYaw);
 		}
 	}
 	if (WasInputKeyJustPressed(EKeys::Z))
 	{
+		bHintShown = false;
 		Cube->RequestUndo();
 	}
 	if (WasInputKeyJustPressed(EKeys::R))
 	{
+		bHintShown = false;
 		Cube->RequestReset();
 	}
 	if (WasInputKeyJustPressed(EKeys::H))
@@ -164,6 +182,19 @@ void APuzzlePlayerController::UpdateKeyLabels(bool bTurnBias, double CameraYawDe
 	}
 }
 
+void APuzzlePlayerController::FaceHoles()
+{
+	if (const TOptional<double> Yaw = FindYawToHoles())
+	{
+		GetPawn<APuzzleCameraPawn>()->SetViewYaw(Yaw.GetValue());
+	}
+}
+
+TOptional<double> APuzzlePlayerController::FindYawToHoles() const
+{
+	return GetPawn<APuzzleCameraPawn>()->FindClearerYaw([this](const FVector& ViewLocation) { return Cube->CountHiddenSlots(ViewLocation); });
+}
+
 void APuzzlePlayerController::ShowHint(double CameraYawDegrees)
 {
 	const TOptional<FPuzzleMove> Move = Cube->FindNextMove();
@@ -176,6 +207,8 @@ void APuzzlePlayerController::ShowHint(double CameraYawDegrees)
 	{
 		if (Turn == Entry.Value)
 		{
+			HintYaw = CameraYawDegrees;
+			bHintShown = true;
 			const FText Key = Entry.Key.GetDisplayName();
 			Cube->ShowNotice(Move->Kind == EPuzzleMoveKind::RotateBias
 				? FText::Format(LOCTEXT("HintBias", "힌트: Shift + {0}"), Key)
@@ -211,11 +244,13 @@ FText APuzzlePlayerController::GetNoticeText() const
 		return FText::GetEmpty();
 	}
 	const FText Notice = Cube->GetNotice();
-	if (Notice.IsEmpty() && PlayerCameraManager && Cube->HasHiddenSlot(PlayerCameraManager->GetCameraLocation()))
+	const APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
+	if (Notice.IsEmpty() && CameraPawn && Cube->CountHiddenSlots(CameraPawn->GetViewLocation()) > 0)
 	{
-		return LOCTEXT("HiddenSlot", "구멍이 뒤쪽이나 아래쪽에 있습니다. Q E로 큐브를 돌리거나 우클릭 드래그로 둘러보세요");
-	}
-	return Notice;
+		return FindYawToHoles()
+			? LOCTEXT("HoleBehind", "구멍이 반대쪽에 있습니다. Space를 누르면 그쪽을 봅니다")
+			: LOCTEXT("HoleBelow", "구멍이 아래를 보고 있습니다. 큐브를 굴려 보세요");
+	}	return Notice;
 }
 
 #undef LOCTEXT_NAMESPACE

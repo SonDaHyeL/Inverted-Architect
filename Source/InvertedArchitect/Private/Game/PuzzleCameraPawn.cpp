@@ -1,20 +1,26 @@
 #include "Game/PuzzleCameraPawn.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 
 namespace
 {
 	const FRotator HomeRotation(-24, 144, 0);
-	constexpr float ReturnSpeed = 6.f;
+	constexpr float SettleSpeed = 6.f;
+	constexpr double SwitchDegrees = 20.0;	// 이만큼 돌리면 옆 방향으로 넘어간다.
 }
 
 APuzzleCameraPawn::APuzzleCameraPawn()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	ViewYaw = HomeRotation.Yaw;
+
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
 	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
-	RootComponent = Arm;
+	Arm->SetupAttachment(RootComponent);
 	Arm->bDoCollisionTest = false;
 	Arm->bEnableCameraRotationLag = true;
 	Arm->CameraRotationLagSpeed = 15.f;
@@ -31,6 +37,30 @@ APuzzleCameraPawn::APuzzleCameraPawn()
 	Settings.bOverride_AutoExposureMaxBrightness = true;
 	Settings.AutoExposureMinBrightness = 1.f;
 	Settings.AutoExposureMaxBrightness = 1.f;
+
+	LightRig = CreateDefaultSubobject<USceneComponent>(TEXT("LightRig"));
+	LightRig->SetupAttachment(RootComponent);
+	UDirectionalLightComponent* Key = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("KeyLight"));
+	Key->SetupAttachment(LightRig);
+	Key->SetRelativeRotation(FRotator(-50, 130, 0));
+	Key->SetIntensity(3.f);
+	Key->SetLightColor(FLinearColor(1.f, 0.85f, 0.65f));
+
+	// 그림자 쪽 부품도 보이도록 반대편을 채운다.
+	const TPair<const TCHAR*, FVector> Fills[] = {
+		{TEXT("FillLight1"), FVector(-250, -200, 120)},
+		{TEXT("FillLight2"), FVector(200, 250, 60)},
+		{TEXT("FillLight3"), FVector(-100, 250, -40)}
+	};
+	for (const TPair<const TCHAR*, FVector>& Entry : Fills)
+	{
+		UPointLightComponent* Fill = CreateDefaultSubobject<UPointLightComponent>(Entry.Key);
+		Fill->SetupAttachment(LightRig);
+		Fill->SetRelativeLocation(Entry.Value);
+		Fill->SetIntensity(3000.f);
+		Fill->SetAttenuationRadius(1000.f);
+		Fill->SetCastShadows(false);
+	}
 }
 
 void APuzzleCameraPawn::Tick(float DeltaSeconds)
@@ -38,10 +68,53 @@ void APuzzleCameraPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!bLookingAround)
 	{
-		Arm->SetRelativeRotation(FMath::RInterpTo(Arm->GetRelativeRotation(), HomeRotation, DeltaSeconds, ReturnSpeed));
+		const FRotator Rest(HomeRotation.Pitch, ViewYaw, 0);
+		Arm->SetRelativeRotation(FMath::RInterpTo(Arm->GetRelativeRotation(), Rest, DeltaSeconds, SettleSpeed));
 	}
+	LightRig->SetRelativeRotation(FRotator(0, Arm->GetRelativeRotation().Yaw - HomeRotation.Yaw, 0));
 }
 
+void APuzzleCameraPawn::SetLookingAround(bool bEnabled)
+{
+	if (bLookingAround && !bEnabled)
+	{
+		const double Turned = FMath::FindDeltaAngleDegrees(ViewYaw, Arm->GetRelativeRotation().Yaw);
+		double Steps = FMath::RoundToDouble(Turned / 90.0);
+		if (Steps == 0 && FMath::Abs(Turned) > SwitchDegrees)
+		{
+			Steps = FMath::Sign(Turned);
+		}
+		ViewYaw = FRotator::NormalizeAxis(ViewYaw + Steps * 90.0);
+	}
+	bLookingAround = bEnabled;
+}
+
+TOptional<double> APuzzleCameraPawn::FindClearerYaw(TFunctionRef<int32(const FVector& ViewLocation)> CountHidden) const
+{
+	TOptional<double> Best;
+	int32 Fewest = CountHidden(GetRestLocation(ViewYaw));
+	for (const double Offset : {90.0, -90.0, 180.0})
+	{
+		const double Yaw = FRotator::NormalizeAxis(ViewYaw + Offset);
+		const int32 Hidden = CountHidden(GetRestLocation(Yaw));
+		if (Hidden < Fewest)
+		{
+			Fewest = Hidden;
+			Best = Yaw;
+		}
+	}
+	return Best;
+}
+
+FVector APuzzleCameraPawn::GetViewLocation() const
+{
+	return bLookingAround ? Camera->GetComponentLocation() : GetRestLocation(ViewYaw);
+}
+
+FVector APuzzleCameraPawn::GetRestLocation(double YawDegrees) const
+{
+	return GetActorLocation() - FRotator(HomeRotation.Pitch, YawDegrees, 0).Vector() * Arm->TargetArmLength;
+}
 void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 {
 	FRotator Rotation = Arm->GetRelativeRotation();
@@ -53,9 +126,4 @@ void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 void APuzzleCameraPawn::Zoom(float Steps)
 {
 	Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength - Steps * 25.f, 180.f, 500.f);
-}
-
-double APuzzleCameraPawn::GetControlYaw()
-{
-	return HomeRotation.Yaw;
 }

@@ -521,12 +521,13 @@ FText AGravityCubeManager::GetNotice() const
 	return GetWorld()->GetTimeSeconds() < NoticeUntil ? Notice : FText::GetEmpty();
 }
 
-bool AGravityCubeManager::HasHiddenSlot(const FVector& ViewLocation) const
+int32 AGravityCubeManager::CountHiddenSlots(const FVector& ViewLocation) const
 {
 	if (Stage != EStage::Idle)
 	{
-		return false;
+		return 0;
 	}
+	int32 Hidden = 0;
 	const FPuzzleLevel& Level = Session.GetLevel();
 	for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 	{
@@ -545,12 +546,9 @@ bool AGravityCubeManager::HasHiddenSlot(const FVector& ViewLocation) const
 				bVisible |= FVector::DotProduct(Normal, (ViewLocation - Opening).GetSafeNormal()) > 0.15;
 			}
 		}
-		if (!bVisible)
-		{
-			return true;
-		}
+		Hidden += bVisible ? 0 : 1;
 	}
-	return false;
+	return Hidden;
 }
 
 UStaticMeshComponent* AGravityCubeManager::AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color)

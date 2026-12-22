@@ -38,8 +38,8 @@ public:
 	/** 이 회전이 큐브를 굴려 보낼 쪽, 또는 편향 화살표가 향하게 될 면의 월드 위치. 쓸 수 없으면 비어 있다. */
 	TOptional<FVector> GetTurnTarget(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees) const;
 
-	/** 지금 채워야 할 구멍 중에 이 시점에서 보이지 않는 것이 있는지. */
-	bool HasHiddenSlot(const FVector& ViewLocation) const;
+	/** 지금 채워야 할 구멍 중에 이 위치에서 보이지 않는 것의 수. */
+	int32 CountHiddenSlots(const FVector& ViewLocation) const;
 
 	virtual void Tick(float DeltaSeconds) override;
 

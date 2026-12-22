@@ -65,7 +65,7 @@ private:
 			Wait = 0.1f;
 			return true;
 		}
-		LogState(*Cube);
+		LogState(*Cube, Camera->GetControlYaw());
 		if (Next >= Tokens.Num())
 		{
 			return false;
@@ -170,10 +170,10 @@ private:
 		Player.InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, Event, Amount, false, FPlatformTime::Cycles64()));
 	}
 
-	void LogState(const AGravityCubeManager& Cube)
+	void LogState(const AGravityCubeManager& Cube, double ViewYaw)
 	{
 		const FPuzzleState& State = Cube.GetSession().GetState();
-		UE_LOG(LogPuzzleAutoPlay, Display, TEXT("keys [%s] phase %d floor %s bias %s cells %s notice [%s]"), *LastKeys, State.CurrentPhase + 1,
+		UE_LOG(LogPuzzleAutoPlay, Display, TEXT("keys [%s] view %.0f phase %d floor %s bias %s cells %s notice [%s]"), *LastKeys, ViewYaw, State.CurrentPhase + 1,
 			DirNames[static_cast<int32>(State.FloorDir)], DirNames[static_cast<int32>(State.BiasDir)],
 			*FString::JoinBy(State.PartCells, TEXT(" "), [](const FIntVector& Cell) { return FString::Printf(TEXT("%d,%d,%d"), Cell.X, Cell.Y, Cell.Z); }), *Cube.GetNotice().ToString());
 		LastKeys.Reset();
