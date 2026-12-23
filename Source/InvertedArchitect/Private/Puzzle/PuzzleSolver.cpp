@@ -9,7 +9,8 @@ namespace
 
 	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& Cell)
 	{
-		if (Level.IsCore(Cell) && Level.Parts[MovingPart].Slot != Cell)
+		const FPuzzlePart& Moving = Level.Parts[MovingPart];
+		if (Level.IsCore(Cell) && (Moving.Slot != Cell || Moving.GetSlotPhase() > State.CurrentPhase))
 		{
 			return true;
 		}
@@ -34,7 +35,8 @@ namespace
 		uint64 Key = static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir);
 		for (int32 Index = 0; Index < State.PartCells.Num(); ++Index)
 		{
-			if (Level.Parts[Index].Phase != State.CurrentPhase)
+			const FPuzzlePart& Part = Level.Parts[Index];
+			if (!Level.IsActive(Index, State.CurrentPhase) || (Part.Slot.IsSet() && Part.GetSlotPhase() < State.CurrentPhase))
 			{
 				continue;
 			}
@@ -106,7 +108,7 @@ namespace
 			for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 			{
 				const FPuzzlePart& Part = Level.Parts[Index];
-				if (!Part.Slot.IsSet() || Part.Phase > State.CurrentPhase || State.Assembled[Index])
+				if (!Part.Slot.IsSet() || Part.GetSlotPhase() > State.CurrentPhase || State.Assembled[Index])
 				{
 					continue;
 				}

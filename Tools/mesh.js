@@ -70,12 +70,13 @@ class Mesh {
 	}
 	// 만든 뒤 [x, y, z]를 옮긴다. 회전이나 축 바꾸기에 쓴다.
 	map(from, f) { for (let i = from; i < this.v.length; i++) this.v[i] = [f(this.v[i][0]), f(this.v[i][1])]; return this; }
-	// 점들을 잇는 둥근 관. points는 [x, y, z, 반지름]이고 양 끝은 둥글게 닫는다.
-	tube(points, sides = 16) {
+	// 점들을 잇는 둥근 관. points는 [x, y, z, 반지름]이고 양 끝은 둥글게 닫는다. side는 관과 나란하지 않은 방향이고, smooth면 굵기가 변하는 곳도 매끈하다.
+	tube(points, sides = 16, side = [1, 0, 0], smooth = false) {
 		const at = points.map(p => p.slice(0, 3)), K = points.length;
 		const rings = points.map((p, k) => {
-			const t = unit(sub(at[Math.min(k + 1, K - 1)], at[Math.max(k - 1, 0)])), u = unit(cross(t, [1, 0, 0])), v = cross(t, u);
-			return Array.from({ length: sides + 1 }, (_, i) => { const c = Math.cos(2 * Math.PI * i / sides), s = Math.sin(2 * Math.PI * i / sides), n = u.map((x, j) => x * c + v[j] * s); return [n.map((x, j) => at[k][j] + x * p[3]), n]; });
+			const t = unit(sub(at[Math.min(k + 1, K - 1)], at[Math.max(k - 1, 0)])), u = unit(cross(t, side)), v = cross(t, u);
+			const a = Math.max(k - 1, 0), b = Math.min(k + 1, K - 1), slope = (points[b][3] - points[a][3]) / Math.hypot(...sub(at[b], at[a]));
+			return Array.from({ length: sides + 1 }, (_, i) => { const c = Math.cos(2 * Math.PI * i / sides), s = Math.sin(2 * Math.PI * i / sides), n = u.map((x, j) => x * c + v[j] * s); return [n.map((x, j) => at[k][j] + x * p[3]), smooth ? unit(n.map((x, j) => x - t[j] * slope)) : n]; });
 		});
 		for (let k = 0; k + 1 < K; k++) for (let i = 0; i < sides; i++) { const q = [rings[k][i], rings[k][i + 1], rings[k + 1][i + 1], rings[k + 1][i]]; this.quad(q.map(x => x[0]), q.map(x => x[1])); }
 		for (const k of [0, K - 1]) this.ball(at[k], points[k][3], sides);

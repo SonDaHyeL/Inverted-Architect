@@ -38,6 +38,18 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> BirdSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(NegY), Bias(NegZ)},
+			{Cube(NegX), Cube(NegY)},
+			{Cube(NegZ), Bias(PosY), Bias(PosZ), Bias(PosX)},
+			{Cube(PosX), Bias(NegY), Cube(PosZ), Cube(NegX), Cube(PosY)},
+			{Cube(NegX), Cube(PosZ), Bias(NegZ), Bias(PosY), Bias(PosZ), Bias(NegX)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -47,7 +59,8 @@ namespace PuzzleTests
 
 	TArray<FStage> AllStages()
 	{
-		return {{TEXT("Clock"), FPuzzleLevel::MakeDemo(), DemoSolution()}, {TEXT("MusicBox"), FPuzzleLevel::MakeMusicBox(), MusicBoxSolution()}};
+		return {{TEXT("Clock"), FPuzzleLevel::MakeDemo(), DemoSolution()}, {TEXT("MusicBox"), FPuzzleLevel::MakeMusicBox(), MusicBoxSolution()},
+			{TEXT("Bird"), FPuzzleLevel::MakeClockworkBird(), BirdSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -293,6 +306,23 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		const FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
 		TestEqual(TEXT("First phase is done"), State.CurrentPhase, 1);
 		TestEqual(TEXT("Old support is gone"), State.PartCells[2], FIntVector(0, 0, 0));
+	}
+
+	{
+		// 구멍이 늦게 열리는 부품은 그때까지 구멍 위에서 받침 노릇을 한다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.NumPhases = 2;
+		Level.Parts = {MakePart(EPuzzleGravity::Biased, {2, 2, 4}), MakePart(EPuzzleGravity::Normal, {0, 2, 2})};
+		Level.Parts[0].Slot = FIntVector(2, 2, 3);
+		Level.Parts[0].SlotPhase = 1;
+		Level.Parts[1].Slot = FIntVector(1, 2, 2);
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("Closed hole holds its own part"), State.PartCells[0], FIntVector(2, 2, 4));
+		TestEqual(TEXT("Closed hole does not finish the phase"), State.CurrentPhase, 0);
+		State.PartCells[1] = FIntVector(0, 2, 2);
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
+		TestTrue(TEXT("Hole opened and the waiting part fell in"), State.Assembled[0] && FPuzzleSolver::IsCleared(Level, State));
 	}
 	return true;
 }

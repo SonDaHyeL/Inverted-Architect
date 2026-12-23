@@ -13,7 +13,7 @@ public:
 	UMusicBoxCaseComponent();
 
 	virtual void Build(const TMap<FName, EPuzzleDir>& Faces, double FaceDistance) override;
-	virtual FVector GetMechanismUp() const override { return GetStanding().GetAxisZ(); }
+	virtual FVector GetMechanismUp(const FVector& Out) const override { return GetStanding().GetAxisZ(); }
 	virtual void SetOpen(double Open) override;
 	virtual double GetViewDistance() const override { return 150.0; }	// 열린 뚜껑까지 보여준다.
 
