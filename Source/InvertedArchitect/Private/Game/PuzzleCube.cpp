@@ -54,8 +54,8 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 			TEXT("Train"), LOCTEXT("Train", "증기 기관차"), FPuzzleLevel::MakeSteamTrain(),
 			USteamTrainComponent::StaticClass(), USteamTrainCaseComponent::StaticClass(),
 			{
-				LOCTEXT("TrainGoal1", "큐브를 굴려 압력계를 넣으세요"),
-				LOCTEXT("TrainGoal2", "창살은 차단기입니다. 노란 바퀴를 끼우면 내려가 파란 구멍을 열어 줍니다"),
+				LOCTEXT("TrainGoal1", "큐브를 굴려 바퀴를 넣으세요"),
+				LOCTEXT("TrainGoal2", "창살은 차단기입니다. 노란 압력계를 끼우면 내려가 파란 구멍을 열어 줍니다"),
 				LOCTEXT("TrainGoal3", "노란 석탄의 구멍은 아직 닫혀 있습니다. 먼저 파란 부품의 받침으로 쓰세요"),
 				LOCTEXT("TrainGoal4", "이번에는 파란 전조등이 차단기를 엽니다. 불을 켜고 석탄을 화덕에 넣으세요")
 			},

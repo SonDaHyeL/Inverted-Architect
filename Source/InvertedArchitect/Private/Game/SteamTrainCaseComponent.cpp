@@ -56,7 +56,7 @@ USceneComponent* USteamTrainCaseComponent::AddPivot(const FVector& Location)
 
 void USteamTrainCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double FaceDistance)
 {
-	const FVector Up(PuzzleDirToVector(Faces[TEXT("Whistle")]));
+	const FVector Up(PuzzleDirToVector(Faces[TEXT("Gauge")]));	// 바퀴와 호루라기가 양옆의 창으로 보인다.
 	const FVector Front(PuzzleDirToVector(Faces[TEXT("Lamp")]));
 	SetStanding(Front, Up);
 

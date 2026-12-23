@@ -112,12 +112,12 @@ FPuzzleLevel FPuzzleLevel::MakeSteamTrain()
 	Level.bSolidCore = true;
 	Level.Bumps = {
 		{{0, 2, 3}, 0}, {{1, 3, 4}, 0}, {{2, 4, 4}, 0},
-		{{3, 4, 2}, 1}, {{0, 4, 3}, 1}, {{1, 4, 4}, 1}, {{2, 0, 1}, 1}, {{2, 0, 2}, 1, TEXT("Wheel")},
+		{{3, 4, 2}, 1}, {{0, 4, 3}, 1}, {{1, 4, 4}, 1}, {{2, 0, 1}, 1}, {{2, 0, 2}, 1, TEXT("Gauge")},
 		{{4, 1, 2}, 2}, {{4, 1, 3}, 2},
 		{{2, 1, 0}, 3}, {{2, 1, 4}, 3}, {{3, 0, 3}, 3}, {{1, 4, 4}, 3}, {{1, 4, 2}, 3}, {{2, 2, 0}, 3, TEXT("Lamp")}
 	};
-	Level.AddPart(TEXT("Gauge"), EPuzzleGravity::Normal, {2, 2, 0}, FIntVector(1, 2, 2), 0);
-	Level.AddPart(TEXT("Wheel"), EPuzzleGravity::Normal, {4, 1, 1}, FIntVector(2, 3, 2), 1);
+	Level.AddPart(TEXT("Wheel"), EPuzzleGravity::Normal, {2, 2, 0}, FIntVector(1, 2, 2), 0);
+	Level.AddPart(TEXT("Gauge"), EPuzzleGravity::Normal, {4, 1, 1}, FIntVector(2, 3, 2), 1);
 	Level.AddPart(TEXT("Piston"), EPuzzleGravity::Biased, {2, 0, 3}, FIntVector(2, 1, 2), 1);
 	Level.AddPart(TEXT("Whistle"), EPuzzleGravity::Biased, {3, 4, 3}, FIntVector(3, 2, 2), 2);
 	Level.AddPart(TEXT("Coal"), EPuzzleGravity::Normal, {0, 2, 1}, FIntVector(2, 2, 1), 2, 3);	// 3단계의 받침이 4단계의 부품이 된다.
