@@ -53,11 +53,10 @@ private:
 	/** 시점을 맞춰 준 단계. 단계가 바뀌고 큐브가 멈추면 구멍 쪽으로 한 번 돌아간다. */
 	int32 FacedPhase = INDEX_NONE;
 
-	/** 잡은 곳. 지점은 큐브 중심 기준이고, 끄는 방향이 정해지면 GrabTurn이 채워진다. */
+	/** 잡은 곳. 끄는 방향이 정해지면 GrabTurn이 채워진다. bGrabBias는 잡기 전에도 화살표 위에 있으면 켜진다. */
 	bool bGrabbed = false;
 	bool bGrabBias = false;
 	FVector2D GrabMouse = FVector2D::ZeroVector;
-	FVector GrabPoint = FVector::ZeroVector;
 	FVector GrabNormal = FVector::ZeroVector;
 	TOptional<FPuzzleDragTurn> GrabTurn;
 	double GrabDegrees = 0;

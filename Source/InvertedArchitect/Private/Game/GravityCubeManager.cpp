@@ -24,6 +24,9 @@ namespace
 	constexpr double DragReleaseDegrees = 20.0;	// 넘었다가 이만큼 되돌리면 확정이 풀린다.
 	constexpr double DragPull = 0.65;		// 확정되면 남은 각도 중 이만큼을 미리 돌아간다.
 	constexpr float DragFollowSpeed = 25.f;	// 큐브가 손을 따라잡는 빠르기
+	constexpr double TraceLength = 10000.0;
+	constexpr double ArrowLength = 32.0;	// 유리 면에서 화살표 끝까지
+	constexpr double ArrowGrabRadius = 11.0;	// 화살표보다 조금 넉넉하게 잡힌다.
 	constexpr double DemoDegrees = 28.0;	// 힌트에서 기울여 보이는 각도
 	constexpr float DemoSeconds = 1.3f;
 	constexpr int32 DemoCount = 3;
@@ -143,8 +146,8 @@ void AGravityCubeManager::BeginPlay()
 	// 바닥 표시는 공방에 고정되고, 편향 표시는 큐브와 함께 돈다.
 	AddFrame(RootComponent, FVector(0, 0, -Half - 5), FVector(Half + 5, Half + 5, 0), 2.5f, Brass, MarkFinish, &FloorMarks);
 	AddFrame(BiasRoot, FVector(0, 0, Half + 2.5f), FVector(Half - 6, Half - 6, 0), 2.f, Blue, MarkFinish, &BiasMarks);
-	BiasMarks.Add(AddMesh(CylinderMesh, BiasRoot, FVector(0, 0, Half + 10), FVector(3, 3, 14), Blue, MarkFinish));
-	BiasMarks.Add(AddMesh(CrystalMesh, BiasRoot, FVector(0, 0, Half + 23), FVector(12, 12, 14), Blue, MarkFinish));
+	BiasMarks.Add(AddMesh(CylinderMesh, BiasRoot, FVector(0, 0, Half + 10), FVector(4, 4, 14), Blue, MarkFinish));
+	BiasMarks.Add(AddMesh(CrystalMesh, BiasRoot, FVector(0, 0, Half + 23), FVector(16, 16, 16), Blue, MarkFinish));
 
 	for (const FPuzzlePart& Part : Level.Parts)
 	{
@@ -336,11 +339,52 @@ void AGravityCubeManager::EndDrag()
 	StartTurning(RestoreSeconds);
 }
 
-bool AGravityCubeManager::TraceCube(const FVector& Origin, const FVector& Direction, FVector& OutPoint, FVector& OutNormal) const
+bool AGravityCubeManager::TraceCube(const FVector& Origin, const FVector& Direction, FVector& OutNormal) const
 {
-	const FVector Half(Session.GetLevel().GridSize * CellSize * 0.5);
+	// 유리 상자보다 안쪽에 보이는 몸통이 먼저다. 몸통을 비껴가면 유리 면으로 본다.
+	const int32 GridSize = Session.GetLevel().GridSize;
+	for (const int32 Cells : {GridSize - 2, GridSize})
+	{
+		const FVector Half(Cells * CellSize * 0.5);
+		FVector Point;
+		float Time = 0;
+		if (FMath::LineExtentBoxIntersection(FBox(GetActorLocation() - Half, GetActorLocation() + Half), Origin, Origin + Direction * TraceLength, FVector::ZeroVector, Point, OutNormal, Time))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FVector AGravityCubeManager::GetFaceCenter(const FVector& Normal) const
+{
+	return Normal * (Session.GetLevel().GridSize * CellSize * 0.5);
+}
+
+FVector AGravityCubeManager::GetBiasAxis() const
+{
+	return CubeRotation.RotateVector(DirVector(Session.GetState().BiasDir));
+}
+
+bool AGravityCubeManager::TraceBiasArrow(const FVector& Origin, const FVector& Direction) const
+{
+	if (Session.IsCleared() || ShownPhase < Session.GetLevel().BiasUnlockPhase)
+	{
+		return false;
+	}
+	const FVector Axis = GetBiasAxis();
+	const FVector Base = GetActorLocation() + GetFaceCenter(Axis);
+	FVector OnRay, OnArrow;
+	FMath::SegmentDistToSegmentSafe(Origin, Origin + Direction * TraceLength, Base, Base + Axis * ArrowLength, OnRay, OnArrow);
+	if (FVector::Dist(OnRay, OnArrow) > ArrowGrabRadius)
+	{
+		return false;
+	}
+	// 몸통 뒤에 가려진 화살표는 잡히지 않는다.
+	const FVector Half((Session.GetLevel().GridSize - 2) * CellSize * 0.5);
+	FVector Point, Normal;
 	float Time = 0;
-	return FMath::LineExtentBoxIntersection(FBox(GetActorLocation() - Half, GetActorLocation() + Half), Origin, Origin + Direction * 10000.0, FVector::ZeroVector, OutPoint, OutNormal, Time);
+	return !FMath::LineExtentBoxIntersection(FBox(GetActorLocation() - Half, GetActorLocation() + Half), Origin, OnRay, FVector::ZeroVector, Point, Normal, Time);
 }
 
 bool AGravityCubeManager::CheckBiasUnlocked()

@@ -75,13 +75,14 @@ TOptional<FPuzzleDragTurn> FPuzzleOrientation::FindDragTurn(const FVector& Grab,
 	constexpr double MaxAngle = 60.0;	// 이보다 어긋난 방향으로는 돌리지 않는다.
 	constexpr double MaxMargin = 16.0;	// 두 방향이 이만큼도 차이 나지 않으면 고르지 않는다.
 	constexpr double MarginRatio = 0.35;	// 낮은 시점처럼 두 방향이 화면에서 가까우면 그만큼 너그럽게 본다.
+	constexpr double SameDirection = 15.0;	// 이만큼 겹쳐 보이는 두 방향은 화면에서 크게 움직이는 쪽을 고른다.
 	const auto AngleBetween = [](const FVector2D& A, const FVector2D& B)
 	{
 		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector2D::DotProduct(A.GetSafeNormal(), B.GetSafeNormal()), -1.0, 1.0)));
 	};
 	double Best = 180.0;
 	double Second = 180.0;
-	FVector2D SecondPerRadian = FVector2D::ZeroVector;
+	TOptional<FPuzzleDragTurn> SecondTurn;
 	TOptional<FPuzzleDragTurn> Result;
 	for (const EPuzzleTurn Turn : {RollForward, RollBack, RollLeft, RollRight, TurnLeft, TurnRight})
 	{
@@ -95,19 +96,32 @@ TOptional<FPuzzleDragTurn> FPuzzleOrientation::FindDragTurn(const FVector& Grab,
 		if (Angle < Best)
 		{
 			Second = Best;
-			SecondPerRadian = Result ? Result->ScreenPerRadian : FVector2D::ZeroVector;
+			SecondTurn = Result;
 			Best = Angle;
 			Result = FPuzzleDragTurn{Turn, PerRadian};
 		}
 		else if (Angle < Second)
 		{
 			Second = Angle;
-			SecondPerRadian = PerRadian;
+			SecondTurn = FPuzzleDragTurn{Turn, PerRadian};
 		}
 	}
-	if (!Result || Best > MaxAngle || Second - Best < FMath::Min(MaxMargin, MarginRatio * AngleBetween(Result->ScreenPerRadian, SecondPerRadian)))
+	if (!Result || Best > MaxAngle)
 	{
 		return {};
+	}
+	if (SecondTurn)
+	{
+		const double Spread = AngleBetween(Result->ScreenPerRadian, SecondTurn->ScreenPerRadian);
+		if (Spread < SameDirection && SecondTurn->ScreenPerRadian.Size() > Result->ScreenPerRadian.Size() * 1.5)
+		{
+			return SecondTurn;
+		}
+		const bool bClearWinner = Spread < SameDirection && Result->ScreenPerRadian.Size() > SecondTurn->ScreenPerRadian.Size() * 1.5;
+		if (!bClearWinner && Second - Best < FMath::Min(MaxMargin, MarginRatio * Spread))
+		{
+			return {};
+		}
 	}
 	return Result;
 }

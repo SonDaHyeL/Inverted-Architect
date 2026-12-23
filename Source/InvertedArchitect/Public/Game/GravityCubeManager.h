@@ -39,8 +39,14 @@ public:
 	void EndDrag();
 	bool IsDragging() const { return Stage == EStage::Dragging; }
 
-	/** 월드 광선이 큐브 겉면에 닿는 곳과 그 면의 방향. */
-	bool TraceCube(const FVector& Origin, const FVector& Direction, FVector& OutPoint, FVector& OutNormal) const;
+	/** 월드 광선이 닿는 큐브 면의 방향. */
+	bool TraceCube(const FVector& Origin, const FVector& Direction, FVector& OutNormal) const;
+	/** 월드 광선이 편향 화살표에 닿는지. 아직 잠겨 있으면 false. */
+	bool TraceBiasArrow(const FVector& Origin, const FVector& Direction) const;
+	/** 큐브 중심에서 그 방향 면의 가운데까지. */
+	FVector GetFaceCenter(const FVector& Normal) const;
+	/** 편향 화살표가 가리키는 월드 방향. */
+	FVector GetBiasAxis() const;
 
 	/** 켜면 편향 부품을, 끄면 일반 부품을 지금 움직이는 부품으로 강조한다. */
 	void SetBiasPreview(bool bEnabled);

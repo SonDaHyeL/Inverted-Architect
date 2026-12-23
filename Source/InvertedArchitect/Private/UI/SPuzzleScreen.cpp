@@ -129,7 +129,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(16)
 		[
-			OnPanel(MakeText(LOCTEXT("Help", "큐브를 잡고 끌기  큐브 돌리기\nShift + 끌기  중력 돌리기\n우클릭 드래그  시점 돌리기\n휠  줌"), 12))
+			OnPanel(MakeText(LOCTEXT("Help", "큐브를 잡고 끌기  큐브 돌리기\n파란 화살표 끌기 (또는 Shift + 끌기)  중력 돌리기\n우클릭 드래그  시점 돌리기\n휠  줌"), 12))
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(16)
 		[
