@@ -17,8 +17,13 @@ namespace
 
 	constexpr float OrbitDegreesPerUnit = 2.5f;
 	constexpr float TitleOrbitSpeed = 6.f;		// 시작 화면에서 도는 속도 (도/초).
-	constexpr double GrabDeadZone = 10.0;		// 이만큼 끌어야 돌릴 방향을 정한다 (픽셀).
-	constexpr double MinPixelsPerRadian = 100.0;	// 비스듬히 보이는 면에서 너무 빨리 돌지 않게 한다.
+	constexpr double GrabDeadZone = 16.0;		// 이만큼 끌어야 돌릴 방향을 정한다. 픽셀은 모두 720p 기준이다.
+	constexpr double GrabDecideDistance = 36.0;	// 대각선이라 애매해도 여기까지 끌면 가까운 쪽으로 정한다.
+	constexpr double GrabLockDegrees = 15.0;	// 이보다 덜 돌렸으면 끄는 방향을 바꿀 수 있다.
+	constexpr double GrabSwitchStrictness = 2.2;	// 한번 정한 방향은 확실히 다른 쪽으로 끌어야 바뀐다.
+	// 비스듬히 보이는 면에서 너무 빨리 돌거나, 가까운 모서리에서 한참 끌어야 하지 않게 한다.
+	constexpr double MinPixelsPerRadian = 120.0;
+	constexpr double MaxPixelsPerRadian = 170.0;
 }
 
 void APuzzlePlayerController::BeginPlay()
@@ -104,7 +109,6 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		{
 			CameraPawn->Orbit(TitleOrbitSpeed * DeltaTime, 0);
 		}
-		UpdateHintMarker();
 		return;
 	}
 
@@ -128,23 +132,22 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 
 	const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
 
-	if (bFaceOnStart && Cube->IsIdle())
+	UpdateMoveViews(*CameraPawn);
+	const int32 Phase = Cube->GetSession().GetState().CurrentPhase;
+	if (Phase != FacedPhase && Cube->IsIdle() && !bLookAround)
 	{
-		bFaceOnStart = false;
-		FaceHoles();
+		FacedPhase = Phase;
+		// 새 단계는 늘 위에서 내려다보며 시작한다. 밑면은 Space를 눌렀을 때만 올려다본다.
+		CameraPawn->SetView(CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }));
+		bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
 	}
 	if (WasInputKeyJustPressed(EKeys::SpaceBar))
 	{
 		FaceHoles();
 	}
 	const double ControlYaw = CameraPawn->GetControlYaw();
-	if (bHintShown && ControlYaw != HintYaw && !Cube->GetNotice().IsEmpty())
-	{
-		// 시점이 바뀌면 같은 수라도 회전의 이름이 달라진다.
-		ShowHint();
-	}
 	UpdateGrab(bShift, ControlYaw);
-	Cube->SetBiasPreview(Cube->IsDragging() ? bGrabBias : bShift);
+	Cube->SetBiasPreview(bGrabBias);
 	if (WasInputKeyJustPressed(EKeys::Z))
 	{
 		Undo();
@@ -157,7 +160,25 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	{
 		ShowHint();
 	}
-	UpdateHintMarker();
+}
+
+void APuzzlePlayerController::UpdateMoveViews(APuzzleCameraPawn& CameraPawn)
+{
+	const int32 Count = Cube->GetSession().GetUndoCount();
+	while (MoveViews.Num() < Count)
+	{
+		MoveViews.Add(CameraPawn.GetView());
+	}
+	if (MoveViews.Num() > Count)
+	{
+		// 처음부터 다시 하는 중이면 구멍 쪽으로 새로 맞춘다.
+		if (FacedPhase != INDEX_NONE)
+		{
+			CameraPawn.SetView(MoveViews[Count]);
+			FacedPhase = Cube->GetSession().GetState().CurrentPhase;
+		}
+		MoveViews.SetNum(Count);
+	}
 }
 
 void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees)
@@ -168,9 +189,10 @@ void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees
 	{
 		bGrabbed = false;
 		Cube->EndDrag();
-		FVector Origin, Direction, Point, Normal;
-		const bool bOverCube = bHasMouse && DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, Origin, Direction) && Cube->TraceCube(Origin, Direction, Point, Normal);
-		CurrentMouseCursor = bOverCube ? EMouseCursor::GrabHand : EMouseCursor::Default;
+		FVector Origin, Direction, Normal;
+		const bool bHasRay = bHasMouse && DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, Origin, Direction);
+		bGrabBias = bTurnBias || (bHasRay && Cube->TraceBiasArrow(Origin, Direction));
+		CurrentMouseCursor = bGrabBias || (bHasRay && Cube->TraceCube(Origin, Direction, Normal)) ? EMouseCursor::GrabHand : EMouseCursor::Default;
 		return;
 	}
 	if (!bHasMouse)
@@ -187,73 +209,79 @@ void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees
 	}
 	CurrentMouseCursor = EMouseCursor::GrabHandClosed;
 
-	const FVector2D Drag = Mouse - GrabMouse;
+	int32 Width = 0;
+	int32 Height = 0;
+	GetViewportSize(Width, Height);
+	const double PixelScale = FMath::Max(Height, 1) / 720.0;
+	const FVector2D Drag = (Mouse - GrabMouse) / PixelScale;
 	if (!Cube->IsDragging())
 	{
-		if (!Cube->IsIdle() || Drag.Size() < GrabDeadZone)
+		if (!Cube->IsIdle())
 		{
 			return;
 		}
+		GrabTurn.Reset();
+		GrabDegrees = 0;
+	}
+	if (Drag.Size() >= GrabDeadZone && FMath::Abs(GrabDegrees) < GrabLockDegrees)
+	{
 		if (bGrabBias && !Cube->CheckBiasUnlocked())
 		{
-			bHintShown = false;
 			bGrabbed = false;
 			return;
 		}
+		const bool bDecide = !GrabTurn && Drag.Size() >= GrabDecideDistance;
 		const FVector Center = Cube->GetActorLocation();
-		TArray<FVector, TInlineAllocator<2>> SkippedAxes = {GrabNormal};
-		if (bGrabBias)
-		{
-			// 화살표를 자기 축으로 돌려도 바뀌는 것이 없다.
-			SkippedAxes.Add(Cube->GetCubeRotation().RotateVector(FVector(PuzzleDirToVector(Cube->GetSession().GetState().BiasDir))));
-		}
-		GrabTurn = FPuzzleOrientation::FindDragTurn(GrabPoint, Drag, CameraYawDegrees, SkippedAxes, [this, &Center](const FVector& Point)
+		// 면의 어디를 잡아도 같은 느낌이 들도록 면 가운데를 기준으로 고른다. 중력은 화살표가 손을 따라간다.
+		// 이 방향을 축으로 도는 회전은 면이 맴돌거나 화살표가 그대로여서 뺀다.
+		const FVector Axis = bGrabBias ? Cube->GetBiasAxis() : GrabNormal;
+		const TOptional<FPuzzleDragTurn> Found = FPuzzleOrientation::FindDragTurn(Cube->GetFaceCenter(Axis), Drag, CameraYawDegrees, {Axis}, [this, &Center](const FVector& Point)
 		{
 			FVector2D Screen = FVector2D::ZeroVector;
 			ProjectWorldLocationToScreen(Center + Point, Screen);
 			return Screen;
-		});
-		if (!GrabTurn)
+		}, GrabTurn ? GrabSwitchStrictness : bDecide ? 0.0 : 1.0);
+		const bool bSameAxis = Found && GrabTurn && (Found->Turn == GrabTurn->Turn || Found->Turn == FPuzzleOrientation::Opposite(GrabTurn->Turn));
+		if (Found && !bSameAxis)
 		{
-			return;
-		}
-		bHintShown = false;
-		if (!Cube->BeginDrag(GrabTurn->Turn, bGrabBias, CameraYawDegrees))
-		{
-			bGrabbed = false;
-			return;
+			GrabTurn = Found;
+			if (bDecide)
+			{
+				// 비스듬히 끌었어도 그 방향 그대로 손을 온전히 따라가게 한다.
+				GrabTurn->ScreenPerRadian = Drag.GetSafeNormal() * Found->ScreenPerRadian.Size();
+			}
+			if (!Cube->BeginDrag(GrabTurn->Turn, bGrabBias, CameraYawDegrees))
+			{
+				bGrabbed = false;
+				return;
+			}
 		}
 	}
+	if (!GrabTurn)
+	{
+		return;	// 어느 쪽인지 분명해질 때까지 기다린다.
+	}
 	const FVector2D PerRadian = GrabTurn->ScreenPerRadian;
-	const double Radians = FVector2D::DotProduct(Drag, PerRadian.GetSafeNormal()) / FMath::Max(PerRadian.Size(), MinPixelsPerRadian);
-	Cube->SetDragAngle(FMath::RadiansToDegrees(Radians));
+	const double Radians = FVector2D::DotProduct(Drag, PerRadian.GetSafeNormal()) / FMath::Clamp(PerRadian.Size() / PixelScale, MinPixelsPerRadian, MaxPixelsPerRadian);
+	GrabDegrees = FMath::RadiansToDegrees(Radians);
+	Cube->SetDragAngle(GrabDegrees);
 }
 
 void APuzzlePlayerController::Grab(const FVector2D& Mouse, bool bTurnBias)
 {
-	FVector Origin, Direction, Point;
-	bGrabbed = DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, Origin, Direction) && Cube->TraceCube(Origin, Direction, Point, GrabNormal);
-	bGrabBias = bTurnBias;
+	FVector Origin, Direction;
+	const bool bHasRay = DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, Origin, Direction);
+	bGrabBias = bTurnBias || (bHasRay && Cube->TraceBiasArrow(Origin, Direction));
+	bGrabbed = bGrabBias || (bHasRay && Cube->TraceCube(Origin, Direction, GrabNormal));	// Shift를 누르면 어디서 끌어도 된다.
 	GrabMouse = Mouse;
-	GrabPoint = Point - Cube->GetActorLocation();
-}
-
-void APuzzlePlayerController::UpdateHintMarker()
-{
-	if (!Hud)
-	{
-		return;
-	}
-	const TOptional<FVector> Target = Screen == EPuzzleScreen::Playing && bHintShown && !Cube->IsDragging() && !Cube->GetNotice().IsEmpty()
-		? Cube->GetTurnTarget(HintTurn, bHintBias, HintYaw) : TOptional<FVector>();
-	FVector2D Pixel;
-	const bool bShow = Target && ProjectWorldLocationToScreen(Target.GetValue(), Pixel, true);
-	Hud->SetHintMarker(bShow ? Pixel : TOptional<FVector2D>(), bHintBias ? FLinearColor(0.15f, 0.55f, 1.f) : FLinearColor(1.f, 0.7f, 0.15f));
 }
 
 void APuzzlePlayerController::Play()
 {
-	bFaceOnStart |= Screen == EPuzzleScreen::Title;
+	if (Screen == EPuzzleScreen::Title)
+	{
+		FacedPhase = INDEX_NONE;
+	}
 	Screen = EPuzzleScreen::Playing;
 }
 
@@ -268,8 +296,7 @@ void APuzzlePlayerController::OpenMenu()
 
 void APuzzlePlayerController::Restart()
 {
-	bHintShown = false;
-	bFaceOnStart = true;
+	FacedPhase = INDEX_NONE;
 	Cube->RequestRestart();
 	Play();
 }
@@ -281,13 +308,11 @@ void APuzzlePlayerController::Quit()
 
 void APuzzlePlayerController::Undo()
 {
-	bHintShown = false;
 	Cube->RequestUndo();
 }
 
 void APuzzlePlayerController::ResetPhase()
 {
-	bHintShown = false;
 	Cube->RequestReset();
 }
 
@@ -312,6 +337,10 @@ void APuzzlePlayerController::FaceHoles()
 	if (const TOptional<FRotator> View = FindViewToHoles(true))
 	{
 		GetPawn<APuzzleCameraPawn>()->SetView(View.GetValue());
+		if (!Cube->IsDragging())
+		{
+			bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
+		}
 	}
 }
 
@@ -333,13 +362,10 @@ void APuzzlePlayerController::ShowHint()
 	{
 		return;
 	}
-	HintTurn = Turn.GetValue();
-	HintYaw = CameraYawDegrees;
-	bHintBias = Move->Kind == EPuzzleMoveKind::RotateBias;
-	bHintShown = true;
-	Cube->ShowNotice(bHintBias
-		? LOCTEXT("HintBias", "힌트: Shift를 누르고, 화살표가 '이쪽'을 향하게 끌어 보세요")
-		: LOCTEXT("HintCube", "힌트: 큐브 윗면을 '이쪽'으로 끌어 보세요"));
+	const bool bTurnBias = Move->Kind == EPuzzleMoveKind::RotateBias;
+	Cube->ShowTurnDemo(bTurnBias
+		? LOCTEXT("HintBias", "힌트: 파란 화살표를 지금 움직이는 쪽으로 끌어 보세요")
+		: LOCTEXT("HintCube", "힌트: 큐브를 지금 기울어지는 쪽으로 돌려 보세요"), Turn.GetValue(), bTurnBias, CameraYawDegrees);
 }
 
 FText APuzzlePlayerController::GetPhaseText() const
@@ -353,7 +379,7 @@ FText APuzzlePlayerController::GetPhaseText() const
 	const FText Goals[] = {
 		LOCTEXT("Goal1", "구멍이 위를 보게 큐브를 굴려 노란 부품을 떨어뜨리세요"),
 		LOCTEXT("Goal2", "회색 돌기에 걸어 구멍 앞에 세운 다음 넣으세요"),
-		LOCTEXT("Goal3", "Shift를 누르고 끌면 파란 부품만 화살표 쪽으로 움직입니다"),
+		LOCTEXT("Goal3", "파란 화살표를 잡고 끌면 파란 부품만 그쪽으로 움직입니다"),
 		LOCTEXT("Goal4", "노란 부품과 파란 부품을 같은 색 구멍에 각각 넣으세요"),
 		LOCTEXT("Goal5", "노란 블록은 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요")
 	};

@@ -41,13 +41,9 @@ public:
 
 	void Construct(const FArguments& Args);
 
-	/** 뷰포트 픽셀 위치에 힌트 표시를 띄운다. 비어 있으면 숨긴다. */
-	void SetHintMarker(const TOptional<FVector2D>& Pixel, const FLinearColor& Color);
-
 private:
 	TSharedRef<SWidget> MakePlayingLayer(const FArguments& Args);
 	TSharedRef<SWidget> MakeMenuLayer(const FArguments& Args);
 
 	TAttribute<EPuzzleScreen> Screen;
-	TSharedPtr<STextBlock> HintMarker;
 };

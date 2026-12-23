@@ -92,17 +92,10 @@ void SPuzzleScreen::Construct(const FArguments& Args)
 	Screen = Args._Screen;
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 
-	FSlateFontInfo MarkerFont = FCoreStyle::GetDefaultFontStyle("Bold", 26);
-	MarkerFont.OutlineSettings.OutlineSize = 2;
-	HintMarker = MakeText(LOCTEXT("HintMarker", "이쪽"), 26);
-	HintMarker->SetFont(MarkerFont);
-	HintMarker->SetVisibility(EVisibility::Hidden);
-
 	ChildSlot
 	[
 		SNew(SOverlay)
 		.Visibility(EVisibility::SelfHitTestInvisible)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)[HintMarker.ToSharedRef()]
 		+ SOverlay::Slot()[MakePlayingLayer(Args)]
 		+ SOverlay::Slot()[MakeMenuLayer(Args)]
 	];
@@ -136,7 +129,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(16)
 		[
-			OnPanel(MakeText(LOCTEXT("Help", "큐브를 잡고 끌기  큐브 돌리기\nShift + 끌기  중력 돌리기\n우클릭 드래그  시점 돌리기\n휠  줌"), 12))
+			OnPanel(MakeText(LOCTEXT("Help", "큐브를 잡고 끌기  큐브 돌리기\n파란 화살표 끌기 (또는 Shift + 끌기)  중력 돌리기\n우클릭 드래그  시점 돌리기\n휠  줌"), 12))
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(16)
 		[
@@ -225,17 +218,6 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 				]
 			]
 		];
-}
-
-void SPuzzleScreen::SetHintMarker(const TOptional<FVector2D>& Pixel, const FLinearColor& Color)
-{
-	HintMarker->SetVisibility(Pixel ? EVisibility::HitTestInvisible : EVisibility::Hidden);
-	if (Pixel)
-	{
-		const float Scale = FMath::Max(GetCachedGeometry().Scale, UE_KINDA_SMALL_NUMBER);
-		HintMarker->SetColorAndOpacity(Color);
-		HintMarker->SetRenderTransform(FSlateRenderTransform(FVector2f(Pixel.GetValue()) / Scale - FVector2f(HintMarker->GetDesiredSize()) * 0.5f));
-	}
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -5,7 +5,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureCube.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Game/PuzzleVisuals.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -27,6 +29,7 @@ namespace
 
 AWorkshopSet::AWorkshopSet()
 {
+	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -63,11 +66,23 @@ void AWorkshopSet::BeginPlay()
 	Super::BeginPlay();
 
 	const FVector TableSize(440, 440, 130);
-	PuzzleVisuals::AddMesh(TableMesh, RootComponent, Place(FVector(0, 0, TableTop - 0.06 * TableSize.Z), TableSize), MakeWood(FVector::YAxisVector, FVector::XAxisVector, 44, 1.3f))->SetCastShadow(false);
+	Table = PuzzleVisuals::AddMesh(TableMesh, RootComponent, Place(FVector(0, 0, TableTop - 0.06 * TableSize.Z), TableSize), MakeWood(FVector::YAxisVector, FVector::XAxisVector, 44, 1.3f));
+	Table->SetCastShadow(false);
 	PuzzleVisuals::AddMesh(CubeMesh, RootComponent, Place(FVector(0, 0, FloorHeight - 5), FVector(WallDistance * 2, WallDistance * 2, 10)), MakeWood(FVector::XAxisVector, FVector::YAxisVector, 30, 0.6f));
 	for (int32 Side = 0; Side < 4; ++Side)
 	{
 		BuildWall(Side);
+	}
+}
+
+void AWorkshopSet::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (Camera && Table)
+	{
+		// 높이가 같을 때는 옆모서리만 보이므로 이때 바꾸면 티가 나지 않는다.
+		Table->SetVisibility(Camera->GetCameraLocation().Z > GetActorLocation().Z + TableTop);
 	}
 }
 

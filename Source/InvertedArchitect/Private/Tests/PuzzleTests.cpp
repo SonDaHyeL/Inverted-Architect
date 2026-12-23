@@ -328,6 +328,64 @@ bool FPuzzleDragTest::RunTest(const FString&)
 		const TOptional<FPuzzleDragTurn> Blocked = FPuzzleOrientation::FindDragTurn(FVector(0, 0, 75), FVector2D(20, 0), Yaw, {FVector::XAxisVector, FVector::YAxisVector}, Project);
 		TestFalse(TEXT("Skipped axes are never used"), Blocked.IsSet());
 	}
+	// 중력 화살표는 끄는 쪽의 면으로 옮겨 간다.
+	const auto FindArrow = [](const FVector& Arrow, const FVector& Toward, double Yaw)
+	{
+		const FRotationMatrix View(FRotator(-24, Yaw, 0));
+		const auto Project = [&View](const FVector& Point)
+		{
+			return FVector2D(FVector::DotProduct(Point, View.GetScaledAxis(EAxis::Y)), -FVector::DotProduct(Point, View.GetScaledAxis(EAxis::Z)));
+		};
+		const TOptional<FPuzzleDragTurn> Found = FPuzzleOrientation::FindDragTurn(Arrow * 50.0, Project(Toward), Yaw, {Arrow}, Project);
+		return Found && FPuzzleOrientation::MakeTurn(Found->Turn, Yaw).RotateVector(Arrow).Equals(Toward, 1.e-3);
+	};
+	for (const EPuzzleDir Arrow : AllPuzzleDirs)
+	{
+		for (const EPuzzleDir Toward : AllPuzzleDirs)
+		{
+			const FVector From(PuzzleDirToVector(Arrow));
+			const FVector To(PuzzleDirToVector(Toward));
+			for (const double Yaw : {-126.0, -36.0, 54.0, 144.0})
+			{
+				TestTrue(TEXT("Arrow follows the drag"), !FMath::IsNearlyZero(FVector::DotProduct(From, To)) || FindArrow(From, To, Yaw));
+			}
+		}
+	}
+	TestTrue(TEXT("Overlapping directions pick the visible one"), FindArrow(FVector::YAxisVector, FVector::UpVector, 0));
+
+	// 옆면을 대각선으로 끌 때, 끝까지 애매하면 하나로 정하고 정한 뒤에는 손이 흔들려도 바뀌지 않는다.
+	const auto FindOnSide = [](double DragDegrees, double Strictness)
+	{
+		const FRotationMatrix View(FRotator(-24, 0, 0));
+		const double Radians = FMath::DegreesToRadians(DragDegrees);
+		return FPuzzleOrientation::FindDragTurn(FVector(-50, 0, 0), FVector2D(-FMath::Cos(Radians), -FMath::Sin(Radians)) * 40.0, 0, {FVector::XAxisVector}, [&View](const FVector& Point)
+		{
+			return FVector2D(FVector::DotProduct(Point, View.GetScaledAxis(EAxis::Y)), -FVector::DotProduct(Point, View.GetScaledAxis(EAxis::Z)));
+		}, Strictness);
+	};
+	TestFalse(TEXT("A diagonal waits"), FindOnSide(45, 1).IsSet());
+	TestTrue(TEXT("A long diagonal decides"), FindOnSide(44, 0).IsSet());
+	for (const double Wobble : {-12.0, 0.0, 12.0})
+	{
+		TestFalse(TEXT("Wobbling never switches"), FindOnSide(45 + Wobble, 2.2).IsSet());
+	}
+	TestTrue(TEXT("A clear drag still switches"), FindOnSide(80, 2.2).IsSet() && FindOnSide(10, 2.2).IsSet());
+
+	// 비스듬히 볼 때 윗면을 옆으로 끌면 두 방향이 똑같이 어긋난다. 조금이라도 기울여 끌면 정해진다.
+	const auto FindOnTop = [](const FVector2D& Drag, double Pitch = -24, double Strictness = 1)
+	{
+		const FRotationMatrix Diagonal(FRotator(Pitch, 45, 0));
+		return FPuzzleOrientation::FindDragTurn(FVector(0, 0, 75), Drag, 45, {FVector::UpVector}, [&Diagonal](const FVector& Point)
+		{
+			return FVector2D(FVector::DotProduct(Point, Diagonal.GetScaledAxis(EAxis::Y)), -FVector::DotProduct(Point, Diagonal.GetScaledAxis(EAxis::Z)));
+		}, Strictness);
+	};
+	TestFalse(TEXT("An ambiguous drag picks nothing"), FindOnTop({20, 0}).IsSet());
+	const TOptional<FPuzzleDragTurn> Upward = FindOnTop({20, -5});
+	const TOptional<FPuzzleDragTurn> Downward = FindOnTop({20, 5});
+	TestTrue(TEXT("Leaning the drag decides"), Upward && Downward && Upward->Turn != Downward->Turn);
+	TestTrue(TEXT("Pulling straight down decides in the end"), FindOnTop({2, 40}, -24, 0).IsSet());
+	TestTrue(TEXT("A low view still responds"), FindOnTop({20, -2}, -8).IsSet());
 	return true;
 }
 
