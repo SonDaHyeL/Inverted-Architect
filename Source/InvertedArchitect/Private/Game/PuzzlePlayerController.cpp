@@ -18,7 +18,9 @@ namespace
 	constexpr float OrbitDegreesPerUnit = 2.5f;
 	constexpr float TitleOrbitSpeed = 6.f;		// 시작 화면에서 도는 속도 (도/초).
 	constexpr double GrabDeadZone = 16.0;		// 이만큼 끌어야 돌릴 방향을 정한다. 픽셀은 모두 720p 기준이다.
-	constexpr double GrabLockDegrees = 20.0;	// 이보다 덜 돌렸으면 끄는 방향을 바꿀 수 있다.
+	constexpr double GrabDecideDistance = 36.0;	// 대각선이라 애매해도 여기까지 끌면 가까운 쪽으로 정한다.
+	constexpr double GrabLockDegrees = 15.0;	// 이보다 덜 돌렸으면 끄는 방향을 바꿀 수 있다.
+	constexpr double GrabSwitchStrictness = 2.2;	// 한번 정한 방향은 확실히 다른 쪽으로 끌어야 바뀐다.
 	// 비스듬히 보이는 면에서 너무 빨리 돌거나, 가까운 모서리에서 한참 끌어야 하지 않게 한다.
 	constexpr double MinPixelsPerRadian = 120.0;
 	constexpr double MaxPixelsPerRadian = 170.0;
@@ -130,6 +132,7 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 
 	const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
 
+	UpdateMoveViews(*CameraPawn);
 	const int32 Phase = Cube->GetSession().GetState().CurrentPhase;
 	if (Phase != FacedPhase && Cube->IsIdle() && !bLookAround)
 	{
@@ -154,6 +157,25 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	if (WasInputKeyJustPressed(EKeys::H))
 	{
 		ShowHint();
+	}
+}
+
+void APuzzlePlayerController::UpdateMoveViews(APuzzleCameraPawn& CameraPawn)
+{
+	const int32 Count = Cube->GetSession().GetUndoCount();
+	while (MoveViews.Num() < Count)
+	{
+		MoveViews.Add(CameraPawn.GetView());
+	}
+	if (MoveViews.Num() > Count)
+	{
+		// 처음부터 다시 하는 중이면 구멍 쪽으로 새로 맞춘다.
+		if (FacedPhase != INDEX_NONE)
+		{
+			CameraPawn.SetView(MoveViews[Count]);
+			FacedPhase = Cube->GetSession().GetState().CurrentPhase;
+		}
+		MoveViews.SetNum(Count);
 	}
 }
 
@@ -206,6 +228,7 @@ void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees
 			bGrabbed = false;
 			return;
 		}
+		const bool bDecide = !GrabTurn && Drag.Size() >= GrabDecideDistance;
 		const FVector Center = Cube->GetActorLocation();
 		// 면의 어디를 잡아도 같은 느낌이 들도록 면 가운데를 기준으로 고른다. 중력은 화살표가 손을 따라간다.
 		// 이 방향을 축으로 도는 회전은 면이 맴돌거나 화살표가 그대로여서 뺀다.
@@ -215,11 +238,16 @@ void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees
 			FVector2D Screen = FVector2D::ZeroVector;
 			ProjectWorldLocationToScreen(Center + Point, Screen);
 			return Screen;
-		});
+		}, GrabTurn ? GrabSwitchStrictness : bDecide ? 0.0 : 1.0);
 		const bool bSameAxis = Found && GrabTurn && (Found->Turn == GrabTurn->Turn || Found->Turn == FPuzzleOrientation::Opposite(GrabTurn->Turn));
 		if (Found && !bSameAxis)
 		{
 			GrabTurn = Found;
+			if (bDecide)
+			{
+				// 비스듬히 끌었어도 그 방향 그대로 손을 온전히 따라가게 한다.
+				GrabTurn->ScreenPerRadian = Drag.GetSafeNormal() * Found->ScreenPerRadian.Size();
+			}
 			if (!Cube->BeginDrag(GrabTurn->Turn, bGrabBias, CameraYawDegrees))
 			{
 				bGrabbed = false;

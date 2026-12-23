@@ -5,6 +5,7 @@
 
 class UMaterialInterface;
 class UStaticMesh;
+class UStaticMeshComponent;
 
 /** 큐브를 둘러싼 밤의 공방. 네 방향 어디서 봐도 비슷하도록 같은 벽을 네 번 두른다. */
 UCLASS()
@@ -15,10 +16,16 @@ class INVERTEDARCHITECT_API AWorkshopSet : public AActor
 public:
 	AWorkshopSet();
 
+	virtual void Tick(float DeltaSeconds) override;
+
 protected:
 	virtual void BeginPlay() override;
 
 private:
+	/** 카메라가 탁자보다 내려가면 숨겨서 큐브 밑면이 보이게 한다. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Table;
+
 	void BuildWall(int32 Side);
 	void FillShelf(USceneComponent* Wall, float Height, FRandomStream& Random);
 	void AddLamp(USceneComponent* Wall, float Along);

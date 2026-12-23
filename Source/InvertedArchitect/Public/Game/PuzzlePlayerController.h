@@ -5,6 +5,7 @@
 #include "PuzzlePlayerController.generated.h"
 
 class AGravityCubeManager;
+class APuzzleCameraPawn;
 class SPuzzleScreen;
 enum class EPuzzleScreen : uint8;
 
@@ -36,6 +37,9 @@ private:
 
 	void ShowHint();
 
+	/** 조작할 때의 시점을 기억해 두고, 되돌리면 그 시점으로 돌아간다. */
+	void UpdateMoveViews(APuzzleCameraPawn& CameraPawn);
+
 	/** 왼쪽 버튼으로 큐브를 잡고 끄는 동안 손을 따라 돌린다. */
 	void UpdateGrab(bool bTurnBias, double CameraYawDegrees);
 	void Grab(const FVector2D& Mouse, bool bTurnBias);
@@ -52,6 +56,9 @@ private:
 
 	/** 시점을 맞춰 준 단계. 단계가 바뀌고 큐브가 멈추면 구멍 쪽으로 한 번 돌아간다. */
 	int32 FacedPhase = INDEX_NONE;
+
+	/** 되돌리기 기록과 같은 순서로, 그 조작을 할 때의 시점. */
+	TArray<FRotator> MoveViews;
 
 	/** 잡은 곳. 끄는 방향이 정해지면 GrabTurn이 채워진다. bGrabBias는 잡기 전에도 화살표 위에 있으면 켜진다. */
 	bool bGrabbed = false;

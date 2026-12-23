@@ -43,8 +43,9 @@ struct INVERTEDARCHITECT_API FPuzzleOrientation
 	 * @param Grab 큐브 중심에서 잡은 지점까지
 	 * @param SkippedAxes 이 축으로 도는 회전은 고르지 않는다. 잡은 면의 방향을 넣으면 면이 제자리에서 맴돌지 않는다.
 	 * @param Project 큐브 중심 기준 위치를 화면 위치로 바꾼다.
+	 * @param Strictness 애매하다고 볼 범위의 배율. 0이면 애매해도 가까운 쪽을 고른다.
 	 */
-	static TOptional<FPuzzleDragTurn> FindDragTurn(const FVector& Grab, const FVector2D& Drag, double CameraYawDegrees, TConstArrayView<FVector> SkippedAxes, TFunctionRef<FVector2D(const FVector&)> Project);
+	static TOptional<FPuzzleDragTurn> FindDragTurn(const FVector& Grab, const FVector2D& Drag, double CameraYawDegrees, TConstArrayView<FVector> SkippedAxes, TFunctionRef<FVector2D(const FVector&)> Project, double Strictness = 1.0);
 
 	/** 축 방향 From을 To로 보내는, 축에 나란한 회전. */
 	static FQuat Align(const FVector& From, const FVector& To);

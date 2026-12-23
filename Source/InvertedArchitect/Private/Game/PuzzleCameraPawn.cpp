@@ -8,6 +8,8 @@
 namespace
 {
 	const FRotator HomeRotation(-24, 144, 0);
+	constexpr double UnderPitch = 32.0;	// 아래에서 올려다보는 시점
+	constexpr double MaxPitch = 35.0;
 	constexpr float SettleSpeed = 6.f;
 }
 
@@ -74,6 +76,13 @@ APuzzleCameraPawn::APuzzleCameraPawn()
 		Fill->SetAttenuationRadius(500.f);
 		Fill->SetCastShadows(false);
 	}
+
+	UnderLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("UnderLight"));
+	UnderLight->SetupAttachment(LightRig);
+	UnderLight->SetRelativeLocation(FVector(150, -110, -190));
+	UnderLight->SetAttenuationRadius(500.f);
+	UnderLight->SetCastShadows(false);
+	UnderLight->SetIntensity(0.f);
 }
 
 void APuzzleCameraPawn::Tick(float DeltaSeconds)
@@ -84,6 +93,7 @@ void APuzzleCameraPawn::Tick(float DeltaSeconds)
 		Arm->SetRelativeRotation(FMath::RInterpTo(Arm->GetRelativeRotation(), View, DeltaSeconds, SettleSpeed));
 	}
 	LightRig->SetRelativeRotation(FRotator(0, Arm->GetRelativeRotation().Yaw - HomeRotation.Yaw, 0));
+	UnderLight->SetIntensity(6000.f * FMath::Clamp(Arm->GetRelativeRotation().Pitch / UnderPitch, 0.0, 1.0));
 }
 
 void APuzzleCameraPawn::SetLookingAround(bool bEnabled)
@@ -102,14 +112,17 @@ TOptional<FRotator> APuzzleCameraPawn::FindClearerView(TFunctionRef<int32(const 
 	const FRotator Nearest = GetNearestCorner();
 	// 조금만 돌아도 되는 쪽부터 본다.
 	const double Side = FMath::FindDeltaAngleDegrees(Nearest.Yaw, View.Yaw) < 0 ? -90.0 : 90.0;
-	for (const double Offset : {0.0, Side, -Side, 180.0})
+	for (const double Pitch : {HomeRotation.Pitch, UnderPitch})
 	{
-		const FRotator Corner(Nearest.Pitch, FRotator::NormalizeAxis(Nearest.Yaw + Offset), 0);
-		const int32 Hidden = GetHiddenScore(GetLocationFor(Corner));
-		if (Hidden < Fewest)
+		for (const double Offset : {0.0, Side, -Side, 180.0})
 		{
-			Fewest = Hidden;
-			Best = Corner;
+			const FRotator Corner(Pitch, FRotator::NormalizeAxis(Nearest.Yaw + Offset), 0);
+			const int32 Hidden = GetHiddenScore(GetLocationFor(Corner));
+			if (Hidden < Fewest)
+			{
+				Fewest = Hidden;
+				Best = Corner;
+			}
 		}
 	}
 	return Best;
@@ -119,6 +132,11 @@ FRotator APuzzleCameraPawn::GetNearestCorner() const
 {
 	const double Steps = FMath::RoundToDouble(FMath::FindDeltaAngleDegrees(HomeRotation.Yaw, View.Yaw) / 90.0);
 	return FRotator(HomeRotation.Pitch, FRotator::NormalizeAxis(HomeRotation.Yaw + Steps * 90.0), 0);
+}
+
+FRotator APuzzleCameraPawn::GetView() const
+{
+	return bLookingAround ? Arm->GetRelativeRotation() : View;
 }
 
 FVector APuzzleCameraPawn::GetViewLocation() const
@@ -135,7 +153,7 @@ void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 {
 	FRotator Rotation = Arm->GetRelativeRotation();
 	Rotation.Yaw += YawDegrees;
-	Rotation.Pitch = FMath::Clamp(Rotation.Pitch + PitchDegrees, -80.0, 20.0);
+	Rotation.Pitch = FMath::Clamp(Rotation.Pitch + PitchDegrees, -80.0, MaxPitch);
 	Arm->SetRelativeRotation(Rotation);
 }
 
