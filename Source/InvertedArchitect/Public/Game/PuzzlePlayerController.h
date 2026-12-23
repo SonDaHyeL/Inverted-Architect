@@ -5,7 +5,8 @@
 #include "PuzzlePlayerController.generated.h"
 
 class AGravityCubeManager;
-class STextBlock;
+class SPuzzleScreen;
+enum class EPuzzleScreen : uint8;
 
 /** 마우스와 키보드 입력을 큐브 조작과 시점 이동으로 바꾼다. */
 UCLASS()
@@ -16,12 +17,24 @@ class INVERTEDARCHITECT_API APuzzlePlayerController : public APlayerController
 public:
 	virtual void PlayerTick(float DeltaTime) override;
 
+	/** 시작 화면이나 메뉴를 닫고 퍼즐로 돌아간다. */
+	void Play();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	void ShowHint(double CameraYawDegrees);
+	void OpenMenu();
+	void Restart();
+	void Quit();
+	void Undo();
+	void ResetPhase();
+	void SetVolume(float NewVolume);
+	/** 다음에 켰을 때도 같은 크기로 들리게 저장한다. */
+	void SaveVolume();
+
+	void ShowHint();
 
 	/** 왼쪽 버튼으로 큐브를 잡고 끄는 동안 손을 따라 돌린다. */
 	void UpdateGrab(bool bTurnBias, double CameraYawDegrees);
@@ -56,6 +69,7 @@ private:
 	FVector GrabNormal = FVector::ZeroVector;
 	TOptional<FPuzzleDragTurn> GrabTurn;
 
-	TSharedPtr<SWidget> Hud;
-	TSharedPtr<STextBlock> HintMarker;
+	EPuzzleScreen Screen{};	// 시작 화면부터
+	float Volume = 0.8f;
+	TSharedPtr<SPuzzleScreen> Hud;
 };

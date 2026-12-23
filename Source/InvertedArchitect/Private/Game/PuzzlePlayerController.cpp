@@ -4,16 +4,19 @@
 #include "Game/GravityCubeManager.h"
 #include "Game/PuzzleCameraPawn.h"
 #include "Kismet/GameplayStatics.h"
-#include "Styling/CoreStyle.h"
-#include "Widgets/Layout/SBorder.h"
-#include "Widgets/SOverlay.h"
-#include "Widgets/Text/STextBlock.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/ConfigCacheIni.h"
+#include "UI/SPuzzleScreen.h"
 
 #define LOCTEXT_NAMESPACE "PuzzleHud"
 
 namespace
 {
+	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
+	const TCHAR* VolumeKey = TEXT("Volume");
+
 	constexpr float OrbitDegreesPerUnit = 2.5f;
+	constexpr float TitleOrbitSpeed = 6.f;		// 시작 화면에서 도는 속도 (도/초).
 	constexpr double GrabDeadZone = 10.0;		// 이만큼 끌어야 돌릴 방향을 정한다 (픽셀).
 	constexpr double MinPixelsPerRadian = 100.0;	// 비스듬히 보이는 면에서 너무 빨리 돌지 않게 한다.
 }
@@ -29,44 +32,32 @@ void APuzzlePlayerController::BeginPlay()
 	Mode.SetHideCursorDuringCapture(false);	// 잡고 끄는 손이 계속 보여야 한다.
 	SetInputMode(Mode);
 
-	const auto MakeText = [](int32 Size)
-	{
-		return SNew(STextBlock)
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", Size))
-			.ShadowOffset(FVector2D(1, 1))
-			.Visibility(EVisibility::HitTestInvisible);
-	};
-	const TSharedRef<STextBlock> Phase = MakeText(18);
-	const TSharedRef<STextBlock> NoticeText = MakeText(22);
-	const TSharedRef<STextBlock> Help = MakeText(12);
-	Phase->SetText(MakeAttributeUObject(this, &APuzzlePlayerController::GetPhaseText));
-	NoticeText->SetText(MakeAttributeUObject(this, &APuzzlePlayerController::GetNoticeText));
-	Help->SetText(LOCTEXT("Help",
-		"큐브를 잡고 끌기  큐브 돌리기\nShift + 끌기  중력 돌리기\n\n"
-		"Space  구멍 쪽 보기\n우클릭 드래그  시점 돌리기\n휠  줌\nZ  되돌리기\nR  이 단계 처음부터\n\nH  힌트"));
+	GConfig->GetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
+	SetVolume(Volume);
 
-	const TSharedRef<STextBlock> Marker = MakeText(26);
-	FSlateFontInfo MarkerFont = FCoreStyle::GetDefaultFontStyle("Bold", 26);
-	MarkerFont.OutlineSettings.OutlineSize = 2;
-	Marker->SetFont(MarkerFont);
-	Marker->SetText(LOCTEXT("HintMarker", "이쪽"));
-	Marker->SetVisibility(EVisibility::Hidden);
-	HintMarker = Marker;
-
-	// 배경이 밝은 곳에서도 글자가 읽히게 어두운 판을 깐다.
-	const auto OnPanel = [](const TSharedRef<STextBlock>& Text)
+	const auto SessionState = [this](bool (FPuzzleSession::*Query)() const)
 	{
-		return SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
-			.BorderBackgroundColor(FLinearColor(0, 0, 0, 0.45f))
-			.Padding(FMargin(12, 8))[Text];
+		return TAttribute<bool>::CreateWeakLambda(this, [this, Query] { return Cube && (Cube->GetSession().*Query)(); });
 	};
-	Hud = SNew(SOverlay)
-		.Visibility(EVisibility::HitTestInvisible)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)[Marker]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(16)[OnPanel(Phase)]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24, 110)[NoticeText]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(16)[OnPanel(Help)];
+	Hud = SNew(SPuzzleScreen)
+		.Screen_Lambda([this] { return Screen; })
+		.PhaseText_UObject(this, &APuzzlePlayerController::GetPhaseText)
+		.NoticeText_UObject(this, &APuzzlePlayerController::GetNoticeText)
+		.CanUndo(SessionState(&FPuzzleSession::CanUndo))
+		.CanReset(SessionState(&FPuzzleSession::CanResetPhase))
+		.IsCleared(SessionState(&FPuzzleSession::IsCleared))
+		.IsFinaleDone_Lambda([this] { return Cube && Cube->IsFinaleDone(); })
+		.Volume_Lambda([this] { return Volume; })
+		.OnPlay_UObject(this, &APuzzlePlayerController::Play)
+		.OnRestart_UObject(this, &APuzzlePlayerController::Restart)
+		.OnQuit_UObject(this, &APuzzlePlayerController::Quit)
+		.OnMenu_UObject(this, &APuzzlePlayerController::OpenMenu)
+		.OnFaceHoles_UObject(this, &APuzzlePlayerController::FaceHoles)
+		.OnHint_UObject(this, &APuzzlePlayerController::ShowHint)
+		.OnUndo_UObject(this, &APuzzlePlayerController::Undo)
+		.OnReset_UObject(this, &APuzzlePlayerController::ResetPhase)
+		.OnVolumeChanged_UObject(this, &APuzzlePlayerController::SetVolume)
+		.OnVolumeCommitted_UObject(this, &APuzzlePlayerController::SaveVolume);
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
 	{
 		Viewport->AddViewportWidgetContent(Hud.ToSharedRef());
@@ -81,7 +72,6 @@ void APuzzlePlayerController::EndPlay(const EEndPlayReason::Type Reason)
 		Viewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
 	}
 	Hud.Reset();
-	HintMarker.Reset();
 	Super::EndPlay(Reason);
 }
 
@@ -92,6 +82,29 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
 	if (!Cube || !CameraPawn)
 	{
+		return;
+	}
+
+	if (WasInputKeyJustPressed(EKeys::Escape) && Screen != EPuzzleScreen::Title)
+	{
+		if (Screen == EPuzzleScreen::Paused)
+		{
+			Play();
+		}
+		else
+		{
+			OpenMenu();
+		}
+	}
+	if (Screen != EPuzzleScreen::Playing)
+	{
+		// 시작 화면에서는 시점이 천천히 돌며 공방을 보여준다.
+		CameraPawn->SetLookingAround(Screen == EPuzzleScreen::Title);
+		if (Screen == EPuzzleScreen::Title)
+		{
+			CameraPawn->Orbit(TitleOrbitSpeed * DeltaTime, 0);
+		}
+		UpdateHintMarker();
 		return;
 	}
 
@@ -129,23 +142,21 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	if (bHintShown && ControlYaw != HintYaw && !Cube->GetNotice().IsEmpty())
 	{
 		// 시점이 바뀌면 같은 수라도 회전의 이름이 달라진다.
-		ShowHint(ControlYaw);
+		ShowHint();
 	}
 	UpdateGrab(bShift, ControlYaw);
 	Cube->SetBiasPreview(Cube->IsDragging() ? bGrabBias : bShift);
 	if (WasInputKeyJustPressed(EKeys::Z))
 	{
-		bHintShown = false;
-		Cube->RequestUndo();
+		Undo();
 	}
 	if (WasInputKeyJustPressed(EKeys::R))
 	{
-		bHintShown = false;
-		Cube->RequestReset();
+		ResetPhase();
 	}
 	if (WasInputKeyJustPressed(EKeys::H))
 	{
-		ShowHint(ControlYaw);
+		ShowHint();
 	}
 	UpdateHintMarker();
 }
@@ -234,17 +245,66 @@ void APuzzlePlayerController::UpdateHintMarker()
 	{
 		return;
 	}
-	const TOptional<FVector> Target = bHintShown && !Cube->IsDragging() && !Cube->GetNotice().IsEmpty()
+	const TOptional<FVector> Target = Screen == EPuzzleScreen::Playing && bHintShown && !Cube->IsDragging() && !Cube->GetNotice().IsEmpty()
 		? Cube->GetTurnTarget(HintTurn, bHintBias, HintYaw) : TOptional<FVector>();
-	FVector2D Screen;
-	const bool bShow = Target && ProjectWorldLocationToScreen(Target.GetValue(), Screen, true);
-	HintMarker->SetVisibility(bShow ? EVisibility::HitTestInvisible : EVisibility::Hidden);
-	if (bShow)
+	FVector2D Pixel;
+	const bool bShow = Target && ProjectWorldLocationToScreen(Target.GetValue(), Pixel, true);
+	Hud->SetHintMarker(bShow ? Pixel : TOptional<FVector2D>(), bHintBias ? FLinearColor(0.15f, 0.55f, 1.f) : FLinearColor(1.f, 0.7f, 0.15f));
+}
+
+void APuzzlePlayerController::Play()
+{
+	Screen = EPuzzleScreen::Playing;
+}
+
+void APuzzlePlayerController::OpenMenu()
+{
+	Screen = EPuzzleScreen::Paused;
+	bGrabbed = false;
+	CurrentMouseCursor = EMouseCursor::Default;
+	Cube->EndDrag();
+	Cube->SetBiasPreview(false);
+}
+
+void APuzzlePlayerController::Restart()
+{
+	bHintShown = false;
+	FacedPhase = INDEX_NONE;
+	Cube->RequestRestart();
+	Play();
+}
+
+void APuzzlePlayerController::Quit()
+{
+	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
+
+void APuzzlePlayerController::Undo()
+{
+	bHintShown = false;
+	Cube->RequestUndo();
+}
+
+void APuzzlePlayerController::ResetPhase()
+{
+	bHintShown = false;
+	Cube->RequestReset();
+}
+
+void APuzzlePlayerController::SetVolume(float NewVolume)
+{
+	Volume = FMath::Clamp(NewVolume, 0.f, 1.f);
+	if (Cube)
 	{
-		const float Scale = FMath::Max(Hud->GetCachedGeometry().Scale, UE_KINDA_SMALL_NUMBER);
-		HintMarker->SetColorAndOpacity(bHintBias ? FLinearColor(0.15f, 0.55f, 1.f) : FLinearColor(1.f, 0.7f, 0.15f));
-		HintMarker->SetRenderTransform(FSlateRenderTransform(FVector2f(Screen) / Scale - FVector2f(HintMarker->GetDesiredSize()) * 0.5f));
+		Cube->SetVolume(Volume);
 	}
+}
+
+void APuzzlePlayerController::SaveVolume()
+{
+	GConfig->SetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	Cube->PlayVolumeSample();
 }
 
 void APuzzlePlayerController::FaceHoles()
@@ -260,8 +320,9 @@ TOptional<double> APuzzlePlayerController::FindYawToHoles() const
 	return GetPawn<APuzzleCameraPawn>()->FindClearerYaw([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); });
 }
 
-void APuzzlePlayerController::ShowHint(double CameraYawDegrees)
+void APuzzlePlayerController::ShowHint()
 {
+	const double CameraYawDegrees = GetPawn<APuzzleCameraPawn>()->GetControlYaw();
 	const TOptional<FPuzzleMove> Move = Cube->FindNextMove();
 	if (!Move)
 	{

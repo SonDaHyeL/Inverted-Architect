@@ -338,6 +338,12 @@ bool AGravityCubeManager::CheckBiasUnlocked()
 	return false;
 }
 
+void AGravityCubeManager::RequestRestart()
+{
+	NoticeUntil = 0;
+	Request({ERequestType::Restart});
+}
+
 void AGravityCubeManager::Request(const FRequest& NewRequest)
 {
 	if (Stage == EStage::Idle)
@@ -362,6 +368,10 @@ void AGravityCubeManager::Execute(const FRequest& NewRequest)
 		{
 			StartRestore();
 		}
+		break;
+	case ERequestType::Restart:
+		Session.Restart();
+		StartRestore();
 		break;
 	case ERequestType::Reset:
 		if (Session.ResetPhase())
@@ -660,9 +670,9 @@ float AGravityCubeManager::GetFlash(int32 PartIndex) const
 	return FMath::Exp(-4.0 * (GetWorld()->GetTimeSeconds() - LockTimes[PartIndex]));
 }
 
-void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Volume, float Pitch) const
+void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Loudness, float Pitch) const
 {
-	UGameplayStatics::PlaySound2D(this, Sound, Volume, Pitch);
+	UGameplayStatics::PlaySound2D(this, Sound, Loudness * Volume, Pitch);
 }
 
 void AGravityCubeManager::PlayNote(int32 Step) const

@@ -146,6 +146,13 @@ bool FPuzzleUndoResetTest::RunTest(const FString&)
 		TestTrue(TEXT("Undo restores the exact state"), Session.GetState() == Expected.Pop());
 	}
 	TestFalse(TEXT("History is empty"), Session.Undo());
+
+	const FPuzzleState First = Session.GetState();
+	TestTrue(TEXT("Move before restart"), Session.TryMove({EPuzzleMoveKind::RotateCube, EPuzzleDir::PosX}));
+	TestTrue(TEXT("Can undo after a move"), Session.CanUndo());
+	Session.Restart();
+	TestTrue(TEXT("Restart returns to the first state"), Session.GetState() == First);
+	TestFalse(TEXT("Restart clears the history"), Session.CanUndo());
 	return true;
 }
 

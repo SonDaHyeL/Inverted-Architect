@@ -5,8 +5,14 @@
 FPuzzleSession::FPuzzleSession(FPuzzleLevel InLevel)
 	: Level(MoveTemp(InLevel))
 {
+	Restart();
+}
+
+void FPuzzleSession::Restart()
+{
 	Current.State = FPuzzleSolver::MakeInitialState(Level);
 	Current.PhaseStart = Current.State;
+	History.Reset();
 }
 
 bool FPuzzleSession::TryMove(const FPuzzleMove& Move, TArray<FPuzzleEvent>* OutEvents)
@@ -26,7 +32,7 @@ bool FPuzzleSession::TryMove(const FPuzzleMove& Move, TArray<FPuzzleEvent>* OutE
 
 bool FPuzzleSession::Undo()
 {
-	if (History.IsEmpty())
+	if (!CanUndo())
 	{
 		return false;
 	}
@@ -36,7 +42,7 @@ bool FPuzzleSession::Undo()
 
 bool FPuzzleSession::ResetPhase()
 {
-	if (Current.State == Current.PhaseStart)
+	if (!CanResetPhase())
 	{
 		return false;
 	}
