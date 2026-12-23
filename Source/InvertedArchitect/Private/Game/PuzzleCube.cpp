@@ -26,7 +26,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("ClockGoal4", "노란 부품과 파란 부품을 같은 색 구멍에 각각 넣으세요"),
 				LOCTEXT("ClockGoal5", "노란 블록은 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요")
 			},
-			FLinearColor(0.055f, 0.021f, 0.009f), FLinearColor(0.17f, 0.065f, 0.018f)
+			FLinearColor(0.62f, 0.36f, 0.17f), FLinearColor(0.8f, 0.47f, 0.19f)	// 청동
 		},
 		{
 			TEXT("MusicBox"), LOCTEXT("MusicBox", "오르골"), FPuzzleLevel::MakeMusicBox(),
@@ -38,7 +38,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("BoxGoal4", "이번에는 파란 블록이 받침입니다. 노란 부품이 걸릴 자리로 옮겨 두세요"),
 				LOCTEXT("BoxGoal5", "마지막은 노란 블록이 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요")
 			},
-			FLinearColor(0.075f, 0.014f, 0.01f), FLinearColor(0.2f, 0.035f, 0.02f)
+			FLinearColor(0.58f, 0.18f, 0.12f), FLinearColor(0.78f, 0.26f, 0.16f)	// 붉은 구리
 		},
 		{
 			TEXT("Bird"), LOCTEXT("Bird", "태엽 새"), FPuzzleLevel::MakeClockworkBird(),
@@ -50,7 +50,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("BirdGoal4", "파란 알의 구멍은 아직 자물쇠로 잠겨 있습니다. 먼저 노란 부품의 받침으로 쓰세요"),
 				LOCTEXT("BirdGoal5", "알의 구멍이 열렸습니다. 노란 부품과 알을 같은 색 구멍에 각각 넣으세요")
 			},
-			FLinearColor(0.018f, 0.038f, 0.026f), FLinearColor(0.04f, 0.1f, 0.065f)
+			FLinearColor(0.17f, 0.42f, 0.29f), FLinearColor(0.25f, 0.58f, 0.4f)	// 초록빛 구리
 		},
 		{
 			TEXT("Train"), LOCTEXT("Train", "증기 기관차"), FPuzzleLevel::MakeSteamTrain(),
@@ -61,7 +61,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("TrainGoal3", "노란 석탄의 구멍은 아직 자물쇠로 잠겨 있습니다. 먼저 파란 부품의 받침으로 쓰세요"),
 				LOCTEXT("TrainGoal4", "이번에는 파란 전조등이 차단기를 엽니다. 불을 켜고 석탄을 화덕에 넣으세요")
 			},
-			FLinearColor(0.03f, 0.028f, 0.032f), FLinearColor(0.09f, 0.075f, 0.07f)
+			FLinearColor(0.32f, 0.31f, 0.33f), FLinearColor(0.45f, 0.42f, 0.41f)	// 무쇠
 		},
 		{
 			TEXT("Lighthouse"), LOCTEXT("Lighthouse", "등대"), FPuzzleLevel::MakeLighthouse(),
@@ -72,7 +72,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("LighthouseGoal3", "파란 블록은 받침입니다. 노란 조타륜이 걸릴 자리로 옮겨 두세요"),
 				LOCTEXT("LighthouseGoal4", "파란 물고기를 끼우면 꼭대기가 열리고 디딤돌이 솟습니다. 등불을 꼭대기에 넣으세요")
 			},
-			FLinearColor(0.018f, 0.034f, 0.045f), FLinearColor(0.05f, 0.09f, 0.11f)
+			FLinearColor(0.26f, 0.43f, 0.55f), FLinearColor(0.36f, 0.55f, 0.66f)	// 하늘빛 강철
 		}
 	};
 	return Cubes;

@@ -62,13 +62,14 @@ namespace
 	const FLinearColor Assembled(0.3f, 0.27f, 0.22f);
 	const FLinearColor CageBrass(0.75f, 0.42f, 0.12f);
 	const FLinearColor Steel(0.42f, 0.42f, 0.45f);
-	const FLinearColor BumpColor(0.3f, 0.3f, 0.31f);
+	const FLinearColor BumpColor(0.62f, 0.62f, 0.64f);
 	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 
 	const FPuzzleFinish NormalFinish{0.9f, 0.3f, 0.12f};
 	const FPuzzleFinish BiasedFinish{0.7f, 0.22f, 0.25f};
-	const FPuzzleFinish CoreFinish{0.f, 0.42f, 0.f};
-	const FPuzzleFinish BumpFinish{0.f, 0.75f, 0.f};
+	const FPuzzleFinish CoreFinish{0.85f, 0.42f, 0.03f};
+	const FPuzzleFinish BumpFinish{0.85f, 0.38f, 0.02f};
+	const FPuzzleFinish StepFinish{0.85f, 0.38f, 0.12f};
 	const FPuzzleFinish GateFinish{0.6f, 0.35f, 0.35f};
 	const FPuzzleFinish HatchFinish{0.8f, 0.4f, 0.08f};
 	const FPuzzleFinish FrameFinish{1.f, 0.35f, 0.f};
@@ -128,6 +129,7 @@ AGravityCubeManager::AGravityCubeManager()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneFinder(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CoreFinder(TEXT("/Game/Meshes/SM_CoreBlock.SM_CoreBlock"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BlockFinder(TEXT("/Game/Meshes/SM_Block.SM_Block"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BallFinder(TEXT("/Game/Meshes/SM_Ball.SM_Ball"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> GateFinder(TEXT("/Game/Meshes/SM_Gate.SM_Gate"));
@@ -138,10 +140,11 @@ AGravityCubeManager::AGravityCubeManager()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrystalFinder(TEXT("/Game/Meshes/SM_Crystal.SM_Crystal"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SurfaceFinder(TEXT("/Game/Materials/M_Surface.M_Surface"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlassFinder(TEXT("/Game/Materials/M_Glass.M_Glass"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CaseFinder(TEXT("/Game/Materials/M_Case.M_Case"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MetalFinder(TEXT("/Game/Materials/M_Metal.M_Metal"));
 	CubeMesh = CubeFinder.Object;
 	PlaneMesh = PlaneFinder.Object;
 	CylinderMesh = CylinderFinder.Object;
+	CoreMesh = CoreFinder.Object;
 	BlockMesh = BlockFinder.Object;
 	BallMesh = BallFinder.Object;
 	GateMesh = GateFinder.Object;
@@ -152,7 +155,7 @@ AGravityCubeManager::AGravityCubeManager()
 	CrystalMesh = CrystalFinder.Object;
 	SurfaceMaterial = SurfaceFinder.Object;
 	GlassMaterial = GlassFinder.Object;
-	CaseMaterial = CaseFinder.Object;
+	MetalMaterial = MetalFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> TurnFinder(TEXT("/Game/Audio/S_Turn.S_Turn"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> BiasFinder(TEXT("/Game/Audio/S_Bias.S_Bias"));
@@ -211,7 +214,15 @@ void AGravityCubeManager::BeginPlay()
 		const bool bStep = !Bump.RaisedBy.IsNone();
 		const FVector Location = CellToLocal(FVector(Bump.Cell));
 		const FLinearColor Color = Key ? GravityColor(Key->Gravity) : BumpColor;
-		BumpMeshes.Add(AddMesh(Key && !bStep ? GateMesh : BlockMesh, CubeRoot, Location, FVector(CellSize * 0.9f), bStep ? FMath::Lerp(BumpColor, Color, 0.45f) : Color, Key ? GateFinish : BumpFinish));
+		if (Key && !bStep)
+		{
+			BumpMeshes.Add(AddMesh(GateMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Color, GateFinish));
+		}
+		else
+		{
+			const FTransform Transform(FQuat::Identity, Location, FVector(CellSize * 0.9 / 100));
+			BumpMeshes.Add(PuzzleVisuals::AddMesh(BlockMesh, CubeRoot, Transform, MetalMaterial, bStep ? FMath::Lerp(BumpColor, Color, 0.45f) : Color, bStep ? StepFinish : BumpFinish));
+		}
 		BumpHeights.Add(bStep ? 0.f : 1.f);
 		StepOutlines.Add(bStep ? AddMesh(OutlineMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Color, GateFinish) : nullptr);
 	}
@@ -387,10 +398,10 @@ UStaticMesh* AGravityCubeManager::GetPartMesh(const FPuzzlePart& Part) const
 
 UStaticMeshComponent* AGravityCubeManager::AddCoreBlock(const FIntVector& Cell)
 {
-	const FTransform Transform(FQuat::Identity, CellToLocal(FVector(Cell)), FVector(CellSize * 0.97 / 100));
-	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(BlockMesh, CubeRoot, Transform, CaseMaterial, GetCube().Color, CoreFinish);
-	// 칸마다 나뭇결이 다르게 보이게 한다.
-	CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Cell.X * 3.7f, Cell.Y * 5.3f, Cell.Z * 7.1f));
+	const FTransform Transform(FQuat::Identity, CellToLocal(FVector(Cell)), FVector(CellSize * 0.995 / 100));
+	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(CoreMesh, CubeRoot, Transform, MetalMaterial, GetCube().Color, CoreFinish);
+	// 솔질 결이 옆 칸으로 이어지게 한다.
+	CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Cell.X, Cell.Y, Cell.Z));
 	return Block;
 }
 

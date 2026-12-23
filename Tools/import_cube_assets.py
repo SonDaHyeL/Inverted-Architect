@@ -118,3 +118,62 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Beam'):
     lib.recompile_material(m)
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_Beam')
+
+# 큐브의 몸통과 돌기에 쓰는 매끈한 금속. 옅은 솔질 결이 있고, Offset에 칸의 좌표를 넣으면 결이 옆 칸으로 이어진다. 모델은 가운데가 원점이고 한 변이 100이어야 한다.
+METAL = '''
+struct FNoise
+{
+	float Hash(float3 P) { P = frac(P * 0.3183099 + 0.1) * 17.0; return frac(P.x * P.y * P.z * (P.x + P.y + P.z)); }
+	float At(float3 P)
+	{
+		float3 I = floor(P), F = frac(P);
+		F = F * F * (3.0 - 2.0 * F);
+		float4 Low = float4(Hash(I), Hash(I + float3(1, 0, 0)), Hash(I + float3(0, 1, 0)), Hash(I + float3(1, 1, 0)));
+		float4 High = float4(Hash(I + float3(0, 0, 1)), Hash(I + float3(1, 0, 1)), Hash(I + float3(0, 1, 1)), Hash(I + float3(1, 1, 1)));
+		float4 Mid = lerp(Low, High, F.z);
+		return lerp(lerp(Mid.x, Mid.y, F.x), lerp(Mid.z, Mid.w, F.x), F.y);
+	}
+} Noise;
+float3 Grain = (Position + 50.0 + Offset * 100.0) * (abs(Position.x) > 47.0 ? float3(1, 0.012, 1) : float3(0.012, 1, 1));
+return Noise.At(Grain * 0.4) * 0.6 + Noise.At(Grain * 0.9 + 7.0) * 0.4 - 0.5;
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Metal'):
+    m = tools.create_asset('M_Metal', '/Game/Materials', U.Material, U.MaterialFactoryNew())
+
+    def add(kind, **values):
+        n = lib.create_material_expression(m, getattr(U, 'MaterialExpression' + kind), -600, 0)
+        for key, value in values.items():
+            n.set_editor_property(key, value)
+        return n
+
+    def join(a, b, pin):
+        if not lib.connect_material_expressions(a, '', b, pin):
+            U.log_error('link failed %s -> %s.%s' % (a.get_name(), b.get_name(), pin))
+        return b
+
+    def both(kind, a, b):
+        n = add(kind)
+        join(a, n, 'A')
+        return join(b, n, 'B')
+
+    pins = []
+    for name in ('Position', 'Offset'):
+        pin = U.CustomInput()
+        pin.set_editor_property('input_name', name)
+        pins.append(pin)
+    brush = add('Custom', code=METAL, description='Metal', output_type=U.CustomMaterialOutputType.CMOT_FLOAT1, inputs=pins)
+    join(add('LocalPosition'), brush, 'Position')
+    offset = add('VectorParameter', parameter_name='Offset', default_value=U.LinearColor(0, 0, 0, 0))
+    join(join(offset, add('ComponentMask', r=True, g=True, b=True, a=False), ''), brush, 'Offset')
+    P = U.MaterialProperty
+    tone = both('Add', both('Multiply', brush, add('Constant', r=.05)), add('Constant', r=1))
+    base = both('Multiply', add('VectorParameter', parameter_name='Color', default_value=U.LinearColor(.3, .3, .32, 1)), tone)
+    rough = both('Add', both('Multiply', brush, add('Constant', r=.1)), add('ScalarParameter', parameter_name='Roughness', default_value=.4))
+    lib.connect_material_property(base, '', P.MP_BASE_COLOR)
+    lib.connect_material_property(add('ScalarParameter', parameter_name='Metallic', default_value=.85), '', P.MP_METALLIC)
+    lib.connect_material_property(rough, '', P.MP_ROUGHNESS)
+    lib.connect_material_property(both('Multiply', base, add('ScalarParameter', parameter_name='Glow', default_value=0)), '', P.MP_EMISSIVE_COLOR)
+    m.set_editor_property('used_with_nanite', True)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Metal')

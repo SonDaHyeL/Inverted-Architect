@@ -18,7 +18,7 @@ struct FPuzzleCube
 	TSubclassOf<UCubeCaseComponent> Case;
 	/** 단계마다 보여주는 안내. */
 	TArray<FText> Goals;
-	/** 몸통 나무의 색. 완성하면 ClearedColor로 밝아진다. */
+	/** 몸통 금속의 색. 완성하면 ClearedColor로 밝아진다. */
 	FLinearColor Color;
 	FLinearColor ClearedColor;
 };

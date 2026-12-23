@@ -1,20 +1,14 @@
 // 등대 큐브의 모델을 만든다: node Tools/make_lighthouse_meshes.js <출력 폴더>
 // 단위와 방향은 make_clock_meshes.js와 같다. 외장(SM_Lighthouse_Case*)은 실제의 다섯 배로 저장한다.
-const { Mesh, polar } = require('./mesh.js');
+const { Mesh, polar, unit } = require('./mesh.js');
 Mesh.out = process.argv[2];
 require('fs').mkdirSync(Mesh.out, { recursive: true });
 
 // 세 점을 반시계 방향으로 놓는다.
 const ccw = ([a, b, c]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0 ? [a, b, c] : [a, c, b];
 
-// 디딤돌이 솟을 자리. 모서리마다 끊어진 선이다. 모든 큐브가 함께 쓴다.
-let m = new Mesh('SM_StepOutline');
-for (const a of [-1, 1]) for (const b of [-1, 1]) for (const to of [p => p, ([p, q, r]) => [r, p, q], ([p, q, r]) => [q, r, p]]) for (const [from, end] of [[-46, -24], [-9, 9], [24, 46]])
-	m.tube([[...to([a * 46, b * 46, from]), 3], [...to([a * 46, b * 46, end]), 3]], 10, to([1, 0, 0]));
-m.save();
-
 // 부품. 파란 부품은 끝이 뾰족하고 노란 부품은 둥글다.
-m = new Mesh('SM_Lighthouse_PartShell');	// 소라
+let m = new Mesh('SM_Lighthouse_PartShell');	// 소라
 const swirl = k => a => k * (1 + 0.1 * Math.cos(a * 5));
 m.lathe([[0, -48], [swirl(20), -44], [swirl(40), -30], [swirl(44), -18], [swirl(34), -8], [swirl(36), 0], [swirl(26), 10], [swirl(27), 17], [swirl(16), 26], [swirl(16), 32], [0, 50]], 60, 40).save();
 m = new Mesh('SM_Lighthouse_PartCompass').lathe([[0, -20], [42, -20], [48, -14], [48, 14], [44, 20], [38, 20], [36, 12], [0, 12]], 64, 30);
@@ -31,9 +25,45 @@ m.save();
 m = new Mesh('SM_Lighthouse_PartBeacon').lathe([[0, -44], [24, -44], [28, -38], [28, -30], [20, -26], [0, -26]], 48, 30);
 m.lathe([[0, -28], [30, -26], [36, -18], [33, -14], [40, -8], [37, -3], [42, 4], [37, 11], [40, 16], [33, 22], [30, 30], [16, 40], [0, 44]], 48, 12).save();
 
-// 1 소라: 둘레로 말려드는 파도 하나. 구멍의 가운데가 원점이다.
-m = new Mesh('SM_Lighthouse_Wave');
-m.tube([[15.2, -16, 0.5], [16.6, -11, 1.1], [19, -6, 1.6], [22, -1.5, 1.7], [24, 2.6, 1.5], [24.2, 6.4, 1.2], [22.6, 8.8, 0.9], [20.8, 8.4, 0.7], [20.4, 6.6, 0.4]].map(([r, a, w]) => [...polar(r, a), 1, w]), 14, [0, 0, 1], true).save();
+// 1 소라: 둘레로 말려드는 파도. 구멍의 가운데가 원점이다.
+// 마디를 지나는 매끈한 곡선에서 t(0~1) 자리의 값
+const curve = keys => t => {
+	const x = Math.min(t, 0.99999) * (keys.length - 1), i = Math.floor(x), f = x - i, k = n => keys[Math.min(Math.max(n, 0), keys.length - 1)];
+	return k(i).map((v, j) => { const [a, b, c] = [k(i - 1)[j], k(i + 1)[j], k(i + 2)[j]]; return v + 0.5 * f * (b - a + f * (2 * a - 5 * v + 4 * b - c + f * (3 * (v - b) + c - a))); });
+};
+// f(u, v)가 주는 면. u, v는 0에서 1까지이고, 법선은 위를 본다.
+const sheet = (mesh, f, nu, nv) => {
+	const at = [], e = 1e-3;
+	for (let i = 0; i <= nu; i++) { at.push([]); for (let k = 0; k <= nv; k++) {
+		const u = i / nu, v = k / nv, d = (a, b) => a.map((x, j) => x - b[j]);
+		const du = d(f(Math.min(u + e, 1), v), f(Math.max(u - e, 0), v)), dv = d(f(u, Math.min(v + e, 1)), f(u, Math.max(v - e, 0)));
+		let n = unit([du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]]);
+		if (n[2] < 0) n = n.map(x => -x);
+		at[i].push([f(u, v), n]);
+	} }
+	for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) { const q = [at[i][k], at[i + 1][k], at[i + 1][k + 1], at[i][k + 1]]; mesh.quad(q.map(p => p[0]), q.map(p => p[1])); }
+	return mesh;
+};
+// 물마루의 등줄기: [반지름, 각도, 반너비, 높이]. 바깥으로 솟았다가 안으로 말린다.
+const crest = curve([[13.2, -27, 0.4, 0.5], [14.3, -16, 1.7, 1], [16.2, -7, 2.5, 1.5], [18.6, 0.5, 2.5, 1.8], [20.3, 7, 1.9, 2], [20.3, 12.5, 1.45, 2], [18.8, 16, 1.05, 1.9], [17.2, 15.2, 0.7, 1.7], [16.8, 12.6, 0.2, 1.3]]);
+const spine = t => { const [r, a] = crest(t); return polar(r, a); };
+// 등줄기에서 바깥쪽으로 side(-1~1)만큼 비낀 자리와 그 방향
+const beside = (t, side) => { const p = spine(t), a = spine(Math.max(t - 0.004, 0)), b = spine(Math.min(t + 0.004, 0.9999)), d = unit([b[0] - a[0], b[1] - a[1], 0]), w = crest(t)[2] * side; return { p: [p[0] + d[1] * w, p[1] - d[0] * w], ahead: [d[0], d[1]], out: [d[1], -d[0]] }; };
+m = new Mesh('SM_Lighthouse_Wave');	// 결이 진 물살
+sheet(m, (u, v) => { const side = v * 2 - 1, h = crest(u)[3]; return [...beside(u, side).p, h * (Math.pow(Math.max(1 - side * side, 0), 0.6) * (0.8 + 0.2 * side) + 0.13 * Math.cos(side * Math.PI * 5) * (1 - side * side))]; }, 72, 40).save();
+m = new Mesh('SM_Lighthouse_WaveFoam');	// 물마루를 따라가는 흰 선과 갈고리처럼 갈라진 거품
+m.tube(Array.from({ length: 41 }, (_, i) => { const t = 0.3 + 0.69 * i / 40; return [...beside(t, 0.93).p, crest(t)[3] * 0.55, 0.12 + 0.24 * Math.sin(Math.PI * i / 40)]; }), 8, [0, 0, 1], true);
+for (let i = 0; i < 13; i++) {
+	const t = 0.4 + 0.045 * i, { p, ahead, out } = beside(t, 0.95), long = (i % 3 === 0 ? 1.5 : i % 3 === 1 ? 0.9 : 1.2) * (i > 8 ? 0.7 : 1), z = crest(t)[3] * 0.55;
+	const at = (f, o, h, r) => [p[0] + (ahead[0] * f + out[0] * o) * long, p[1] + (ahead[1] * f + out[1] * o) * long, z + h, r];
+	m.tube([at(-0.3, -0.1, 0, 0.3), at(0.25, 0.4, 0.15, 0.27), at(0.8, 0.55, 0.2, 0.2), at(1.2, 0.35, 0.1, 0.14), at(1.3, 0.02, 0, 0.09)], 8, [0, 0, 1], true);
+}
+m.save();
+m = new Mesh('SM_Lighthouse_WaveSpray');	// 부서지며 튀는 물방울
+for (const [r, a, z, size] of [[21.6, 17, 1.2, 0.42], [22.6, 14, 1.6, 0.3], [20.4, 20.5, 1.5, 0.34], [22.3, 20, 1.9, 0.24], [19, 21.5, 1, 0.26], [21.2, 24, 1.4, 0.2], [18, 19, 1.7, 0.18], [22.9, 17.5, 1.1, 0.17], [19.8, 25.5, 1.1, 0.15]]) m.ball([...polar(r, a), z], size, 10);
+m.save();
+// 물결 아래 깔리는 잔물결
+sheet(new Mesh('SM_Lighthouse_WaveSea'), (u, v) => { const a = 2 * Math.PI * u, r = 12.3 + 15 * v; return [r * Math.cos(a), r * Math.sin(a), 0.42 + 0.2 * Math.sin(r * 2.6 + 1.3 * Math.sin(a * 9)) + 0.12 * Math.sin(r * 1.1 - a * 14)]; }, 270, 48).save();
 new Mesh('SM_Lighthouse_WaveRing').ring(11, 12.6, 0, 1.6, 72).ring(27, 28.2, 0, 1.1, 96).save();
 // 2 나침반: 눈금판과 장미꽃 모양 바늘판
 m = new Mesh('SM_Lighthouse_Dial').ring(26.4, 28.4, 0, 1.6, 96);

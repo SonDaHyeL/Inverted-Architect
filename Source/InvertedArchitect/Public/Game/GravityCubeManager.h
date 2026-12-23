@@ -355,6 +355,9 @@ private:
 	TObjectPtr<UStaticMesh> CylinderMesh;
 
 	UPROPERTY()
+	TObjectPtr<UStaticMesh> CoreMesh;
+
+	UPROPERTY()
 	TObjectPtr<UStaticMesh> BlockMesh;
 
 	UPROPERTY()
@@ -386,7 +389,7 @@ private:
 
 	/** 몸통의 나무. */
 	UPROPERTY()
-	TObjectPtr<UMaterialInterface> CaseMaterial;
+	TObjectPtr<UMaterialInterface> MetalMaterial;
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> TurnSound;

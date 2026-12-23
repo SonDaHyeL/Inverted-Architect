@@ -26,12 +26,12 @@ namespace
 		{TEXT("Fish"), TEXT("SM_Lighthouse_PartFish"), TEXT("Bass")},
 		{TEXT("Beacon"), TEXT("SM_Lighthouse_PartBeacon"), TEXT("Whistle")}
 	};
-	const TCHAR* const PieceNames[] = {TEXT("Wave"), TEXT("WaveRing"), TEXT("Dial"), TEXT("Rose"), TEXT("Needle"), TEXT("Bell"), TEXT("BellRing"), TEXT("Helm"),
+	const TCHAR* const PieceNames[] = {TEXT("Wave"), TEXT("WaveFoam"), TEXT("WaveSpray"), TEXT("WaveSea"), TEXT("WaveRing"), TEXT("Dial"), TEXT("Rose"), TEXT("Needle"), TEXT("Bell"), TEXT("BellRing"), TEXT("Helm"),
 		TEXT("Fish"), TEXT("Reef"), TEXT("LensRing"), TEXT("Prism"), TEXT("Lens"), TEXT("Beam")};
 	constexpr double BeatSeconds = 60.0 / 132.0;	// Tools/make_lighthouse_music.js의 BPM
 	constexpr double BarBeats = 3.0;
 
-	constexpr int32 NumWaves = 10;
+	constexpr int32 NumWaves = 8;
 	constexpr int32 NumNeedles = 4;
 	constexpr int32 NumBells = 6;
 	constexpr int32 NumFishes = 7;
@@ -45,7 +45,9 @@ namespace
 	constexpr float SpotIntensity = 900.f;
 
 	const FLinearColor SeaBlue(0.015f, 0.12f, 0.22f);
-	const FLinearColor FoamColor(0.45f, 0.75f, 0.85f);
+	const FLinearColor DeepBlue(0.008f, 0.05f, 0.1f);
+	const FLinearColor CrestBlue(0.05f, 0.34f, 0.5f);
+	const FLinearColor FoamColor(0.72f, 0.86f, 0.9f);
 	const FLinearColor RedPaint(0.32f, 0.02f, 0.012f);
 	const FLinearColor WoodColor(0.16f, 0.06f, 0.02f);
 	const FLinearColor GlassColor(0.3f, 0.36f, 0.34f);
@@ -53,7 +55,8 @@ namespace
 	const FLinearColor BeamColor(1.f, 0.72f, 0.36f);
 	const FLinearColor FishColors[] = {{0.7f, 0.2f, 0.03f}, {0.75f, 0.5f, 0.12f}, {0.08f, 0.35f, 0.5f}};
 	const FPuzzleFinish PaintFinish{0.f, 0.3f, 0.04f};
-	const FPuzzleFinish WaterFinish{0.1f, 0.15f, 0.06f};
+	const FPuzzleFinish WaterFinish{0.35f, 0.18f, 0.06f};
+	const FPuzzleFinish FoamFinish{0.f, 0.45f, 0.1f};
 	const FPuzzleFinish GlassFinish{0.f, 0.08f, 0.1f};
 
 	/** Seconds 전에 시작한 울림이 남은 정도. */
@@ -95,6 +98,9 @@ void ULighthouseComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 	{
 	case ELighthouseMechanism::Waves:
 		AddAround(TEXT("Wave"), NumWaves, 0, SeaBlue, WaterFinish);
+		AddAround(TEXT("WaveFoam"), NumWaves, 0, FoamColor, FoamFinish);
+		AddAround(TEXT("WaveSpray"), NumWaves, 0, FoamColor, FoamFinish);
+		AddPiece(Mechanism, TEXT("WaveSea"), FVector::ZeroVector, DeepBlue, true, WaterFinish);
 		AddPiece(Mechanism, TEXT("WaveRing"), FVector::ZeroVector, Metal, false);
 		break;
 	case ELighthouseMechanism::Compass:
@@ -182,11 +188,26 @@ void ULighthouseComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 		for (int32 Wave = 0; Wave < NumWaves; ++Wave)
 		{
 			// 두 마디마다 밀려오며 솟았다가 물러난다. 옆의 파도가 조금씩 뒤따른다.
-			const double Swell = 0.5 - 0.5 * FMath::Cos((Beat - 0.8 - 0.25 * (Wave % 3)) * UE_DOUBLE_PI / BarBeats);
-			Movers[Wave]->SetRelativeRotation(FRotator(0, 360.0 * Wave / NumWaves + Beat * 4.0 + 13.0 * Swell, 0));
-			Movers[Wave]->SetRelativeScale3D(FVector(FVector2D(0.82 + 0.2 * Swell), 0.7 + 0.8 * Swell));
-			SetColor(Movers[Wave], FMath::Lerp(SeaBlue, FoamColor, static_cast<float>(FMath::Square(Swell))));
+			const double Time = FMath::Frac((Beat - 0.8 - 0.3 * (Wave % 4)) / (BarBeats * 2.0));
+			const double Swell = 0.5 - 0.5 * FMath::Cos(Time * UE_DOUBLE_TWO_PI);
+			const double Degrees = 360.0 * Wave / NumWaves + Beat * 4.0 + 13.0 * Swell;
+			const FVector Size(FVector2D(0.88 + 0.13 * Swell), 0.45 + 0.75 * Swell);
+			for (const int32 Piece : {Wave, NumWaves + Wave})
+			{
+				Movers[Piece]->SetRelativeRotation(FRotator(0, Degrees, 0));
+				Movers[Piece]->SetRelativeScale3D(Size);
+			}
+			SetColor(Movers[Wave], FMath::Lerp(SeaBlue, CrestBlue, static_cast<float>(Swell)));
+			SetColor(Movers[NumWaves + Wave], FMath::Lerp(CrestBlue, FoamColor, static_cast<float>(FMath::SmoothStep(0.15, 0.75, Swell))));
+
+			// 가장 높이 솟을 때 물방울이 앞으로 튀었다가 물속으로 가라앉는다.
+			const double Burst = FMath::Clamp((Time - 0.36) / 0.34, 0.0, 1.0);
+			UStaticMeshComponent* Spray = Movers[NumWaves * 2 + Wave];
+			Spray->SetVisibility(Burst > 0 && Burst < 1);
+			Spray->SetRelativeRotation(FRotator(0, Degrees - 5.0 + 9.0 * Burst, 0));
+			Spray->SetRelativeScale3D(FVector(FVector2D(0.94 + 0.08 * Burst), FMath::Max(1.5 * FMath::Sin(Burst * UE_DOUBLE_PI), 0.01)));
 		}
+		Movers[NumWaves * 3]->SetRelativeRotation(FRotator(0, Beat * -2.5, 0));
 		break;
 
 	case ELighthouseMechanism::Compass:
