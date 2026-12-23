@@ -1,4 +1,4 @@
-# 《중력 편향 공방 (Inverted Architect)》 게임 기획서
+# 《Inverted Architect》 게임 기획서
 
 > v3: 이중 중력 + 겉면 퍼즐. 최초 버전은 같은 폴더의 `inverted_architect_v1.md`에, 부품이 큐브 내부를 떠다니던 v2는 `feature/graybox` 브랜치 기록에 있다.
 
@@ -8,7 +8,7 @@
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **제목** | 중력 편향 공방 (*Inverted Architect*) |
+| **제목** | Inverted Architect (한글 제목은 쓰지 않는다) |
 | **장르 / 시점** | 작업대 앞 1인칭 시점의 3D 퍼즐 · 디오라마 조립 |
 | **엔진 / 목표** | Unreal Engine 5 (C++ 코어 로직 + Blueprint 연출/UI) |
 | **플레이 타임** | 데모 기준 5~8분 목표 (플레이테스트로 확인), 쇼릴 영상 60~90초 |

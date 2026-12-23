@@ -1,8 +1,10 @@
 #include "Game/PuzzlePlayerController.h"
 
+#include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Game/GravityCubeManager.h"
 #include "Game/PuzzleCameraPawn.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
@@ -15,6 +17,7 @@ namespace
 	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
 	const TCHAR* VolumeKey = TEXT("Volume");
 
+	constexpr double WindowRatio = 0.75;		// 창 모드의 크기. 모니터에 들어가는 16:9의 비율.
 	constexpr float OrbitDegreesPerUnit = 2.5f;
 	constexpr float TitleOrbitSpeed = 6.f;		// 시작 화면에서 도는 속도 (도/초).
 	constexpr double GrabDeadZone = 16.0;		// 이만큼 끌어야 돌릴 방향을 정한다. 픽셀은 모두 720p 기준이다.
@@ -53,6 +56,9 @@ void APuzzlePlayerController::BeginPlay()
 		.IsCleared(SessionState(&FPuzzleSession::IsCleared))
 		.IsFinaleDone_Lambda([this] { return Cube && Cube->IsFinaleDone(); })
 		.Volume_Lambda([this] { return Volume; })
+		.IsFullscreen_UObject(this, &APuzzlePlayerController::IsFullscreen)
+		.CanChangeWindow(!GIsEditor)
+		.OnToggleFullscreen_UObject(this, &APuzzlePlayerController::ToggleFullscreen)
 		.OnPlay_UObject(this, &APuzzlePlayerController::Play)
 		.OnRestart_UObject(this, &APuzzlePlayerController::Restart)
 		.OnQuit_UObject(this, &APuzzlePlayerController::Quit)
@@ -90,6 +96,12 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		return;
 	}
 
+	// 엔진의 전환은 창을 모니터만 하게 만들어서 DefaultInput.ini에서 끄고 직접 바꾼다.
+	const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
+	if (!GIsEditor && (WasInputKeyJustPressed(EKeys::F11) || (bAlt && WasInputKeyJustPressed(EKeys::Enter))))
+	{
+		ToggleFullscreen();
+	}
 	if (WasInputKeyJustPressed(EKeys::Escape) && Screen != EPuzzleScreen::Title)
 	{
 		if (Screen == EPuzzleScreen::Paused)
@@ -330,6 +342,33 @@ void APuzzlePlayerController::SaveVolume()
 	GConfig->SetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 	Cube->PlayVolumeSample();
+}
+
+bool APuzzlePlayerController::IsFullscreen() const
+{
+	// 실행 옵션으로도 정해지므로 저장된 설정이 아니라 지금 창을 본다.
+	const UGameViewportClient* Client = GetWorld()->GetGameViewport();
+	return Client && Client->Viewport && Client->Viewport->GetWindowMode() != EWindowMode::Windowed;
+}
+
+void APuzzlePlayerController::ToggleFullscreen()
+{
+	UGameUserSettings* Settings = GEngine->GetGameUserSettings();
+	const FIntPoint Desktop = Settings->GetDesktopResolution();
+	if (IsFullscreen())
+	{
+		const double Height = FMath::Min(Desktop.Y, Desktop.X * 9 / 16) * WindowRatio;
+		Settings->SetFullscreenMode(EWindowMode::Windowed);
+		Settings->SetScreenResolution(FIntPoint(FMath::RoundToInt32(Height * 16 / 9), FMath::RoundToInt32(Height)));
+	}
+	else
+	{
+		Settings->SetFullscreenMode(EWindowMode::WindowedFullscreen);
+		Settings->SetScreenResolution(Desktop);
+	}
+	Settings->ApplyResolutionSettings(false);
+	Settings->ConfirmVideoMode();
+	Settings->SaveSettings();
 }
 
 void APuzzlePlayerController::FaceHoles()

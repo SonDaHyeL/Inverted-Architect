@@ -25,11 +25,15 @@ public:
 		SLATE_ATTRIBUTE(bool, IsCleared)
 		SLATE_ATTRIBUTE(bool, IsFinaleDone)
 		SLATE_ATTRIBUTE(float, Volume)
+		SLATE_ATTRIBUTE(bool, IsFullscreen)
+		/** 에디터 안에서는 화면 모드를 바꿀 수 없다. */
+		SLATE_ARGUMENT(bool, CanChangeWindow)
 		/** 시작 화면의 시작, 메뉴의 계속하기. */
 		SLATE_EVENT(FSimpleDelegate, OnPlay)
 		SLATE_EVENT(FSimpleDelegate, OnRestart)
 		SLATE_EVENT(FSimpleDelegate, OnQuit)
 		SLATE_EVENT(FSimpleDelegate, OnMenu)
+		SLATE_EVENT(FSimpleDelegate, OnToggleFullscreen)
 		SLATE_EVENT(FSimpleDelegate, OnFaceHoles)
 		SLATE_EVENT(FSimpleDelegate, OnHint)
 		SLATE_EVENT(FSimpleDelegate, OnUndo)
