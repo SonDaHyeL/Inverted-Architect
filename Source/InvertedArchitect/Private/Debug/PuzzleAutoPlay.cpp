@@ -25,6 +25,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
  * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 돌린다.
  * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, wait=초 는 기다리기,
  * grab=X:Y 는 화면의 그 픽셀을 왼쪽 버튼으로 잡기, drag=X:Y 는 거기까지 끌기, drop 은 놓기, click=X:Y 는 누르기,
+ * exec=명령 은 콘솔 명령 실행, cube=번호 는 큐브 바꾸기 (0 시계, 1 오르골).
  * 시작 화면은 건너뛴다. 첫 지시가 title 이면 그대로 둔다. shot 은 화면 저장, quit 은 종료.
  */
 class FPuzzleAutoPlay
@@ -116,6 +117,15 @@ private:
 		else if (Token.StartsWith(TEXT("key=")))
 		{
 			Press(*Player, FKey(*Token.RightChop(4)));
+		}
+		else if (Token.StartsWith(TEXT("exec=")))
+		{
+			Player->ConsoleCommand(Token.RightChop(5));
+		}
+		else if (Token.StartsWith(TEXT("cube=")))
+		{
+			CastChecked<APuzzlePlayerController>(Player)->PlayCube(FCString::Atoi(*Token.RightChop(5)));
+			Wait = 1.f;
 		}
 		else if (Token.StartsWith(TEXT("wait=")))
 		{

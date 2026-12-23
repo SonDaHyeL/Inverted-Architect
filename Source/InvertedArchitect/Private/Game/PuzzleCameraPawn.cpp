@@ -10,8 +10,7 @@ namespace
 	const FRotator HomeRotation(-24, 144, 0);
 	constexpr double UnderPitch = 32.0;	// 아래에서 올려다보는 시점
 	constexpr double MaxPitch = 35.0;
-	constexpr double ShowcaseHeight = -36.0;	// 탁자에 놓인 시계의 가운데
-	constexpr double ShowcaseBack = 85.0;
+	constexpr double ShowcaseHeight = -36.0;	// 탁자에 놓인 완성품의 가운데
 	constexpr float SettleSpeed = 6.f;
 }
 
@@ -170,11 +169,11 @@ void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 	Arm->SetRelativeRotation(Rotation);
 }
 
-void APuzzleCameraPawn::SetShowcase(double Alpha)
+void APuzzleCameraPawn::SetShowcase(double Alpha, double Distance)
 {
 	Arm->SetRelativeLocation(FVector(0, 0, ShowcaseHeight * Alpha));
-	Camera->SetRelativeLocation(FVector(-ShowcaseBack * Alpha, 0, 0));
-	Camera->PostProcessSettings.DepthOfFieldFocalDistance = Arm->TargetArmLength + ShowcaseBack * Alpha;
+	Camera->SetRelativeLocation(FVector(-Distance * Alpha, 0, 0));
+	Camera->PostProcessSettings.DepthOfFieldFocalDistance = Arm->TargetArmLength + Distance * Alpha;
 }
 
 void APuzzleCameraPawn::Zoom(float Steps)

@@ -15,7 +15,7 @@ namespace
 		}
 		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 		{
-			if (Level.Parts[Index].Phase <= State.CurrentPhase && State.PartCells[Index] == Cell)
+			if (Level.IsActive(Index, State.CurrentPhase) && State.PartCells[Index] == Cell)
 			{
 				return true;
 			}
@@ -26,14 +26,18 @@ namespace
 			|| Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Phase == State.CurrentPhase && Bump.Cell == Cell; });
 	}
 
-	/** 상태를 정수 하나로 줄인다. 5x5x5 칸에 부품 7개까지 겹치지 않는다. */
+	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 7개까지 겹치지 않는다. */
 	uint64 MakeKey(const FPuzzleLevel& Level, const FPuzzleState& State)
 	{
 		const int32 Size = Level.GridSize;
-		check(Size == 5 && State.PartCells.Num() <= 7);
+		check(Size == 5);
 		uint64 Key = static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir);
 		for (int32 Index = 0; Index < State.PartCells.Num(); ++Index)
 		{
+			if (Level.Parts[Index].Phase != State.CurrentPhase)
+			{
+				continue;
+			}
 			const FIntVector Cell = State.PartCells[Index];
 			Key = Key * (Size * Size * Size) + (Cell.X * Size + Cell.Y) * Size + Cell.Z;
 			Key = Key * 2 + (State.Assembled[Index] ? 1 : 0);
@@ -49,7 +53,7 @@ namespace
 		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 		{
 			const FPuzzlePart& Part = Level.Parts[Index];
-			if (Part.Gravity == Gravity && Part.Phase <= State.CurrentPhase && !State.Assembled[Index])
+			if (Part.Gravity == Gravity && Level.IsActive(Index, State.CurrentPhase) && !State.Assembled[Index])
 			{
 				Order.Add(Index);
 			}

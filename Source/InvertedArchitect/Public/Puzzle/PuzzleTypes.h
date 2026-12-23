@@ -53,7 +53,7 @@ struct FPuzzlePart
 	EPuzzleGravity Gravity = EPuzzleGravity::Normal;
 	FIntVector Start = FIntVector::ZeroValue;
 
-	/** 비어 있으면 조립되지 않는 받침 부품이다. 다른 부품은 이 구멍에 들어가지 못한다. */
+	/** 비어 있으면 조립되지 않는 받침이다. 받침은 제 Phase가 끝나면 사라진다. 다른 부품은 이 구멍에 들어가지 못한다. */
 	TOptional<FIntVector> Slot;
 
 	/** 이 Phase가 시작될 때 나타난다. 그전에는 없는 것과 같다. */
@@ -93,8 +93,20 @@ struct FPuzzleLevel
 		return bSolidCore && IsInner(Cell.X) && IsInner(Cell.Y) && IsInner(Cell.Z);
 	}
 
-	/** 기획서 4장의 데모 스테이지. */
+	/** 그 Phase에 부품이 놓여 있는지. */
+	bool IsActive(int32 PartIndex, int32 Phase) const
+	{
+		const FPuzzlePart& Part = Parts[PartIndex];
+		return Part.Slot.IsSet() ? Part.Phase <= Phase : Part.Phase == Phase;
+	}
+
+	/** 기획서 4장의 데모 스테이지. 첫 번째 큐브인 시계이다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeDemo();
+	/** 두 번째 큐브인 오르골. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeMusicBox();
+
+private:
+	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase);
 };
 
 /** 변하는 퍼즐 상태 전체. 이 구조체만 저장하면 완전히 되돌릴 수 있다. */

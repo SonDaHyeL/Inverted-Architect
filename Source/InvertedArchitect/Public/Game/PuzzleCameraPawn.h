@@ -22,8 +22,8 @@ public:
 	void SetLookingAround(bool bEnabled);
 	void Orbit(float YawDegrees, float PitchDegrees);
 	void Zoom(float Steps);
-	/** 1이면 조금 물러나 탁자에 놓인 시계를 화면 가운데에 둔다. */
-	void SetShowcase(double Alpha);
+	/** Alpha가 1이면 Distance만큼 물러나 탁자에 놓인 완성품을 화면 가운데에 둔다. */
+	void SetShowcase(double Alpha, double Distance);
 
 
 	void SetView(const FRotator& Rotation) { View = Rotation; }

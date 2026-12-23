@@ -26,6 +26,30 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> MusicBoxSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(NegY), Bias(NegZ)},
+			{Cube(PosX), Cube(PosY)},
+			{Cube(PosX), Cube(NegY), Cube(NegX), Bias(PosX)},
+			{Bias(NegZ), Bias(NegX), Cube(PosY), Cube(PosX), Cube(PosZ)},
+			{Cube(NegX), Bias(PosY), Bias(NegZ), Bias(PosX), Bias(NegY)}
+		};
+	}
+
+	struct FStage
+	{
+		const TCHAR* Name;
+		FPuzzleLevel Level;
+		TArray<TArray<FPuzzleMove>> Solution;
+	};
+
+	TArray<FStage> AllStages()
+	{
+		return {{TEXT("Clock"), FPuzzleLevel::MakeDemo(), DemoSolution()}, {TEXT("MusicBox"), FPuzzleLevel::MakeMusicBox(), MusicBoxSolution()}};
+	}
+
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
 	{
 		TSet<FIntVector> Cells(Session.GetLevel().Walls);
@@ -38,7 +62,7 @@ namespace PuzzleTests
 		}
 		for (int32 Index = 0; Index < Session.GetLevel().Parts.Num(); ++Index)
 		{
-			if (Session.GetLevel().Parts[Index].Phase <= Session.GetState().CurrentPhase)
+			if (Session.GetLevel().IsActive(Index, Session.GetState().CurrentPhase))
 			{
 				bool bOccupied = false;
 				Cells.Add(Session.GetState().PartCells[Index], &bOccupied);
@@ -51,31 +75,35 @@ namespace PuzzleTests
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleDemoSolutionTest, "InvertedArchitect.Puzzle.DemoSolution", PuzzleTests::Flags)
 bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 {
-	FPuzzleSession Session(FPuzzleLevel::MakeDemo());
-	const TArray<TArray<FPuzzleMove>> Solution = PuzzleTests::DemoSolution();
-	for (int32 Phase = 0; Phase < Solution.Num(); ++Phase)
+	for (const PuzzleTests::FStage& Stage : PuzzleTests::AllStages())
 	{
-		TestEqual(FString::Printf(TEXT("Phase %d minimum moves"), Phase + 1),
-			FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState()).Get({}).Num(), Solution[Phase].Num());
-
-		// 바닥을 보는 구멍은 큐브를 돌려 봐도 보이지 않는다.
-		for (const FPuzzlePart& Part : Session.GetLevel().Parts)
+		AddInfo(Stage.Name);
+		FPuzzleSession Session(Stage.Level);
+		const TArray<TArray<FPuzzleMove>>& Solution = Stage.Solution;
+		for (int32 Phase = 0; Phase < Solution.Num(); ++Phase)
 		{
-			if (Part.Phase == Phase && Part.Slot.IsSet())
+			TestEqual(FString::Printf(TEXT("Phase %d minimum moves"), Phase + 1),
+				FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState()).Get({}).Num(), Solution[Phase].Num());
+
+			// 바닥을 보는 구멍은 큐브를 돌려 봐도 보이지 않는다.
+			for (const FPuzzlePart& Part : Session.GetLevel().Parts)
 			{
-				TestTrue(TEXT("Hole does not face the floor"), Session.GetLevel().IsCore(Part.Slot.GetValue() + PuzzleDirToVector(Session.GetState().FloorDir)));
+				if (Part.Phase == Phase && Part.Slot.IsSet())
+				{
+					TestTrue(TEXT("Hole does not face the floor"), Session.GetLevel().IsCore(Part.Slot.GetValue() + PuzzleDirToVector(Session.GetState().FloorDir)));
+				}
 			}
-		}
 
-		for (const FPuzzleMove& Move : Solution[Phase])
-		{
-			TestEqual(TEXT("Phase does not end early"), Session.GetState().CurrentPhase, Phase);
-			TestTrue(TEXT("Move is legal"), Session.TryMove(Move));
+			for (const FPuzzleMove& Move : Solution[Phase])
+			{
+				TestEqual(TEXT("Phase does not end early"), Session.GetState().CurrentPhase, Phase);
+				TestTrue(TEXT("Move is legal"), Session.TryMove(Move));
+			}
+			TestEqual(TEXT("Phase completed"), Session.GetState().CurrentPhase, Phase + 1);
 		}
-		TestEqual(TEXT("Phase completed"), Session.GetState().CurrentPhase, Phase + 1);
+		TestTrue(TEXT("Cleared"), Session.IsCleared());
+		TestFalse(TEXT("No move after clear"), Session.TryMove(PuzzleTests::Cube(EPuzzleDir::PosY)));
 	}
-	TestTrue(TEXT("Cleared"), Session.IsCleared());
-	TestFalse(TEXT("No move after clear"), Session.TryMove(PuzzleTests::Cube(EPuzzleDir::PosY)));
 	return true;
 }
 
@@ -83,33 +111,37 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleFindSolutionTest, "InvertedArchitect.Puz
 bool FPuzzleFindSolutionTest::RunTest(const FString&)
 {
 	// 아무렇게나 조작한 뒤에도 찾아낸 답대로 하면 끝까지 풀린다.
-	FRandomStream Random(11);
-	for (int32 Round = 0; Round < 5; ++Round)
+	for (const PuzzleTests::FStage& Stage : PuzzleTests::AllStages())
 	{
-		FPuzzleSession Session(FPuzzleLevel::MakeDemo());
-		while (!Session.IsCleared())
+		AddInfo(Stage.Name);
+		FRandomStream Random(11);
+		for (int32 Round = 0; Round < 5; ++Round)
 		{
-			const int32 Phase = Session.GetState().CurrentPhase;
-			for (int32 Step = 0; Step < 15 && Session.GetState().CurrentPhase == Phase; ++Step)
+			FPuzzleSession Session(Stage.Level);
+			while (!Session.IsCleared())
 			{
-				Session.TryMove({static_cast<EPuzzleMoveKind>(Random.RandRange(0, 1)), AllPuzzleDirs[Random.RandRange(0, 5)]});
-				PuzzleTests::TestNoOverlap(*this, Session);
+				const int32 Phase = Session.GetState().CurrentPhase;
+				for (int32 Step = 0; Step < 15 && Session.GetState().CurrentPhase == Phase; ++Step)
+				{
+					Session.TryMove({static_cast<EPuzzleMoveKind>(Random.RandRange(0, 1)), AllPuzzleDirs[Random.RandRange(0, 5)]});
+					PuzzleTests::TestNoOverlap(*this, Session);
+				}
+				if (Session.IsCleared())
+				{
+					break;
+				}
+				const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
+				if (!TestTrue(TEXT("Solution exists"), Solution.IsSet()))
+				{
+					return false;
+				}
+				const int32 Before = Session.GetState().CurrentPhase;
+				for (const FPuzzleMove& Move : Solution.GetValue())
+				{
+					TestTrue(TEXT("Solution move is legal"), Session.TryMove(Move));
+				}
+				TestTrue(TEXT("Solution finishes the phase"), Session.GetState().CurrentPhase > Before);
 			}
-			if (Session.IsCleared())
-			{
-				break;
-			}
-			const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
-			if (!TestTrue(TEXT("Solution exists"), Solution.IsSet()))
-			{
-				return false;
-			}
-			const int32 Before = Session.GetState().CurrentPhase;
-			for (const FPuzzleMove& Move : Solution.GetValue())
-			{
-				TestTrue(TEXT("Solution move is legal"), Session.TryMove(Move));
-			}
-			TestTrue(TEXT("Solution finishes the phase"), Session.GetState().CurrentPhase > Before);
 		}
 	}
 	return true;
@@ -118,41 +150,45 @@ bool FPuzzleFindSolutionTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleUndoResetTest, "InvertedArchitect.Puzzle.UndoAndReset", PuzzleTests::Flags)
 bool FPuzzleUndoResetTest::RunTest(const FString&)
 {
-	FPuzzleSession Session(FPuzzleLevel::MakeDemo());
-	TestFalse(TEXT("Nothing to undo at start"), Session.Undo());
-	TestFalse(TEXT("Nothing to reset at start"), Session.ResetPhase());
-
-	TArray<FPuzzleState> Expected;
-	for (const TArray<FPuzzleMove>& Moves : PuzzleTests::DemoSolution())
+	for (const PuzzleTests::FStage& Stage : PuzzleTests::AllStages())
 	{
-		const FPuzzleState PhaseStart = Session.GetState();
-		for (int32 Index = 0; Index < Moves.Num(); ++Index)
+		AddInfo(Stage.Name);
+		FPuzzleSession Session(Stage.Level);
+		TestFalse(TEXT("Nothing to undo at start"), Session.Undo());
+		TestFalse(TEXT("Nothing to reset at start"), Session.ResetPhase());
+
+		TArray<FPuzzleState> Expected;
+		for (const TArray<FPuzzleMove>& Moves : Stage.Solution)
 		{
-			Expected.Add(Session.GetState());
-			Session.TryMove(Moves[Index]);
-			if (Index + 1 < Moves.Num())
+			const FPuzzleState PhaseStart = Session.GetState();
+			for (int32 Index = 0; Index < Moves.Num(); ++Index)
 			{
-				const FPuzzleState BeforeReset = Session.GetState();
-				TestTrue(TEXT("Reset"), Session.ResetPhase());
-				TestTrue(TEXT("Reset returns to phase start"), Session.GetState() == PhaseStart);
-				TestTrue(TEXT("Undo reset"), Session.Undo());
-				TestTrue(TEXT("Undo restores state before reset"), Session.GetState() == BeforeReset);
+				Expected.Add(Session.GetState());
+				Session.TryMove(Moves[Index]);
+				if (Index + 1 < Moves.Num())
+				{
+					const FPuzzleState BeforeReset = Session.GetState();
+					TestTrue(TEXT("Reset"), Session.ResetPhase());
+					TestTrue(TEXT("Reset returns to phase start"), Session.GetState() == PhaseStart);
+					TestTrue(TEXT("Undo reset"), Session.Undo());
+					TestTrue(TEXT("Undo restores state before reset"), Session.GetState() == BeforeReset);
+				}
 			}
 		}
-	}
-	while (!Expected.IsEmpty())
-	{
-		TestTrue(TEXT("Undo"), Session.Undo());
-		TestTrue(TEXT("Undo restores the exact state"), Session.GetState() == Expected.Pop());
-	}
-	TestFalse(TEXT("History is empty"), Session.Undo());
+		while (!Expected.IsEmpty())
+		{
+			TestTrue(TEXT("Undo"), Session.Undo());
+			TestTrue(TEXT("Undo restores the exact state"), Session.GetState() == Expected.Pop());
+		}
+		TestFalse(TEXT("History is empty"), Session.Undo());
 
-	const FPuzzleState First = Session.GetState();
-	TestTrue(TEXT("Move before restart"), Session.TryMove({EPuzzleMoveKind::RotateCube, EPuzzleDir::PosX}));
-	TestTrue(TEXT("Can undo after a move"), Session.CanUndo());
-	Session.Restart();
-	TestTrue(TEXT("Restart returns to the first state"), Session.GetState() == First);
-	TestFalse(TEXT("Restart clears the history"), Session.CanUndo());
+		const FPuzzleState First = Session.GetState();
+		TestTrue(TEXT("Move before restart"), Session.TryMove({EPuzzleMoveKind::RotateCube, EPuzzleDir::PosX}));
+		TestTrue(TEXT("Can undo after a move"), Session.CanUndo());
+		Session.Restart();
+		TestTrue(TEXT("Restart returns to the first state"), Session.GetState() == First);
+		TestFalse(TEXT("Restart clears the history"), Session.CanUndo());
+	}
 	return true;
 }
 
@@ -242,6 +278,21 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		Level.Parts[1].Slot = Unreachable;
 		State = FPuzzleSolver::MakeInitialState(Level);
 		TestTrue(TEXT("Matching part drops into the hole"), State.Assembled[0]);
+	}
+
+	{
+		// 받침은 제 단계에만 있다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.NumPhases = 2;
+		Level.Walls = {Unreachable};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {2, 2, 4}), MakePart(EPuzzleGravity::Biased, {0, 0, 0}), MakePart(EPuzzleGravity::Normal, {0, 0, 3})};
+		Level.Parts[0].Slot = FIntVector(2, 2, 3);
+		Level.Parts[1].Slot.Reset();
+		Level.Parts[2].Phase = 1;
+		const FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("First phase is done"), State.CurrentPhase, 1);
+		TestEqual(TEXT("Old support is gone"), State.PartCells[2], FIntVector(0, 0, 0));
 	}
 	return true;
 }

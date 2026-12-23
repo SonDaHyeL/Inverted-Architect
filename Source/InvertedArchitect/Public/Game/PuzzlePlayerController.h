@@ -20,6 +20,8 @@ public:
 
 	/** 시작 화면이나 메뉴를 닫고 퍼즐로 돌아간다. */
 	void Play();
+	/** GetPuzzleCubes의 번호로 큐브를 골라 시작한다. 이미 꺼낸 큐브면 하던 곳에서 이어진다. */
+	void PlayCube(int32 Index);
 
 protected:
 	virtual void BeginPlay() override;
@@ -27,6 +29,13 @@ protected:
 
 private:
 	void OpenMenu();
+	/** 큐브를 고르는 시작 화면으로 돌아간다. */
+	void OpenTitle();
+	void PlayNextCube();
+	bool HasNextCube() const;
+	bool IsCubeDone(int32 Index) const { return DoneCubes.Contains(Index); }
+	/** 완성한 큐브를 기억해 시작 화면에 표시한다. */
+	void MarkCubeDone();
 	void Restart();
 	void Quit();
 	void Undo();
@@ -71,6 +80,10 @@ private:
 	TOptional<FPuzzleDragTurn> GrabTurn;
 	double GrabDegrees = 0;
 
+	/** 완성품을 보여주는 카메라. 큐브를 바꿔도 부드럽게 돌아온다. */
+	double Showcase = 0;
+
+	TSet<int32> DoneCubes;
 	EPuzzleScreen Screen{};	// 시작 화면부터
 	float Volume = 0.8f;
 	TSharedPtr<SPuzzleScreen> Hud;
