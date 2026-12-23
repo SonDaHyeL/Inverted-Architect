@@ -23,6 +23,16 @@
 | `H` | 힌트 (다음 한 수) |
 | `Esc` | 메뉴 (에디터에서는 플레이가 끝나므로 화면의 **메뉴** 버튼을 쓴다) |
 
+## 배포판 만들기
+
+언리얼 에디터를 닫고 실행하면 `Packaged/InvertedArchitect-버전-Windows.zip`이 생긴다. 버전은 `Config/DefaultGame.ini`의 `ProjectVersion`이다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Build/Package.ps1
+```
+
+에셋은 C++에서만 불러온다. `Content`에 새 폴더를 만들면 `Config/DefaultGame.ini`의 `DirectoriesToAlwaysCook`에도 적어야 배포판에 들어간다.
+
 ## 확인
 
 - 테스트: 에디터의 **Tools > Session Frontend > Automation**에서 `InvertedArchitect`를 검색해 실행한다.
