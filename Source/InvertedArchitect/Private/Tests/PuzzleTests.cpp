@@ -121,6 +121,7 @@ bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 			for (const FPuzzleMove& Move : Solution[Phase])
 			{
 				TestEqual(TEXT("Phase does not end early"), Session.GetState().CurrentPhase, Phase);
+				TestTrue(TEXT("Gravity arrow is shown when it is needed"), Move.Kind != EPuzzleMoveKind::RotateBias || Session.GetLevel().NeedsBias(Session.GetState().CurrentPhase, Session.GetState().Assembled));
 				TestTrue(TEXT("Move is legal"), Session.TryMove(Move));
 			}
 			TestEqual(TEXT("Phase completed"), Session.GetState().CurrentPhase, Phase + 1);
@@ -162,6 +163,7 @@ bool FPuzzleFindSolutionTest::RunTest(const FString&)
 				const int32 Before = Session.GetState().CurrentPhase;
 				for (const FPuzzleMove& Move : Solution.GetValue())
 				{
+					TestTrue(TEXT("Gravity arrow is shown when it is needed"), Move.Kind != EPuzzleMoveKind::RotateBias || Session.GetLevel().NeedsBias(Session.GetState().CurrentPhase, Session.GetState().Assembled));
 					TestTrue(TEXT("Solution move is legal"), Session.TryMove(Move));
 				}
 				TestTrue(TEXT("Solution finishes the phase"), Session.GetState().CurrentPhase > Before);

@@ -26,6 +26,7 @@ namespace
 	constexpr float ClearSwaySpeed = 0.35f;
 	constexpr float AppearSeconds = 0.25f;
 	constexpr float HatchSeconds = 0.6f;		// 잠긴 구멍의 철문이 열리는 시간
+	constexpr float BiasShowSeconds = 0.35f;	// 편향 표시가 나타나거나 사라지는 시간
 	constexpr float GateSeconds = 0.3f;		// 차단기가 내려가는 시간
 	constexpr double DragCommitDegrees = 30.0;	// 여기를 넘으면 큐브가 다음 자세로 끌려가고, 놓으면 확정된다.
 	constexpr double DragReleaseDegrees = 20.0;	// 넘었다가 이만큼 되돌리면 확정이 풀린다.
@@ -425,7 +426,7 @@ bool AGravityCubeManager::BeginDrag(EPuzzleTurn Turn, bool bTurnBias, double Cam
 		return false;
 	}
 	NoticeUntil = 0;
-	if (bTurnBias && !CheckBiasUnlocked())
+	if (bTurnBias && !CheckBiasUsable())
 	{
 		return false;
 	}
@@ -533,7 +534,7 @@ FVector AGravityCubeManager::GetBiasAxis() const
 
 bool AGravityCubeManager::TraceBiasArrow(const FVector& Origin, const FVector& Direction) const
 {
-	if (Session.IsCleared() || ShownPhase < Session.GetLevel().BiasUnlockPhase)
+	if (!Session.GetLevel().NeedsBias(ShownPhase, ShownAssembled))
 	{
 		return false;
 	}
@@ -552,11 +553,17 @@ bool AGravityCubeManager::TraceBiasArrow(const FVector& Origin, const FVector& D
 	return !FMath::LineExtentBoxIntersection(FBox(GetActorLocation() - Half, GetActorLocation() + Half), Origin, OnRay, FVector::ZeroVector, Point, Normal, Time);
 }
 
-bool AGravityCubeManager::CheckBiasUnlocked()
+bool AGravityCubeManager::CheckBiasUsable()
 {
-	if (Session.GetState().CurrentPhase >= Session.GetLevel().BiasUnlockPhase)
+	const FPuzzleState& State = Session.GetState();
+	if (Session.GetLevel().NeedsBias(State.CurrentPhase, State.Assembled))
 	{
 		return true;
+	}
+	if (State.CurrentPhase >= Session.GetLevel().BiasUnlockPhase)
+	{
+		ShowNotice(LOCTEXT("BiasUnneeded", "지금은 움직일 파란 부품이 없습니다"));
+		return false;
 	}
 	ShowNotice(FText::Format(LOCTEXT("BiasLocked", "중력 회전은 {0}단계부터 쓸 수 있습니다"), Session.GetLevel().BiasUnlockPhase + 1));
 	return false;
@@ -619,7 +626,7 @@ void AGravityCubeManager::ExecuteTurn(const FRequest& NewRequest)
 
 	if (NewRequest.bTurnBias)
 	{
-		if (!CheckBiasUnlocked())
+		if (!CheckBiasUsable())
 		{
 			return;
 		}
@@ -929,9 +936,11 @@ void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
 	}
 	// 퍼즐을 풀 때만 필요한 표시는 접는다.
 	const FVector Marks(FMath::Max(1.f - Alpha, 0.001f));
-	BiasRoot->SetRelativeScale3D(Marks);
+	const bool bNeedsBias = Session.GetLevel().NeedsBias(ShownPhase, ShownAssembled);
+	BiasShown = FMath::FInterpConstantTo(BiasShown, bNeedsBias ? 1.f : 0.f, DeltaSeconds, 1.f / BiasShowSeconds);
+	BiasRoot->SetRelativeScale3D(Marks * FMath::Max(FMath::SmoothStep(0.f, 1.f, BiasShown), 0.001f));
 	FloorRoot->SetRelativeScale3D(Marks);
-	BiasRoot->SetVisibility(Alpha < 1.f && ShownPhase >= Session.GetLevel().BiasUnlockPhase, true);
+	BiasRoot->SetVisibility(Alpha < 1.f && BiasShown > 0, true);
 	FloorRoot->SetVisibility(Alpha < 1.f, true);
 }
 
@@ -1106,7 +1115,7 @@ void AGravityCubeManager::UpdateColors()
 
 void AGravityCubeManager::SetBiasPreview(bool bEnabled)
 {
-	bBiasPreview = (bEnabled || (IsDemoPlaying() && Demo.bTurnBias)) && ShownPhase >= Session.GetLevel().BiasUnlockPhase;
+	bBiasPreview = (bEnabled || (IsDemoPlaying() && Demo.bTurnBias)) && Session.GetLevel().NeedsBias(ShownPhase, ShownAssembled);
 }
 
 void AGravityCubeManager::ShowNotice(const FText& Text)

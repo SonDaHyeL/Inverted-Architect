@@ -26,6 +26,22 @@ void FPuzzleLevel::AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, T
 	Part.SlotPhase = SlotPhase;
 }
 
+bool FPuzzleLevel::NeedsBias(int32 Phase, const TArray<bool>& Assembled) const
+{
+	if (Phase < BiasUnlockPhase || Phase >= NumPhases)
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Parts.Num(); ++Index)
+	{
+		if (Parts[Index].Gravity == EPuzzleGravity::Biased && IsActive(Index, Phase) && !Assembled[Index])
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool FPuzzleLevel::IsBumpUp(const FPuzzleBump& Bump, int32 Phase, const TArray<bool>& Assembled) const
 {
 	if (Bump.Phase != Phase)

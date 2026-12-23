@@ -294,7 +294,7 @@ void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees
 	}
 	if (Drag.Size() >= GrabDeadZone && FMath::Abs(GrabDegrees) < GrabLockDegrees)
 	{
-		if (bGrabBias && !Cube->CheckBiasUnlocked())
+		if (bGrabBias && !Cube->CheckBiasUsable())
 		{
 			bGrabbed = false;
 			return;

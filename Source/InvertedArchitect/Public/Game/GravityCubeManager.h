@@ -57,8 +57,8 @@ public:
 	/** 첫 단계부터 다시 시작한다. */
 	void RequestRestart();
 
-	/** 중력 회전을 쓸 수 있는지. 아직 잠겨 있으면 안내를 띄운다. */
-	bool CheckBiasUnlocked();
+	/** 중력 회전을 쓸 수 있는지. 아직 잠겨 있거나 움직일 편향 부품이 없으면 안내를 띄운다. */
+	bool CheckBiasUsable();
 
 	/** 손으로 돌리기 시작한다. 놓을 때까지 큐브나 편향 화살표가 SetDragAngle을 그대로 따라간다. 지금 돌릴 수 없으면 false. 끄는 중에 다시 부르면 처음 자세에서 다른 방향으로 바꾼다. */
 	bool BeginDrag(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees);
@@ -70,7 +70,7 @@ public:
 
 	/** 월드 광선이 닿는 큐브 면의 방향. */
 	bool TraceCube(const FVector& Origin, const FVector& Direction, FVector& OutNormal) const;
-	/** 월드 광선이 편향 화살표에 닿는지. 아직 잠겨 있으면 false. */
+	/** 월드 광선이 편향 화살표에 닿는지. 숨어 있으면 false. */
 	bool TraceBiasArrow(const FVector& Origin, const FVector& Direction) const;
 	/** 큐브 중심에서 그 방향 면의 가운데까지. */
 	FVector GetFaceCenter(const FVector& Normal) const;
@@ -244,6 +244,9 @@ private:
 
 	/** 새로 꺼낸 큐브가 커지며 나타나는 정도. */
 	float Entrance = 0;
+
+	/** 편향 표시가 보이는 정도. 쓸 일이 없으면 0으로 줄어든다. */
+	float BiasShown = 0;
 
 	/** 완성품이 똑바로 서서 앞을 볼 때의 자세. */
 	FQuat Standing = FQuat::Identity;

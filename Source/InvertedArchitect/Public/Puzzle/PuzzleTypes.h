@@ -105,6 +105,9 @@ struct FPuzzleLevel
 		return Part.Slot.IsSet() ? Part.Phase <= Phase : Part.Phase == Phase;
 	}
 
+	/** 편향 중력을 돌릴 일이 남아 있는지. 구멍에 들어가지 않은 편향 부품이 있을 때만 그렇다. */
+	INVERTEDARCHITECT_API bool NeedsBias(int32 Phase, const TArray<bool>& Assembled) const;
+
 	/** 그 Phase에 돌기가 솟아 있는지. Assembled는 FPuzzleState의 것과 같다. */
 	INVERTEDARCHITECT_API bool IsBumpUp(const FPuzzleBump& Bump, int32 Phase, const TArray<bool>& Assembled) const;
 
