@@ -21,17 +21,17 @@ namespace
 				return true;
 			}
 		}
-		const auto IsOutside = [&Level](int32 Value) { return Value < 0 || Value >= Level.GridSize; };
-		return IsOutside(Cell.X) || IsOutside(Cell.Y) || IsOutside(Cell.Z)
+		return !Level.IsInside(Cell)
 			|| Level.Walls.Contains(Cell)
 			|| Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Cell == Cell && Level.IsBumpUp(Bump, State.CurrentPhase, State.Assembled); });
 	}
 
-	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 7개까지 겹치지 않는다. */
+	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 6개까지 겹치지 않는다. */
 	uint64 MakeKey(const FPuzzleLevel& Level, const FPuzzleState& State)
 	{
-		const int32 Size = Level.GridSize;
-		check(Size == 5);
+		const FIntVector Size = Level.GridSize;
+		const uint64 NumCells = Size.X * Size.Y * Size.Z;
+		check(NumCells <= 175);
 		uint64 Key = static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir);
 		for (int32 Index = 0; Index < State.PartCells.Num(); ++Index)
 		{
@@ -41,7 +41,7 @@ namespace
 				continue;
 			}
 			const FIntVector Cell = State.PartCells[Index];
-			Key = Key * (Size * Size * Size) + (Cell.X * Size + Cell.Y) * Size + Cell.Z;
+			Key = Key * NumCells + (Cell.X * Size.Y + Cell.Y) * Size.Z + Cell.Z;
 			Key = Key * 2 + (State.Assembled[Index] ? 1 : 0);
 		}
 		return Key;

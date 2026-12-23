@@ -35,12 +35,17 @@ public:
 	virtual double GetViewDistance() const { return 85.0; }
 	/** 완성품을 정면에서 이만큼 비껴 보여준다. */
 	virtual double GetViewYaw() const { return 0; }
+	/** 탁자에 놓인 완성품에서 카메라가 바라볼 높이. */
+	virtual double GetViewHeight() const { return -36.0; }
+	/** 큐브 중심에서 발바닥까지. */
+	virtual double GetFootDepth() const { return 50.0; }
+	/** 줄어든 유리 상자의 테두리를 외장이 모서리 장식으로 쓰는지. */
+	virtual bool KeepsCage() const { return true; }
 
 	/** 똑바로 서서 앞면이 월드의 FrontDirection을 보게 하는 큐브의 자세. */
 	FQuat GetStandingRotation(const FVector& FrontDirection) const;
 
 	static constexpr int32 NumSteps = 6;
-	static constexpr double FootDepth = 50.0;	// 큐브 중심에서 발바닥까지
 
 protected:
 	/** 생성자에서 부른다. */

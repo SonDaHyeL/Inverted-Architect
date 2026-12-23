@@ -37,8 +37,8 @@ public:
 	int32 FindMechanism(FName PartId) const;
 	UStaticMesh* GetPartMesh(int32 Mechanism) const { return PartMeshes[Mechanism]; }
 
-	/** Out 쪽 면에 장치를 만든다. FaceDistance는 큐브 중심에서 면까지의 거리이고, Up을 주면 장치의 위가 그쪽을 향한다. */
-	void AddMechanism(int32 Mechanism, EPuzzleDir Out, double FaceDistance, const FVector& Up);
+	/** Out 쪽 면에 장치를 만든다. Center는 구멍의 입구이고, Up을 주면 장치의 위가 그쪽을 향한다. */
+	void AddMechanism(int32 Mechanism, EPuzzleDir Out, const FVector& Center, const FVector& Up);
 
 	/** 깨우거나 다시 재운다. 첫 장치가 깨어날 때 음악이 처음부터 시작한다. */
 	void SetAwake(int32 Mechanism, bool bAwake);

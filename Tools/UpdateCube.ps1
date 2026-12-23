@@ -1,7 +1,8 @@
 ﻿# 큐브 하나의 음악과 모델을 다시 만들어 가져온다: Tools\UpdateCube.ps1 Box
+# Common은 모든 큐브가 함께 쓰는 모델이고 음악이 없다.
 # 실행하기 전에 언리얼 에디터를 닫는다.
 param(
-	[Parameter(Mandatory)][ValidateSet("Clock", "Box", "Bird", "Train")][string]$Cube,
+	[Parameter(Mandatory)][ValidateSet("Clock", "Box", "Bird", "Train", "Lighthouse", "Common")][string]$Cube,
 	[string]$Engine = "C:\Program Files\Epic Games\UE_5.9\Engine"
 )
 $ErrorActionPreference = "Stop"
@@ -9,8 +10,10 @@ $Root = (Split-Path $PSScriptRoot).Replace("\", "/")
 $Out = "$Root/Saved/$Cube"
 $Name = $Cube.ToLower()
 
-node "$PSScriptRoot/make_${Name}_music.js" "$Out/Audio"
-if ($LASTEXITCODE -ne 0) { throw "음악을 만들지 못했습니다" }
+if (Test-Path "$PSScriptRoot/make_${Name}_music.js") {
+	node "$PSScriptRoot/make_${Name}_music.js" "$Out/Audio"
+	if ($LASTEXITCODE -ne 0) { throw "음악을 만들지 못했습니다" }
+}
 node "$PSScriptRoot/make_${Name}_meshes.js" "$Out/Meshes"
 if ($LASTEXITCODE -ne 0) { throw "모델을 만들지 못했습니다" }
 

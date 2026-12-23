@@ -136,7 +136,7 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		ToggleFullscreen();
 	}
 	Showcase = FMath::FInterpTo(Showcase, Cube->GetShowcaseAlpha(), static_cast<double>(DeltaTime), ShowcaseSpeed);
-	CameraPawn->SetShowcase(Showcase, Cube->GetShowcaseDistance());
+	CameraPawn->SetShowcase(Showcase, Cube->GetShowcaseDistance(), Cube->GetShowcaseHeight());
 	if (Cube->IsFinaleDone() && !IsCubeDone(Cube->GetCubeIndex()))
 	{
 		MarkCubeDone();
@@ -360,11 +360,16 @@ void APuzzlePlayerController::PlayCube(int32 Index)
 	StopSolve();
 	if (Cube->GetCubeIndex() != Index)
 	{
+		const double OldDistance = Cube->GetPlayDistance();
 		Cube->Destroy();
 		Cube = GetWorld()->SpawnActorDeferred<AGravityCubeManager>(AGravityCubeManager::StaticClass(), FTransform::Identity);
 		Cube->SetCubeIndex(Index);
 		Cube->FinishSpawning(FTransform::Identity);
 		Cube->SetVolume(Volume);
+		if (APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>())
+		{
+			CameraPawn->StepBack(Cube->GetPlayDistance() - OldDistance);	// 긴 큐브는 더 물러나서 본다. 휠로 맞춘 만큼은 남는다.
+		}
 		MoveViews.Reset();
 		bGrabbed = false;
 	}

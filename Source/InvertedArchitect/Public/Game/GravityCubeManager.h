@@ -88,6 +88,9 @@ public:
 	/** 완성품을 보여주는 정도. 탁자에 내려앉으면 1이다. */
 	double GetShowcaseAlpha() const;
 	double GetShowcaseDistance() const;
+	double GetShowcaseHeight() const;
+	/** 퍼즐을 풀 때 큐브 전체가 보이는 카메라 거리. */
+	double GetPlayDistance() const;
 
 	void SetVolume(float NewVolume);
 	/** 바꾼 소리 크기를 들려준다. */
@@ -176,6 +179,10 @@ private:
 	UStaticMeshComponent* AddCoreBlock(const FIntVector& Cell);
 	UStaticMesh* GetPartMesh(const FPuzzlePart& Part) const;
 	FVector CellToLocal(const FVector& Cell) const;
+	/** 유리 상자의 절반 크기. */
+	FVector GetHalfSize() const;
+	/** 두 방향 표시를 큐브의 지금 자세에 맞는 크기로 놓는다. */
+	void UpdateMarks(float DeltaSeconds);
 	void UpdateTransforms();
 	void UpdateColors();
 
@@ -248,6 +255,10 @@ private:
 	/** 편향 표시가 보이는 정도. 쓸 일이 없으면 0으로 줄어든다. */
 	float BiasShown = 0;
 
+	/** 바닥 표시와 편향 표시가 맞춘 상자의 절반 크기. 각각 월드와 BiasRoot 기준이다. */
+	FVector FloorHalf = FVector::ZeroVector;
+	FVector BiasHalf = FVector::ZeroVector;
+
 	/** 완성품이 똑바로 서서 앞을 볼 때의 자세. */
 	FQuat Standing = FQuat::Identity;
 	/** 0이면 퍼즐 자세, 1이면 Standing. */
@@ -318,6 +329,10 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BumpMeshes;
 
+	/** 디딤돌이 솟을 자리의 테두리. 디딤돌이 아니면 비어 있다. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> StepOutlines;
+
 	/** 돌기마다 솟은 정도. 차단기는 짝이 되는 부품을 끼우면 0으로 줄어든다. */
 	TArray<float> BumpHeights;
 
@@ -340,6 +355,9 @@ private:
 	TObjectPtr<UStaticMesh> CylinderMesh;
 
 	UPROPERTY()
+	TObjectPtr<UStaticMesh> CoreMesh;
+
+	UPROPERTY()
 	TObjectPtr<UStaticMesh> BlockMesh;
 
 	UPROPERTY()
@@ -347,6 +365,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> GateMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> OutlineMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> HatchDoorMesh;
@@ -368,7 +389,7 @@ private:
 
 	/** 몸통의 나무. */
 	UPROPERTY()
-	TObjectPtr<UMaterialInterface> CaseMaterial;
+	TObjectPtr<UMaterialInterface> MetalMaterial;
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> TurnSound;
