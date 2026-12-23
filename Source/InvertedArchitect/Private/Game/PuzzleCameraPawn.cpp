@@ -107,22 +107,33 @@ void APuzzleCameraPawn::SetLookingAround(bool bEnabled)
 
 TOptional<FRotator> APuzzleCameraPawn::FindClearerView(TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore, bool bAllowEqual) const
 {
-	TOptional<FRotator> Best;
 	int32 Fewest = GetHiddenScore(GetViewLocation()) + (bAllowEqual ? 1 : 0);
+	const TOptional<FRotator> Above = FindCorner(HomeRotation.Pitch, GetHiddenScore, Fewest);
+	--Fewest;	// 살짝 가려진 정도로는 내려가지 않는다. 구멍이 위쪽 시점을 등지고 있을 때만 올려다본다.
+	const TOptional<FRotator> Under = FindCorner(UnderPitch, GetHiddenScore, Fewest);
+	return Under ? Under : Above;
+}
+
+FRotator APuzzleCameraPawn::FindViewFromAbove(TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore) const
+{
+	int32 Fewest = MAX_int32;
+	return FindCorner(HomeRotation.Pitch, GetHiddenScore, Fewest).Get(GetNearestCorner());
+}
+
+TOptional<FRotator> APuzzleCameraPawn::FindCorner(double Pitch, TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore, int32& Fewest) const
+{
+	TOptional<FRotator> Best;
 	const FRotator Nearest = GetNearestCorner();
 	// 조금만 돌아도 되는 쪽부터 본다.
 	const double Side = FMath::FindDeltaAngleDegrees(Nearest.Yaw, View.Yaw) < 0 ? -90.0 : 90.0;
-	for (const double Pitch : {HomeRotation.Pitch, UnderPitch})
+	for (const double Offset : {0.0, Side, -Side, 180.0})
 	{
-		for (const double Offset : {0.0, Side, -Side, 180.0})
+		const FRotator Corner(Pitch, FRotator::NormalizeAxis(Nearest.Yaw + Offset), 0);
+		const int32 Hidden = GetHiddenScore(GetLocationFor(Corner));
+		if (Hidden < Fewest)
 		{
-			const FRotator Corner(Pitch, FRotator::NormalizeAxis(Nearest.Yaw + Offset), 0);
-			const int32 Hidden = GetHiddenScore(GetLocationFor(Corner));
-			if (Hidden < Fewest)
-			{
-				Fewest = Hidden;
-				Best = Corner;
-			}
+			Fewest = Hidden;
+			Best = Corner;
 		}
 	}
 	return Best;

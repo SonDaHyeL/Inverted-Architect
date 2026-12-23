@@ -137,7 +137,9 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	if (Phase != FacedPhase && Cube->IsIdle() && !bLookAround)
 	{
 		FacedPhase = Phase;
-		FaceHoles();
+		// 새 단계는 늘 위에서 내려다보며 시작한다. 밑면은 Space를 눌렀을 때만 올려다본다.
+		CameraPawn->SetView(CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }));
+		bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
 	}
 	if (WasInputKeyJustPressed(EKeys::SpaceBar))
 	{
