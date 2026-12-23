@@ -21,8 +21,8 @@ public:
 	/** Faces는 부품 Id별로 구멍이 난 면이고, FaceDistance는 큐브 중심에서 면까지의 거리이다. */
 	virtual void Build(const TMap<FName, EPuzzleDir>& Faces, double FaceDistance) {}
 
-	/** 면에 붙는 장치의 위쪽을 맞출 큐브 기준 방향. 상관없으면 0. */
-	virtual FVector GetMechanismUp() const { return FVector::ZeroVector; }
+	/** Out 쪽 면에 붙는 장치의 위쪽을 맞출 큐브 기준 방향. 상관없으면 0. */
+	virtual FVector GetMechanismUp(const FVector& Out) const { return FVector::ZeroVector; }
 
 	/** 0이면 아무것도 없고, 정수가 될 때마다 한 묶음이 붙는다. NumSteps이면 완성이다. */
 	void SetSteps(double Steps);

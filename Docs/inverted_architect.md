@@ -130,6 +130,26 @@
 * 완성하면 붉은 옻칠 상자가 되어 탁자에 놓인다. 이어서 뚜껑이 뒤로 열리고, 접혀 있던 인형이 일어나 두 마디에 한 바퀴씩 돈다.
 * 인형이 있는 면이 위, 빗살이 있는 면이 앞, 태엽 손잡이가 바닥에 온다.
 
+### 노래하는 태엽 새 (세 번째 큐브)
+
+| Phase | 부품 | 깨어나는 장치 | 더해지는 소리 |
+| :---: | :--- | :--- | :--- |
+| 1 | 갈대 (`Reed`) | 반박마다 하나씩 부는 피리 여덟 개 | 숨 섞인 분산화음 |
+| 2 | 밸브 (`Valve`) | 두 마디에 한 번 숨 쉬는 풀무 | 부푸는 화음 |
+| 3 | 도토리 (`Acorn`) | 나무를 쪼는 딱따구리 망치 네 개 | 나무 두드리는 리듬 |
+| 4 | 열매 (`Berry`) | 마주 앉은 뻐꾸기 두 마리 | 뻐꾹 소리와 베이스 |
+| 5 | 꽃 (`Blossom`) | 떨리는 잎사귀 | 짹짹거리는 엇박 |
+| 5 | 알 (`Egg`) | 둥지와 새 | 휘파람 같은 멜로디 |
+
+* 최소 조작 수는 2, 2, 4, 5, 6이다. 앞 단계를 어떻게 풀어도 막히는 상태가 없고, 3단계와 4단계는 받침 없이는 풀 수 없다.
+* 108 BPM, 네 박자 열여섯 마디(35.6초)를 반복한다.
+* 완성하면 청록색 받침 위에 금빛 새장이 선다. 알에서 나온 아기 새가 안에 앉아 있다가, 앞문 두 짝이 열리면 자라서 한 발 나와 날개를 편다. 부리는 박자에 맞춰 여닫는다.
+* 둥지가 있는 면이 위, 뻐꾸기가 앉은 면이 앞, 딱따구리가 있는 면이 바닥에 온다.
+
+### 앞으로 만들 큐브
+
+증기 기관차 → 등대 → 천구의 순서로 만든다.
+
 ### 핵심 기믹
 
 | 기믹 | 작동 규칙 | 재미 포인트 |
@@ -138,6 +158,7 @@
 | **② 이중 조립 (핵심)** | 일반 기어와 편향 추를 각자의 구멍에 넣는다. | 두 조작을 나눠 쓰기 |
 | **③ 움직이는 받침** | 구멍이 없는 일반 블록을 옮겨 편향 부품을 원하는 곳에 멈춘다. | 한 중력으로 다른 중력의 길을 만든다 |
 | **④ 편향 받침** | 반대로 편향 블록을 옮겨 일반 부품을 멈춘다. 오르골에서 처음 나온다. | 익숙한 관계를 뒤집기 |
+| **⑤ 늦게 열리는 구멍** | 구멍이 아직 닫힌 부품을 받침으로 쓰고, 다음 Phase에서 그 부품을 넣는다. 태엽 새에서 처음 나온다. | 도와주던 부품이 주인공이 된다 |
 
 ### 첫 번째 스테이지: 시계 (Phase 5개)
 
@@ -205,8 +226,8 @@
 | **`UGravityReceiverComponent`** | 부품의 중력 종류와 낙하 연출 담당 | `GravityType` (Normal / Biased), `Cell`, `PlayFall(Path)` |
 | **`ASlotReceiver`** | 맞는 부품 표시와 조립 연출 | `RequiredPartTag`, `Cell`, `OnPartAssembled` |
 | **`FPuzzleCube`** | 큐브 하나의 이름, 레벨, 장치, 외장, 안내 문구 | `GetPuzzleCubes()` |
-| **`UCubeDeviceComponent`** | 끼운 부품에 맞춰 장치를 움직이고 소리를 겹친다. `UClockworkComponent`와 `UMusicBoxComponent`가 물려받는다 | `SetAwake(Mechanism)`, `GetSecondsToBeat()` |
-| **`UCubeCaseComponent`** | 완성한 큐브에 외장을 차례로 붙인다. `UClockCaseComponent`와 `UMusicBoxCaseComponent`가 물려받는다 | `Build(Faces)`, `SetSteps()`, `SetOpen()` |
+| **`UCubeDeviceComponent`** | 끼운 부품에 맞춰 장치를 움직이고 소리를 겹친다. `UClockworkComponent`, `UMusicBoxComponent`, `UClockworkBirdComponent`가 물려받는다 | `SetAwake(Mechanism)`, `GetSecondsToBeat()` |
+| **`UCubeCaseComponent`** | 완성한 큐브에 외장을 차례로 붙인다. `UClockCaseComponent`, `UMusicBoxCaseComponent`, `UBirdCageCaseComponent`가 물려받는다 | `Build(Faces)`, `SetSteps()`, `SetOpen()` |
 | **`APuzzleSequenceController`** | Phase 전환, 부품 잠금 해제, 클리어 연출 | `HandlePartAssembled()`, `TriggerStageClear()` |
 
 ### 조작 한 번의 처리 순서

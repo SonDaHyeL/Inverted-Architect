@@ -1,6 +1,6 @@
 # Inverted Architect
 
-두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계나 오르골로 완성된다. Unreal Engine 5.9, C++.
+두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계, 오르골, 새장 속 태엽 새로 완성된다. Unreal Engine 5.9, C++.
 
 - 기획서: [Docs/inverted_architect.md](Docs/inverted_architect.md)
 - 퍼즐 규칙: `Source/InvertedArchitect/*/Puzzle` (액터에 의존하지 않는 C++)
@@ -26,7 +26,7 @@
 
 ## 큐브의 소리와 모델 고치기
 
-큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_box_music.js`의 음과 박자나 `Tools/make_box_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다. 오르골은 `Box`, 시계는 `Clock`이다.
+큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_box_music.js`의 음과 박자나 `Tools/make_box_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다. 오르골은 `Box`, 시계는 `Clock`, 태엽 새는 `Bird`이다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Tools/UpdateCube.ps1 Box

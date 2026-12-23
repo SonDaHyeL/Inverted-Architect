@@ -195,7 +195,7 @@ void AGravityCubeManager::BeginPlay()
 	Case->Build(Faces, FaceDistance);
 	for (const TPair<FName, EPuzzleDir>& Face : Faces)
 	{
-		Device->AddMechanism(Device->FindMechanism(Face.Key), Face.Value, FaceDistance, Case->GetMechanismUp());
+		Device->AddMechanism(Device->FindMechanism(Face.Key), Face.Value, FaceDistance, Case->GetMechanismUp(DirVector(Face.Value)));
 	}
 
 	for (const FPuzzlePart& Part : Level.Parts)
@@ -969,7 +969,7 @@ void AGravityCubeManager::UpdateColors()
 			// 채운 구멍은 번쩍인 뒤 은은하게 켜져 있다.
 			const bool bFilled = ShownAssembled[Index];
 			const float Flash = GetFlash(Index);
-			SlotRoots[Index]->SetVisibility(Part.Phase == ShownPhase || bFilled, true);
+			SlotRoots[Index]->SetVisibility(Part.GetSlotPhase() == ShownPhase || bFilled, true);
 			SlotLights[Index]->SetIntensity(bFilled ? (4.f + 150.f * Flash) * Uncovered : 0.f);
 			const FLinearColor Base = FMath::Lerp(GravityColor(Part.Gravity), Gold, GoldAlpha) * (bFilled ? FMath::Max(Flash, FMath::Lerp(0.12f, FMath::Lerp(0.2f, 0.8f, Uncovered), GoldAlpha)) : 1.f);
 			const TArray<TObjectPtr<USceneComponent>>& Edges = SlotRoots[Index]->GetAttachChildren();
@@ -978,7 +978,7 @@ void AGravityCubeManager::UpdateColors()
 				// 마지막은 구멍 안의 작은 모양이다.
 				SetColor(CastChecked<UStaticMeshComponent>(Edges[Child]), Base * (Child == Edges.Num() - 1 ? 0.3f : 1.f));
 			}
-			SlotCovers[Index]->SetVisibility(Part.Phase > ShownPhase);
+			SlotCovers[Index]->SetVisibility(Part.GetSlotPhase() > ShownPhase);
 		}
 	}
 
@@ -1092,7 +1092,7 @@ int32 AGravityCubeManager::GetHiddenSlotScore(const FVector& ViewLocation) const
 	for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 	{
 		const FPuzzlePart& Part = Level.Parts[Index];
-		if (!Part.Slot.IsSet() || Part.Phase != ShownPhase || ShownAssembled[Index])
+		if (!Part.Slot.IsSet() || Part.GetSlotPhase() != ShownPhase || ShownAssembled[Index])
 		{
 			continue;
 		}

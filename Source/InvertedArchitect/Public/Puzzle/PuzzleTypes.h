@@ -58,6 +58,10 @@ struct FPuzzlePart
 
 	/** 이 Phase가 시작될 때 나타난다. 그전에는 없는 것과 같다. */
 	int32 Phase = 0;
+
+	/** 구멍이 열리는 Phase. Phase보다 늦으면 그때까지는 받침으로만 쓴다. */
+	int32 SlotPhase = 0;
+	int32 GetSlotPhase() const { return FMath::Max(Phase, SlotPhase); }
 };
 
 /** 부품을 멈춰 세우는 돌기. 정해진 Phase 동안에만 솟아 있다. */
@@ -104,9 +108,11 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeDemo();
 	/** 두 번째 큐브인 오르골. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeMusicBox();
+	/** 세 번째 큐브인 태엽 새. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeClockworkBird();
 
 private:
-	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase);
+	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);
 };
 
 /** 변하는 퍼즐 상태 전체. 이 구조체만 저장하면 완전히 되돌릴 수 있다. */
