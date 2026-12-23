@@ -18,25 +18,27 @@
 namespace
 {
 	constexpr float CellSize = 20.f;
-	constexpr float TurnSeconds = 0.4f;
-	constexpr float RestoreSeconds = 0.25f;
+	constexpr float TurnSeconds = 0.75f;
+	constexpr float RestoreSeconds = 0.45f;
 	constexpr float AssemblePause = 0.25f;
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
 	constexpr float ClearSwayDegrees = 32.f;	// 완성품이 좌우로 도는 폭
 	constexpr float ClearSwaySpeed = 0.35f;
 	constexpr float AppearSeconds = 0.25f;
+	constexpr float HatchSeconds = 0.6f;		// 잠긴 구멍의 철문이 열리는 시간
 	constexpr float GateSeconds = 0.3f;		// 차단기가 내려가는 시간
 	constexpr double DragCommitDegrees = 30.0;	// 여기를 넘으면 큐브가 다음 자세로 끌려가고, 놓으면 확정된다.
 	constexpr double DragReleaseDegrees = 20.0;	// 넘었다가 이만큼 되돌리면 확정이 풀린다.
-	constexpr double DragPull = 0.65;		// 확정되면 남은 각도 중 이만큼을 미리 돌아간다.
-	constexpr float DragFollowSpeed = 25.f;	// 큐브가 손을 따라잡는 빠르기
+	constexpr double DragPull = 0.45;		// 확정되면 남은 각도 중 이만큼을 미리 돌아간다.
+	constexpr double DragFollowSpeed = 14.0;	// 큐브가 손을 따라잡는 빠르기
+	constexpr double DragMaxDegrees = 220.0;	// 아무리 빨리 끌어도 1초에 이만큼만 돈다. 무게가 느껴지게 한다.
 	constexpr double TraceLength = 10000.0;
 	constexpr double ArrowLength = 32.0;	// 유리 면에서 화살표 끝까지
 	constexpr double ArrowGrabRadius = 11.0;	// 화살표보다 조금 넉넉하게 잡힌다.
 	constexpr double DemoDegrees = 28.0;	// 힌트에서 기울여 보이는 각도
 	constexpr float DemoSeconds = 1.3f;
 	constexpr int32 DemoCount = 3;
-	constexpr float LatchPoint = 0.75f;		// 회전 시간 중 딱 걸리는 시점
+	constexpr float LatchPoint = 0.88f;		// 회전 시간 중 딱 걸리는 시점
 	constexpr float ClearDelay = 0.4f;
 	// 음 여섯 개 다음에 외장이 한 묶음씩 붙고, 탁자에 닿을 때 종이 울린다. 단위는 GetClearInterval이다.
 	constexpr float CaseStart = 6.f;
@@ -46,6 +48,7 @@ namespace
 	constexpr float OpenSeconds = 1.6f;		// 탁자에 놓인 뒤 뚜껑이 열리는 시간
 	constexpr float EntranceSeconds = 0.35f;
 	constexpr double CaseHalf = 33.5;		// 줄어든 유리 상자의 절반 크기
+	constexpr float LockedDim = 0.12f;		// 아직 잠긴 구멍의 테두리 밝기
 	constexpr float IdleDim = 0.3f;			// 지금 움직이지 않는 쪽의 밝기
 
 	const FLinearColor Brass(0.95f, 0.42f, 0.03f);
@@ -53,6 +56,7 @@ namespace
 	const FLinearColor Gold(1.f, 0.6f, 0.05f);
 	const FLinearColor Assembled(0.3f, 0.27f, 0.22f);
 	const FLinearColor CageBrass(0.75f, 0.42f, 0.12f);
+	const FLinearColor Steel(0.42f, 0.42f, 0.45f);
 	const FLinearColor BumpColor(0.3f, 0.3f, 0.31f);
 	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 
@@ -61,6 +65,7 @@ namespace
 	const FPuzzleFinish CoreFinish{0.f, 0.42f, 0.f};
 	const FPuzzleFinish BumpFinish{0.f, 0.75f, 0.f};
 	const FPuzzleFinish GateFinish{0.6f, 0.35f, 0.35f};
+	const FPuzzleFinish HatchFinish{0.8f, 0.4f, 0.08f};
 	const FPuzzleFinish FrameFinish{1.f, 0.35f, 0.f};
 	const FPuzzleFinish SlotFinish{0.6f, 0.3f, 0.9f};	// 채울 구멍이 가장 먼저 눈에 띄게 한다.
 	const FPuzzleFinish GhostFinish{0.f, 0.6f, 0.2f};
@@ -71,15 +76,28 @@ namespace
 		return Gravity == EPuzzleGravity::Normal ? Brass : Blue;
 	}
 
-	/** 점점 빨라지다가 딱 걸리고, 살짝 지나쳤다가 제자리에 앉는다. */
-	float LatchCurve(float Time)
+	/** 묵직하게 움직이기 시작해 느려지다가 딱 걸리고, 살짝 지나쳤다가 제자리에 앉는다. Launch는 처음 빠르기이고, 3까지는 지나치지 않는다. */
+	float LatchCurve(float Time, float Launch)
 	{
 		if (Time < LatchPoint)
 		{
-			return FMath::Pow(Time / LatchPoint, 2.2f);
+			const float T = Time / LatchPoint;
+			return T * T * (3.f - 2.f * T) + Launch * T * FMath::Square(1.f - T);
 		}
 		const float Settle = (Time - LatchPoint) / (1.f - LatchPoint);
-		return 1.f + 0.035f * FMath::Sin(Settle * UE_PI) * (1.f - Settle);
+		return 1.f + 0.02f * FMath::Sin(Settle * UE_PI) * (1.f - Settle);
+	}
+
+	/** 목표를 부드럽게 따라가되, 정해진 빠르기를 넘지 않는다. */
+	FQuat FollowHeavily(const FQuat& Current, const FQuat& Goal, float DeltaSeconds)
+	{
+		const double Angle = Current.AngularDistance(Goal);
+		if (Angle < 1.e-4)
+		{
+			return Goal;
+		}
+		const double Step = FMath::Min(Angle * (1.0 - FMath::Exp(-DragFollowSpeed * DeltaSeconds)), FMath::DegreesToRadians(DragMaxDegrees) * DeltaSeconds);
+		return FQuat::Slerp(Current, Goal, Step / Angle);
 	}
 
 	FVector DirVector(EPuzzleDir Dir)
@@ -108,6 +126,9 @@ AGravityCubeManager::AGravityCubeManager()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BlockFinder(TEXT("/Game/Meshes/SM_Block.SM_Block"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BallFinder(TEXT("/Game/Meshes/SM_Ball.SM_Ball"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> GateFinder(TEXT("/Game/Meshes/SM_Gate.SM_Gate"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HatchDoorFinder(TEXT("/Game/Meshes/SM_HatchDoor.SM_HatchDoor"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PadlockFinder(TEXT("/Game/Meshes/SM_Padlock.SM_Padlock"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> LockBandFinder(TEXT("/Game/Meshes/SM_LockBand.SM_LockBand"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrystalFinder(TEXT("/Game/Meshes/SM_Crystal.SM_Crystal"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SurfaceFinder(TEXT("/Game/Materials/M_Surface.M_Surface"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlassFinder(TEXT("/Game/Materials/M_Glass.M_Glass"));
@@ -118,6 +139,9 @@ AGravityCubeManager::AGravityCubeManager()
 	BlockMesh = BlockFinder.Object;
 	BallMesh = BallFinder.Object;
 	GateMesh = GateFinder.Object;
+	HatchDoorMesh = HatchDoorFinder.Object;
+	PadlockMesh = PadlockFinder.Object;
+	LockBandMesh = LockBandFinder.Object;
 	CrystalMesh = CrystalFinder.Object;
 	SurfaceMaterial = SurfaceFinder.Object;
 	GlassMaterial = GlassFinder.Object;
@@ -247,6 +271,10 @@ void AGravityCubeManager::BeginPlay()
 			AddMesh(Mesh, SlotRoot, FVector::ZeroVector, FVector(CellSize * 0.4f), GravityColor(Part.Gravity) * 0.3f, GhostFinish)->SetRelativeRotation(Facing);
 			PartMeshes.Last()->SetRelativeRotation(Facing);
 			Cover = AddCoreBlock(Slot);
+			if (Part.GetSlotPhase() > Part.Phase)
+			{
+				AddHatch(PartMeshes.Num() - 1);
+			}
 		}
 		SlotFacings.Add(Facing);
 		SlotRoots.Add(SlotRoot);
@@ -274,6 +302,61 @@ void AGravityCubeManager::BeginPlay()
 	UpdateShowcase(0);
 	UpdateTransforms();
 	UpdateColors();
+}
+
+void AGravityCubeManager::AddHatch(int32 PartIndex)
+{
+	const FPuzzlePart& Part = Session.GetLevel().Parts[PartIndex];
+	FPuzzleHatch& Hatch = Hatches.AddDefaulted_GetRef();
+	Hatch.PartIndex = PartIndex;
+	for (const EPuzzleDir Dir : AllPuzzleDirs)
+	{
+		if (!Session.GetLevel().IsCore(Part.Slot.GetValue() + PuzzleDirToVector(Dir)))
+		{
+			const FVector Out = DirVector(Dir);
+			const FVector Center = CellToLocal(FVector(Part.Slot.GetValue()) + Out * 0.5);
+			const FQuat Facing = FPuzzleOrientation::Align(FVector::UpVector, Out);
+			for (const double Turn : {0.0, UE_DOUBLE_PI})
+			{
+				Hatch.Doors.Add(AddMesh(HatchDoorMesh, CubeRoot, Center, FVector(CellSize), Steel, HatchFinish));
+				Hatch.Doors.Last()->SetRelativeRotation(Facing * FQuat(FVector::UpVector, Turn));
+			}
+			Hatch.Lock = AddMesh(PadlockMesh, CubeRoot, Center, FVector(CellSize), GravityColor(Part.Gravity), HatchFinish);
+			Hatch.Lock->SetRelativeRotation(Facing);
+			Hatch.Center = Center;
+		}
+	}
+	// 부품에도 같은 자물쇠를 채워서, 아직 넣을 수 없다는 것을 부품만 봐도 알게 한다.
+	Hatch.Band = AddMesh(LockBandMesh, PartMeshes[PartIndex], FVector::ZeroVector, FVector(100), Steel, HatchFinish);
+}
+
+void AGravityCubeManager::UpdateHatches()
+{
+	for (FPuzzleHatch& Hatch : Hatches)
+	{
+		const bool bLocked = IsSlotLocked(Hatch.PartIndex);
+		Hatch.Open = FMath::FInterpConstantTo(Hatch.Open, bLocked ? 0.f : 1.f, GetWorld()->GetDeltaSeconds(), 1.f / HatchSeconds);
+		// 자물쇠가 먼저 풀리고, 두 짝이 양옆으로 밀려 들어간다.
+		const double Unlocked = FMath::Clamp(Hatch.Open / 0.4, 0.0, 1.0);
+		const double Slid = FMath::SmoothStep(0.3, 1.0, static_cast<double>(Hatch.Open));
+		const double Scale = CellSize / 100.0;
+		for (UStaticMeshComponent* Door : Hatch.Doors)
+		{
+			Door->SetVisibility(Slid < 1.0);
+			Door->SetRelativeLocation(Hatch.Center + Door->GetRelativeRotation().RotateVector(FVector(40.0 * Scale * Slid, 0, 0)));
+			Door->SetRelativeScale3D(FVector(FMath::Max(1.0 - Slid, 0.01), 1, 1) * Scale);
+		}
+		Hatch.Lock->SetVisibility(Unlocked < 1.0);
+		Hatch.Lock->SetRelativeScale3D(FVector(FMath::Max(1.0 - Unlocked, 0.01) * Scale));
+		Hatch.Band->SetVisibility(Unlocked < 1.0 && PartMeshes[Hatch.PartIndex]->IsVisible());
+		Hatch.Band->SetRelativeScale3D(FVector(FMath::Max(1.0 - Unlocked, 0.01)));
+	}
+}
+
+bool AGravityCubeManager::IsSlotLocked(int32 PartIndex) const
+{
+	const FPuzzlePart& Part = Session.GetLevel().Parts[PartIndex];
+	return Part.Slot.IsSet() && Part.Phase <= ShownPhase && ShownPhase < Part.GetSlotPhase();
 }
 
 UStaticMesh* AGravityCubeManager::GetPartMesh(const FPuzzlePart& Part) const
@@ -348,6 +431,7 @@ bool AGravityCubeManager::BeginDrag(EPuzzleTurn Turn, bool bTurnBias, double Cam
 	}
 	Drag = {ERequestType::Turn, Turn, bTurnBias, CameraYawDegrees};
 	DragAngle = 0;
+	DragSpeed = 0;
 	bDragCommitted = false;
 	if (!bChangeTurn)
 	{
@@ -376,8 +460,15 @@ void AGravityCubeManager::TickDrag(float DeltaSeconds)
 	// 편향 자세는 큐브 기준이다.
 	const FQuat CubeGoal = Drag.bTurnBias ? TurnStart : Turned * TurnStart;
 	const FQuat BiasGoal = Drag.bTurnBias ? TurnStart.Inverse() * Turned * TurnStart * BiasStart : BiasStart;
-	CubeRotation = FMath::QInterpTo(CubeRotation, CubeGoal, DeltaSeconds, DragFollowSpeed);
-	BiasRotation = FMath::QInterpTo(BiasRotation, BiasGoal, DeltaSeconds, DragFollowSpeed);
+	const double Before = GetDraggedRadians();
+	CubeRotation = FollowHeavily(CubeRotation, CubeGoal, DeltaSeconds);
+	BiasRotation = FollowHeavily(BiasRotation, BiasGoal, DeltaSeconds);
+	DragSpeed = DeltaSeconds > 0 ? FMath::Max(GetDraggedRadians() - Before, 0.0) / DeltaSeconds : 0;
+}
+
+double AGravityCubeManager::GetDraggedRadians() const
+{
+	return Drag.bTurnBias ? BiasStart.AngularDistance(BiasRotation) : TurnStart.AngularDistance(CubeRotation);
 }
 
 void AGravityCubeManager::EndDrag()
@@ -389,7 +480,7 @@ void AGravityCubeManager::EndDrag()
 	Stage = EStage::Idle;
 	if (bDragCommitted)
 	{
-		const double Shown = Drag.bTurnBias ? BiasStart.AngularDistance(BiasRotation) : TurnStart.AngularDistance(CubeRotation);
+		const double Shown = GetDraggedRadians();
 		if (DragAngle < 0)
 		{
 			Drag.Turn = FPuzzleOrientation::Opposite(Drag.Turn);
@@ -400,7 +491,9 @@ void AGravityCubeManager::EndDrag()
 		if (Stage == EStage::Turning)
 		{
 			TurnProgress = FMath::Min(Shown / UE_DOUBLE_HALF_PI, 1.0);
-			StageDuration = TurnSeconds * FMath::Lerp(1.f, 0.4f, TurnProgress);
+			StageDuration = TurnSeconds * FMath::Lerp(1.f, 0.5f, TurnProgress);
+			// 놓는 순간의 빠르기를 이어받아 멈칫하지 않게 한다.
+			TurnLaunch = FMath::Clamp(DragSpeed * StageDuration * LatchPoint / FMath::Max(UE_DOUBLE_HALF_PI - Shown, 0.01), 0.0, 3.0);
 		}
 		return;
 	}
@@ -577,6 +670,7 @@ void AGravityCubeManager::StartTurning(float Duration)
 	StageTime = 0;
 	StageDuration = Duration;
 	TurnProgress = 0;
+	TurnLaunch = 0;
 	TurnStart = CubeRotation;
 	BiasStart = BiasRotation;
 	CellsStart = ShownCells;
@@ -668,7 +762,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	case EStage::Turning:
 	{
 		const float Time = FMath::Min(StageTime / StageDuration, 1.f);
-		const float Alpha = FMath::Lerp(TurnProgress, 1.f, LatchCurve(Time));
+		const float Alpha = FMath::Lerp(TurnProgress, 1.f, LatchCurve(Time, TurnLaunch));
 		if (!bLatched && Time >= LatchPoint)
 		{
 			bLatched = true;
@@ -977,9 +1071,10 @@ void AGravityCubeManager::UpdateColors()
 			// 채운 구멍은 번쩍인 뒤 은은하게 켜져 있다.
 			const bool bFilled = ShownAssembled[Index];
 			const float Flash = GetFlash(Index);
-			SlotRoots[Index]->SetVisibility(Part.GetSlotPhase() == ShownPhase || bFilled, true);
+			const bool bLocked = IsSlotLocked(Index);
+			SlotRoots[Index]->SetVisibility(Part.GetSlotPhase() == ShownPhase || bFilled || bLocked, true);
 			SlotLights[Index]->SetIntensity(bFilled ? (4.f + 150.f * Flash) * Uncovered : 0.f);
-			const FLinearColor Base = FMath::Lerp(GravityColor(Part.Gravity), Gold, GoldAlpha) * (bFilled ? FMath::Max(Flash, FMath::Lerp(0.12f, FMath::Lerp(0.2f, 0.8f, Uncovered), GoldAlpha)) : 1.f);
+			const FLinearColor Base = FMath::Lerp(GravityColor(Part.Gravity), Gold, GoldAlpha) * (bFilled ? FMath::Max(Flash, FMath::Lerp(0.12f, FMath::Lerp(0.2f, 0.8f, Uncovered), GoldAlpha)) : bLocked ? LockedDim : 1.f);
 			const TArray<TObjectPtr<USceneComponent>>& Edges = SlotRoots[Index]->GetAttachChildren();
 			for (int32 Child = 0; Child < Edges.Num(); ++Child)
 			{
@@ -996,6 +1091,8 @@ void AGravityCubeManager::UpdateColors()
 		BumpHeights[Index] = FMath::FInterpConstantTo(BumpHeights[Index], bUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 1.f / GateSeconds);
 		BumpMeshes[Index]->SetVisibility(Level.Bumps[Index].Phase == ShownPhase && BumpHeights[Index] > 0);
 	}
+
+	UpdateHatches();
 
 	for (UStaticMeshComponent* Mark : FloorMarks)
 	{
@@ -1104,6 +1201,17 @@ bool AGravityCubeManager::HasSlotFacingFloor() const
 
 int32 AGravityCubeManager::GetHiddenSlotScore(const FVector& ViewLocation) const
 {
+	const FPuzzleLevel& Level = Session.GetLevel();
+	return CountHidden(ViewLocation, [&](int32 Index) { return Level.Parts[Index].Slot.IsSet() && Level.Parts[Index].GetSlotPhase() == ShownPhase && !ShownAssembled[Index]; });
+}
+
+int32 AGravityCubeManager::GetHiddenHatchScore(const FVector& ViewLocation) const
+{
+	return CountHidden(ViewLocation, [this](int32 Index) { return IsSlotLocked(Index); });
+}
+
+int32 AGravityCubeManager::CountHidden(const FVector& ViewLocation, TFunctionRef<bool(int32 PartIndex)> IsWanted) const
+{
 	if (Stage != EStage::Idle)
 	{
 		return 0;
@@ -1116,7 +1224,7 @@ int32 AGravityCubeManager::GetHiddenSlotScore(const FVector& ViewLocation) const
 	for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 	{
 		const FPuzzlePart& Part = Level.Parts[Index];
-		if (!Part.Slot.IsSet() || Part.GetSlotPhase() != ShownPhase || ShownAssembled[Index])
+		if (!IsWanted(Index))
 		{
 			continue;
 		}

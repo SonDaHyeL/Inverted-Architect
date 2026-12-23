@@ -12,6 +12,7 @@ namespace
 	constexpr double MaxPitch = 35.0;
 	constexpr double ShowcaseHeight = -36.0;	// 탁자에 놓인 완성품의 가운데
 	constexpr float SettleSpeed = 6.f;
+	constexpr double SettleMaxDegrees = 170.0;	// 반대쪽으로 돌 때도 1초에 이만큼만 돌아서 눈으로 따라갈 수 있다.
 }
 
 APuzzleCameraPawn::APuzzleCameraPawn()
@@ -91,7 +92,15 @@ void APuzzleCameraPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!bLookingAround)
 	{
-		Arm->SetRelativeRotation(FMath::RInterpTo(Arm->GetRelativeRotation(), View, DeltaSeconds, SettleSpeed));
+		const FRotator Current = Arm->GetRelativeRotation();
+		FRotator Step = (FMath::RInterpTo(Current, View, DeltaSeconds, SettleSpeed) - Current).GetNormalized();
+		const double Fastest = FMath::Max(FMath::Abs(Step.Yaw), FMath::Abs(Step.Pitch));
+		const double Limit = SettleMaxDegrees * DeltaSeconds;
+		if (Fastest > Limit)
+		{
+			Step *= Limit / Fastest;
+		}
+		Arm->SetRelativeRotation(Current + Step);
 	}
 	LightRig->SetRelativeRotation(FRotator(0, Arm->GetRelativeRotation().Yaw - HomeRotation.Yaw, 0));
 	UnderLight->SetIntensity(6000.f * FMath::Clamp(Arm->GetRelativeRotation().Pitch / UnderPitch, 0.0, 1.0));

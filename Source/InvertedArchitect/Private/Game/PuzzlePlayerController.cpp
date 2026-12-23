@@ -192,7 +192,11 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		// 새 단계는 늘 위에서 내려다보며 시작한다. 밑면은 Space를 눌렀을 때만 올려다본다.
 		CameraPawn->SetView(Cube->GetSession().IsCleared()
 			? FRotator(ShowcasePitch, CameraPawn->GetView().Yaw, 0)	// 완성품은 앞에서 본다.
-			: CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }));
+			: CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation)
+			{
+				// 채울 구멍이 똑같이 잘 보이면, 아직 잠긴 철문도 보이는 쪽에서 시작한다.
+				return Cube->GetHiddenSlotScore(ViewLocation) * 10 + Cube->GetHiddenHatchScore(ViewLocation);
+			}));
 		bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
 	}
 	if (WasInputKeyJustPressed(EKeys::SpaceBar))

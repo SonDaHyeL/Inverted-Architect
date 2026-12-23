@@ -15,6 +15,28 @@ class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+/** 부품이 나온 뒤에야 열리는 구멍의 철문과 자물쇠. */
+USTRUCT()
+struct FPuzzleHatch
+{
+	GENERATED_BODY()
+
+	int32 PartIndex = INDEX_NONE;
+	FVector Center = FVector::ZeroVector;
+	/** 0이면 잠겨 있고, 1이면 다 열려서 보이지 않는다. */
+	float Open = 1.f;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Doors;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Lock;
+
+	/** 부품에 두른 띠. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Band;
+};
+
 /** 조작을 받아 퍼즐 상태를 바꾸고, 그 결과를 회전과 낙하로 보여준다. */
 UCLASS()
 class INVERTEDARCHITECT_API AGravityCubeManager : public AActor
@@ -82,6 +104,8 @@ public:
 
 	/** 지금 채워야 할 구멍이 이 위치에서 얼마나 안 보이는지. 구멍마다 등지고 있으면 2, 가려져 있으면 1을 더한다. */
 	int32 GetHiddenSlotScore(const FVector& ViewLocation) const;
+	/** 아직 잠긴 철문이 얼마나 안 보이는지. 세는 방법은 같다. */
+	int32 GetHiddenHatchScore(const FVector& ViewLocation) const;
 	/** 지금 채워야 할 구멍 중에 바닥을 보는 것이 있는지. */
 	bool HasSlotFacingFloor() const;
 
@@ -107,6 +131,8 @@ private:
 	void ExecuteTurn(const FRequest& NewRequest);
 	void StartRestore();
 	void TickDrag(float DeltaSeconds);
+	/** 끌기 시작한 자세에서 지금까지 돌아간 각도. */
+	double GetDraggedRadians() const;
 	bool IsDemoPlaying() const;
 	/** 지금 시범으로 기울어진 만큼의 월드 회전. */
 	FQuat GetDemoTurn() const;
@@ -137,6 +163,14 @@ private:
 	/** 구멍 입구에서 시점까지 다른 부품이나 돌기가 가로막는지. 제 짝은 막는 것으로 치지 않는다. */
 	bool IsSlotCovered(int32 PartIndex, const FVector& OpeningCell, const FVector& ViewLocation) const;
 
+	/** IsWanted인 부품의 구멍이 안 보이는 정도를 더한다. */
+	int32 CountHidden(const FVector& ViewLocation, TFunctionRef<bool(int32 PartIndex)> IsWanted) const;
+
+	/** 부품은 나와 있지만 구멍은 아직 열리지 않았는지. */
+	bool IsSlotLocked(int32 PartIndex) const;
+	void AddHatch(int32 PartIndex);
+	void UpdateHatches();
+
 	void BuildCore();
 	/** 몸통 한 칸. */
 	UStaticMeshComponent* AddCoreBlock(const FIntVector& Cell);
@@ -161,10 +195,13 @@ private:
 
 	/** 손으로 미리 돌려 둔 만큼은 건너뛰고 나머지만 돈다. */
 	float TurnProgress = 0;
+	/** 회전을 시작할 때의 빠르기. */
+	float TurnLaunch = 0;
 
 	/** 끌고 있는 회전. 자세는 TurnStart와 BiasStart에서 시작한다. */
 	FRequest Drag;
 	double DragAngle = 0;
+	double DragSpeed = 0;
 	bool bDragCommitted = false;
 
 	/** 힌트로 보여주는 회전. 화면에만 더하고 실제 자세는 바꾸지 않는다. */
@@ -282,6 +319,9 @@ private:
 	TArray<float> BumpHeights;
 
 	UPROPERTY()
+	TArray<FPuzzleHatch> Hatches;
+
+	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> FloorMarks;
 
 	UPROPERTY()
@@ -304,6 +344,15 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> GateMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HatchDoorMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> PadlockMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> LockBandMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CrystalMesh;

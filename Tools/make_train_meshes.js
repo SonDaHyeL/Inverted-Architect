@@ -12,6 +12,29 @@ for (const a of [-1, 1]) for (const b of [-1, 1]) for (const to of [([p, q, r]) 
 }
 m.save();
 
+// 잠긴 구멍의 철문. 오른쪽 한 짝이고, 이음매가 x = 0이다. 두 짝과 자물쇠를 모든 큐브가 함께 쓴다.
+m = new Mesh('SM_HatchDoor').prism([[0.6, -40], [40, -40], [40, 40], [0.6, 40]], -2, 3);
+for (let i = 0; i < 5; i++) m.prism([[4, -35 + i * 15], [36, -35 + i * 15], [36, -25 + i * 15], [4, -25 + i * 15]], 3, 5.5);
+m.save();
+// 자물쇠: 열쇠 구멍이 뚫린 몸통과 고리
+const padlock = (mesh, z) => {
+	const from = mesh.v.length;
+	mesh.panel(13, 4.5, z, z + 5).tube([[-8, 12, z + 2.5, 2.6], [-8, 20, z + 2.5, 2.6], [-5.6, 25.6, z + 2.5, 2.6], [0, 28, z + 2.5, 2.6], [5.6, 25.6, z + 2.5, 2.6], [8, 20, z + 2.5, 2.6], [8, 12, z + 2.5, 2.6]], 12, [0, 0, 1]);
+	return mesh.map(from, ([x, y, z]) => [x, y - 7, z]);
+};
+padlock(new Mesh('SM_Padlock'), 5.5).save();
+// 구멍이 잠겨 있는 부품에 두르는 띠. 여섯 쪽 어디에서 봐도 자물쇠가 보인다.
+m = new Mesh('SM_LockBand');
+for (const to of [p => p, ([x, y, z]) => [z, x, y], ([x, y, z]) => [y, z, x]]) {
+	let from = m.v.length;
+	m.ring(48, 51, -5, 5, 64).map(from, to);
+	for (const s of [1, -1]) {
+		from = m.v.length;
+		padlock(m, 50).map(from, ([x, y, z]) => to([x * s, y, z * s]));
+	}
+}
+m.save();
+
 // 부품. 파란 부품은 끝이 뾰족하고 노란 부품은 둥글다.
 new Mesh('SM_Train_PartGauge').lathe([[0, -34], [40, -34], [46, -30], [46, 10], [42, 16], [36, 16], [34, 10], [0, 10]], 64, 30).lathe([[0, 8], [10, 8], [10, 18], [6, 22], [0, 22]], 32, 30).bar([0, 0], [22, 22], 7, 2, 10, 17).save();
 m = new Mesh('SM_Train_PartWheel').ring(34, 48, -20, 20, 64).lathe([[0, -26], [16, -26], [16, 26], [12, 30], [0, 30]], 40, 30);
