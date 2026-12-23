@@ -31,6 +31,9 @@ public:
 	/** 다 붙은 뒤에 스스로 움직이는 부분을 진행한다. Beat는 음악이 시작된 뒤 흐른 박자 수이다. */
 	virtual void Animate(double DeltaSeconds, double Beat, double Open) {}
 
+	/** 완성품이 돋보이도록 공방의 불을 줄이는 정도. 0이면 그대로이고 1이면 캄캄하다. */
+	virtual double GetRoomDim(double Open) const { return 0; }
+
 	/** 완성품 전체가 보이도록 카메라가 물러나는 거리. */
 	virtual double GetViewDistance() const { return 85.0; }
 	/** 완성품을 정면에서 이만큼 비껴 보여준다. */

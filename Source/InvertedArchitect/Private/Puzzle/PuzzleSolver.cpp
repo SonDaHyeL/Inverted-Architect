@@ -10,7 +10,7 @@ namespace
 	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& Cell)
 	{
 		const FPuzzlePart& Moving = Level.Parts[MovingPart];
-		if (Level.IsCore(Cell) && (Moving.Slot != Cell || Moving.GetSlotPhase() > State.CurrentPhase))
+		if (Level.IsCore(Cell) && (Moving.Slot != Cell || !Level.IsSlotOpen(MovingPart, State.CurrentPhase, State.Assembled)))
 		{
 			return true;
 		}
@@ -54,8 +54,7 @@ namespace
 		TArray<int32, TInlineAllocator<8>> Order;
 		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 		{
-			const FPuzzlePart& Part = Level.Parts[Index];
-			if (Part.Gravity == Gravity && Level.IsActive(Index, State.CurrentPhase) && !State.Assembled[Index])
+			if (Level.GetGravity(Index, State.Assembled) == Gravity && Level.IsActive(Index, State.CurrentPhase) && !State.Assembled[Index])
 			{
 				Order.Add(Index);
 			}
@@ -132,7 +131,7 @@ namespace
 			{
 				if (bAssembled)
 				{
-					continue;	// 차단기가 내려가 다른 부품이 움직일 수 있다.
+					continue;	// 차단기가 내려가거나 중력이 바뀌어 다른 부품이 움직일 수 있다.
 				}
 				return;
 			}

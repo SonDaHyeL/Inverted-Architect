@@ -254,6 +254,8 @@ private:
 
 	/** 편향 표시가 보이는 정도. 쓸 일이 없으면 0으로 줄어든다. */
 	float BiasShown = 0;
+	/** 부품마다 편향 부품으로 보이는 정도. 중력이 바뀌면 천천히 따라간다. */
+	TArray<float> BiasedShown;
 
 	/** 바닥 표시와 편향 표시가 맞춘 상자의 절반 크기. 각각 월드와 BiasRoot 기준이다. */
 	FVector FloorHalf = FVector::ZeroVector;

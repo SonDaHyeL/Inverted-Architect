@@ -2,7 +2,7 @@
 # Common은 모든 큐브가 함께 쓰는 모델이고 음악이 없다.
 # 실행하기 전에 언리얼 에디터를 닫는다.
 param(
-	[Parameter(Mandatory)][ValidateSet("Clock", "Box", "Bird", "Train", "Lighthouse", "Common")][string]$Cube,
+	[Parameter(Mandatory)][ValidateSet("Clock", "Box", "Bird", "Train", "Lighthouse", "Globe", "Common")][string]$Cube,
 	[string]$Engine = "C:\Program Files\Epic Games\UE_5.9\Engine"
 )
 $ErrorActionPreference = "Stop"

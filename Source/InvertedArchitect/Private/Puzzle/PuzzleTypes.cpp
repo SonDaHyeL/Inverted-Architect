@@ -26,6 +26,12 @@ void FPuzzleLevel::AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, T
 	Part.SlotPhase = SlotPhase;
 }
 
+bool FPuzzleLevel::HasTurned(int32 PartIndex, const TArray<bool>& Assembled) const
+{
+	const FName Key = Parts[PartIndex].TurnedBy;
+	return !Key.IsNone() && Assembled[Parts.IndexOfByPredicate([Key](const FPuzzlePart& Part) { return Part.Id == Key; })];
+}
+
 bool FPuzzleLevel::NeedsBias(int32 Phase, const TArray<bool>& Assembled) const
 {
 	if (Phase < BiasUnlockPhase || Phase >= NumPhases)
@@ -34,7 +40,8 @@ bool FPuzzleLevel::NeedsBias(int32 Phase, const TArray<bool>& Assembled) const
 	}
 	for (int32 Index = 0; Index < Parts.Num(); ++Index)
 	{
-		if (Parts[Index].Gravity == EPuzzleGravity::Biased && IsActive(Index, Phase) && !Assembled[Index])
+		const bool bBiased = Parts[Index].Gravity == EPuzzleGravity::Biased || Parts[Index].GetSlotGravity() == EPuzzleGravity::Biased;
+		if (bBiased && IsActive(Index, Phase) && !Assembled[Index])
 		{
 			return true;
 		}
@@ -164,5 +171,27 @@ FPuzzleLevel FPuzzleLevel::MakeLighthouse()
 	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {0, 4, 1}, {}, 2);
 	Level.AddPart(TEXT("Fish"), EPuzzleGravity::Biased, {4, 2, 1}, FIntVector(2, 2, 1), 3);
 	Level.AddPart(TEXT("Beacon"), EPuzzleGravity::Normal, {4, 3, 1}, FIntVector(2, 2, 5), 3);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeCelestialGlobe()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{1, 0, 2}, 0}, {{4, 0, 1}, 0}, {{0, 1, 1}, 0}, {{2, 0, 3}, 0},
+		{{4, 4, 3}, 1}, {{3, 2, 4}, 1}, {{2, 1, 4}, 1}, {{4, 1, 2}, 1},
+		{{0, 2, 1}, 2}, {{2, 0, 2}, 2},
+		{{3, 4, 4}, 3}, {{0, 3, 2}, 3}, {{2, 4, 1}, 3}, {{1, 2, 0}, 3}, {{3, 4, 2}, 3, NAME_None, TEXT("Archer")}
+	};
+	Level.AddPart(TEXT("Star"), EPuzzleGravity::Biased, {2, 0, 1}, FIntVector(2, 1, 2), 0);
+	Level.AddPart(TEXT("Sun"), EPuzzleGravity::Normal, {2, 2, 0}, FIntVector(2, 2, 3), 1);
+	Level.AddPart(TEXT("Comet"), EPuzzleGravity::Normal, {2, 0, 0}, FIntVector(3, 2, 2), 1);
+	Level.Parts.Last().TurnedBy = TEXT("Sun");
+	Level.AddPart(TEXT("Saturn"), EPuzzleGravity::Biased, {3, 0, 1}, FIntVector(1, 2, 2), 2);
+	Level.AddPart(TEXT("Moon"), EPuzzleGravity::Normal, {0, 3, 3}, FIntVector(2, 3, 2), 2, 3);
+	Level.Parts.Last().TurnedBy = TEXT("Archer");
+	Level.AddPart(TEXT("Archer"), EPuzzleGravity::Biased, {3, 0, 2}, FIntVector(2, 2, 1), 3);
 	return Level;
 }

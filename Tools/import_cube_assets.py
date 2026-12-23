@@ -20,6 +20,15 @@ def import_all(pattern, destination):
 
 for name in import_all('Meshes/*.obj', '/Game/Meshes'):
     mesh = U.load_asset('/Game/Meshes/' + name)
+    if name in ('SM_Globe_CaseNorth', 'SM_Globe_CaseSouth'):
+        # 크고 매끈한 공은 나나이트가 법선을 줄이면 비친 빛이 격자처럼 깨진다.
+        nanite = mesh.get_editor_property('nanite_settings')
+        nanite.set_editor_property('enabled', False)
+        mesh.set_editor_property('nanite_settings', nanite)
+        editor = U.get_default_object(U.StaticMeshEditorSubsystem)  # 커맨들릿에는 서브시스템이 없다.
+        build = editor.get_lod_build_settings(mesh, 0)
+        build.set_editor_property('use_high_precision_tangent_basis', True)
+        editor.set_lod_build_settings(mesh, 0, build)
     box = mesh.get_bounding_box()
     U.log('mesh %s %s %s' % (name, box.min, box.max))
     U.EditorAssetLibrary.save_loaded_asset(mesh)

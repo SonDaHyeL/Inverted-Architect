@@ -16,6 +16,9 @@ namespace
 	constexpr float FloorHeight = -300.f;
 	constexpr float WallDistance = 620.f;
 	constexpr float WallHeight = 700.f;
+	constexpr float SkyIntensity = 0.25f;
+	constexpr float LampIntensity = 3500.f;
+	constexpr float BulbGlow = 12.f;
 
 	const FLinearColor Brass(0.8f, 0.42f, 0.12f);
 	const FPuzzleFinish BrassFinish{1.f, 0.35f, 0.f};
@@ -52,12 +55,12 @@ AWorkshopSet::AWorkshopSet()
 	WoodMaterial = WoodFinder.Object;
 
 	// 금속이 새까매지지 않을 만큼만 사방에서 비춘다.
-	USkyLightComponent* Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
+	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
 	Sky->SetupAttachment(RootComponent);
 	Sky->SetMobility(EComponentMobility::Movable);
 	Sky->SourceType = SLS_SpecifiedCubemap;
 	Sky->Cubemap = SkyFinder.Object;
-	Sky->SetIntensity(0.25f);
+	Sky->SetIntensity(SkyIntensity);
 }
 
 void AWorkshopSet::BeginPlay()
@@ -82,6 +85,25 @@ void AWorkshopSet::Tick(float DeltaSeconds)
 	{
 		// 높이가 같을 때는 옆모서리만 보이므로 이때 바꾸면 티가 나지 않는다.
 		Table->SetVisibility(Camera->GetCameraLocation().Z > GetActorLocation().Z + TableTop);
+	}
+}
+
+void AWorkshopSet::SetDim(double NewDim)
+{
+	if (Dim == NewDim)
+	{
+		return;
+	}
+	Dim = NewDim;
+	const float Left = static_cast<float>(1.0 - Dim);
+	Sky->SetIntensity(SkyIntensity * Left);
+	for (UPointLightComponent* Light : LampLights)
+	{
+		Light->SetIntensity(LampIntensity * Left);
+	}
+	for (UStaticMeshComponent* Bulb : LampBulbs)
+	{
+		CastChecked<UMaterialInstanceDynamic>(Bulb->GetMaterial(0))->SetScalarParameterValue(TEXT("Glow"), BulbGlow * Left);
 	}
 }
 
@@ -140,17 +162,19 @@ void AWorkshopSet::AddLamp(USceneComponent* Wall, float Along)
 	const FLinearColor Warm(1.f, 0.55f, 0.2f);
 	PuzzleVisuals::AddMesh(LampMesh, Wall, Place(Bulb + FVector(0, 0, 14), FVector(36)), SurfaceMaterial, Brass, BrassFinish);
 	PuzzleVisuals::AddMesh(CubeMesh, Wall, Place(Bulb + FVector(0, 0, 230), FVector(1, 1, 400)), SurfaceMaterial, FLinearColor(0.02f, 0.02f, 0.02f), {});
-	PuzzleVisuals::AddMesh(BallMesh, Wall, Place(Bulb + FVector(0, 0, -6), FVector(13)), SurfaceMaterial, Warm, {0.f, 0.5f, 12.f})->SetCastShadow(false);
+	LampBulbs.Add(PuzzleVisuals::AddMesh(BallMesh, Wall, Place(Bulb + FVector(0, 0, -6), FVector(13)), SurfaceMaterial, Warm, {0.f, 0.5f, BulbGlow}));
+	LampBulbs.Last()->SetCastShadow(false);
 
 	UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
 	Light->SetMobility(EComponentMobility::Movable);
 	Light->SetupAttachment(Wall);
 	Light->SetRelativeLocation(Bulb + FVector(-10, 0, -12));
 	Light->SetLightColor(Warm);
-	Light->SetIntensity(3500.f);
+	Light->SetIntensity(LampIntensity);
 	Light->SetAttenuationRadius(420.f);
 	Light->SetCastShadows(false);
 	Light->RegisterComponent();
+	LampLights.Add(Light);
 }
 
 UMaterialInterface* AWorkshopSet::MakeWood(const FVector& Across, const FVector& Along, float PlankWidth, float Brightness)

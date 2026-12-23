@@ -1,6 +1,8 @@
 #include "Game/PuzzleCube.h"
 
 #include "Game/BirdCageCaseComponent.h"
+#include "Game/CelestialGlobeCaseComponent.h"
+#include "Game/CelestialGlobeComponent.h"
 #include "Game/ClockCaseComponent.h"
 #include "Game/ClockworkBirdComponent.h"
 #include "Game/ClockworkComponent.h"
@@ -73,6 +75,17 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("LighthouseGoal4", "파란 물고기를 끼우면 꼭대기가 열리고 디딤돌이 솟습니다. 등불을 꼭대기에 넣으세요")
 			},
 			FLinearColor(0.26f, 0.43f, 0.55f), FLinearColor(0.36f, 0.55f, 0.66f)	// 하늘빛 강철
+		},
+		{
+			TEXT("Globe"), LOCTEXT("Globe", "천구의"), FPuzzleLevel::MakeCelestialGlobe(),
+			UCelestialGlobeComponent::StaticClass(), UCelestialGlobeCaseComponent::StaticClass(),
+			{
+				LOCTEXT("GlobeGoal1", "파란 화살표를 끌어 별을 넣으세요"),
+				LOCTEXT("GlobeGoal2", "파란 띠를 두른 혜성은 해를 끼우면 파란 부품으로 바뀝니다. 노란 해부터 넣으세요"),
+				LOCTEXT("GlobeGoal3", "달의 구멍은 아직 잠겨 있습니다. 먼저 파란 토성이 걸릴 받침으로 쓰세요"),
+				LOCTEXT("GlobeGoal4", "파란 화살을 끼우면 달이 파란 부품으로 바뀌고 디딤돌이 솟습니다. 바뀐 달을 마지막으로 넣으세요")
+			},
+			FLinearColor(0.1f, 0.17f, 0.36f), FLinearColor(0.16f, 0.26f, 0.52f)	// 밤하늘빛 강철
 		}
 	};
 	return Cubes;
