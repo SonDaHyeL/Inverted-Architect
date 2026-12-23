@@ -67,6 +67,8 @@ private:
 	/** 채울 구멍이 잘 보이는 시점으로 옮긴다. 이미 보이면 가까운 시점으로 정돈한다. */
 	void FaceHoles();
 	TOptional<FRotator> FindViewToHoles(bool bAllowEqual) const;
+	/** 구멍들이 서로 반대쪽에 있어서 어디서 봐도 하나는 가려지는지. */
+	bool AreHolesOpposite() const;
 
 	FText GetPhaseText() const;
 	FText GetNoticeText() const;
@@ -76,6 +78,9 @@ private:
 
 	/** 시점을 맞춰 준 단계. 단계가 바뀌고 큐브가 멈추면 구멍 쪽으로 한 번 돌아간다. */
 	int32 FacedPhase = INDEX_NONE;
+
+	/** 반대쪽 구멍까지 둘러본 단계. 둘러봤으면 안내를 그만둔다. */
+	int32 LookedAroundPhase = INDEX_NONE;
 
 	/** 되돌리기 기록과 같은 순서로, 그 조작을 할 때의 시점. */
 	TArray<FRotator> MoveViews;

@@ -82,6 +82,8 @@ public:
 
 	/** 지금 채워야 할 구멍이 이 위치에서 얼마나 안 보이는지. 구멍마다 등지고 있으면 2, 가려져 있으면 1을 더한다. */
 	int32 GetHiddenSlotScore(const FVector& ViewLocation) const;
+	/** 지금 채워야 할 구멍 중에 바닥을 보는 것이 있는지. */
+	bool HasSlotFacingFloor() const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -276,6 +278,9 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BumpMeshes;
 
+	/** 돌기마다 솟은 정도. 차단기는 짝이 되는 부품을 끼우면 0으로 줄어든다. */
+	TArray<float> BumpHeights;
+
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> FloorMarks;
 
@@ -296,6 +301,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> BallMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> GateMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CrystalMesh;

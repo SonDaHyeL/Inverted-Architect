@@ -146,6 +146,12 @@ FRotator APuzzleCameraPawn::GetNearestCorner() const
 	return FRotator(HomeRotation.Pitch, FRotator::NormalizeAxis(HomeRotation.Yaw + Steps * 90.0), 0);
 }
 
+FRotator APuzzleCameraPawn::GetOppositeView() const
+{
+	const FRotator Nearest = GetNearestCorner();
+	return FRotator(Nearest.Pitch, FRotator::NormalizeAxis(Nearest.Yaw + 180.0), 0);
+}
+
 FRotator APuzzleCameraPawn::GetView() const
 {
 	return bLookingAround ? Arm->GetRelativeRotation() : View;

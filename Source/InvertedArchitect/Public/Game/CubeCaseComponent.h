@@ -28,9 +28,13 @@ public:
 	void SetSteps(double Steps);
 	/** 다 붙은 뒤에 여는 정도. */
 	virtual void SetOpen(double Open) {}
+	/** 다 붙은 뒤에 스스로 움직이는 부분을 진행한다. Beat는 음악이 시작된 뒤 흐른 박자 수이다. */
+	virtual void Animate(double DeltaSeconds, double Beat, double Open) {}
 
 	/** 완성품 전체가 보이도록 카메라가 물러나는 거리. */
 	virtual double GetViewDistance() const { return 85.0; }
+	/** 완성품을 정면에서 이만큼 비껴 보여준다. */
+	virtual double GetViewYaw() const { return 0; }
 
 	/** 똑바로 서서 앞면이 월드의 FrontDirection을 보게 하는 큐브의 자세. */
 	FQuat GetStandingRotation(const FVector& FrontDirection) const;
@@ -47,6 +51,8 @@ protected:
 
 	/** From은 날아오기 시작하는 쪽이다. Parent를 비우면 외장에 바로 붙는다. */
 	void AddPiece(int32 Step, const TCHAR* Mesh, const FTransform& Transform, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood = false, USceneComponent* Parent = nullptr);
+	/** 차례와 관계없이 물려받은 쪽에서 직접 움직이는 조각. */
+	UStaticMeshComponent* AddProp(const TCHAR* Mesh, const FLinearColor& Color, const FPuzzleFinish& Finish);
 
 private:
 	struct FPiece

@@ -32,6 +32,8 @@ public:
 
 	/** 세 면이 고르게 보이는 위쪽 네 시점과 아래쪽 네 시점 중 지금보다 GetHiddenScore가 가장 작은 것. 더 나은 시점이 없으면 비어 있다. bAllowEqual이면 지금만큼만 보여도 고른다. 아래쪽은 위쪽보다 나을 때만 고른다. */
 	TOptional<FRotator> FindClearerView(TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore, bool bAllowEqual) const;
+	/** 큐브의 반대쪽을 위에서 내려다보는 시점. */
+	FRotator GetOppositeView() const;
 	/** 위쪽 네 시점 중 GetHiddenScore가 가장 작은 것. 같으면 가까운 쪽을 고른다. */
 	FRotator FindViewFromAbove(TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore) const;
 

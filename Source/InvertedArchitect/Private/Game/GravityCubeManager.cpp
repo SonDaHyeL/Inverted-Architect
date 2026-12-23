@@ -25,6 +25,7 @@ namespace
 	constexpr float ClearSwayDegrees = 32.f;	// 완성품이 좌우로 도는 폭
 	constexpr float ClearSwaySpeed = 0.35f;
 	constexpr float AppearSeconds = 0.25f;
+	constexpr float GateSeconds = 0.3f;		// 차단기가 내려가는 시간
 	constexpr double DragCommitDegrees = 30.0;	// 여기를 넘으면 큐브가 다음 자세로 끌려가고, 놓으면 확정된다.
 	constexpr double DragReleaseDegrees = 20.0;	// 넘었다가 이만큼 되돌리면 확정이 풀린다.
 	constexpr double DragPull = 0.65;		// 확정되면 남은 각도 중 이만큼을 미리 돌아간다.
@@ -59,6 +60,7 @@ namespace
 	const FPuzzleFinish BiasedFinish{0.7f, 0.22f, 0.25f};
 	const FPuzzleFinish CoreFinish{0.f, 0.42f, 0.f};
 	const FPuzzleFinish BumpFinish{0.f, 0.75f, 0.f};
+	const FPuzzleFinish GateFinish{0.6f, 0.35f, 0.35f};
 	const FPuzzleFinish FrameFinish{1.f, 0.35f, 0.f};
 	const FPuzzleFinish SlotFinish{0.6f, 0.3f, 0.9f};	// 채울 구멍이 가장 먼저 눈에 띄게 한다.
 	const FPuzzleFinish GhostFinish{0.f, 0.6f, 0.2f};
@@ -105,6 +107,7 @@ AGravityCubeManager::AGravityCubeManager()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BlockFinder(TEXT("/Game/Meshes/SM_Block.SM_Block"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BallFinder(TEXT("/Game/Meshes/SM_Ball.SM_Ball"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> GateFinder(TEXT("/Game/Meshes/SM_Gate.SM_Gate"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrystalFinder(TEXT("/Game/Meshes/SM_Crystal.SM_Crystal"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SurfaceFinder(TEXT("/Game/Materials/M_Surface.M_Surface"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlassFinder(TEXT("/Game/Materials/M_Glass.M_Glass"));
@@ -114,6 +117,7 @@ AGravityCubeManager::AGravityCubeManager()
 	CylinderMesh = CylinderFinder.Object;
 	BlockMesh = BlockFinder.Object;
 	BallMesh = BallFinder.Object;
+	GateMesh = GateFinder.Object;
 	CrystalMesh = CrystalFinder.Object;
 	SurfaceMaterial = SurfaceFinder.Object;
 	GlassMaterial = GlassFinder.Object;
@@ -170,7 +174,10 @@ void AGravityCubeManager::BeginPlay()
 	}
 	for (const FPuzzleBump& Bump : Level.Bumps)
 	{
-		BumpMeshes.Add(AddMesh(BlockMesh, CubeRoot, CellToLocal(FVector(Bump.Cell)), FVector(CellSize * 0.9f), BumpColor, BumpFinish));
+		// 차단기는 뒤의 구멍이 비치는 창살이고, 여는 부품과 같은 색이다.
+		const FPuzzlePart* Key = Bump.OpenedBy.IsNone() ? nullptr : Level.Parts.FindByPredicate([&Bump](const FPuzzlePart& Part) { return Part.Id == Bump.OpenedBy; });
+		BumpMeshes.Add(AddMesh(Key ? GateMesh : BlockMesh, CubeRoot, CellToLocal(FVector(Bump.Cell)), FVector(CellSize * 0.9f), Key ? GravityColor(Key->Gravity) : BumpColor, Key ? GateFinish : BumpFinish));
+		BumpHeights.Add(1.f);
 	}
 	BuildCore();
 
@@ -763,7 +770,7 @@ void AGravityCubeManager::TickClear(float DeltaSeconds)
 	{
 		ClearStart = Device->GetSecondsToBeat(ClearDelay);
 		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
-		Standing = Case->GetStandingRotation(-FRotator(0, Camera ? Camera->GetCameraRotation().Yaw : 0, 0).Vector());
+		Standing = Case->GetStandingRotation(-FRotator(0, (Camera ? Camera->GetCameraRotation().Yaw : 0) + Case->GetViewYaw(), 0).Vector());
 	}
 	ClearTime += DeltaSeconds;
 	const float ClearInterval = GetClearInterval();
@@ -812,6 +819,7 @@ void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
 	}
 	Case->SetSteps(CaseSteps);
 	Case->SetOpen(Open);
+	Case->Animate(DeltaSeconds, Device->GetBeat(), Open);
 	Device->SetShowcase(CaseSteps, Open);
 
 	const float Alpha = FMath::SmoothStep(0.f, 1.f, Stand);
@@ -904,9 +912,9 @@ void AGravityCubeManager::UpdateTransforms()
 	CubeRoot->SetRelativeLocation(Lowered + JoltImpact * 2.0 * FMath::Sin(JoltAge * 35.0) * FMath::Exp(-JoltAge * 12.0));
 
 	const float PhaseAppear = ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.05f, 1.f) : 1.f;
-	for (UStaticMeshComponent* Bump : BumpMeshes)
+	for (int32 Index = 0; Index < BumpMeshes.Num(); ++Index)
 	{
-		Bump->SetRelativeScale3D(FVector(CellSize * 0.9f / 100.f * PhaseAppear));
+		BumpMeshes[Index]->SetRelativeScale3D(FVector(CellSize * 0.9f / 100.f * PhaseAppear * FMath::Max(BumpHeights[Index], 0.01f)));
 	}
 	for (int32 Index = 0; Index < PartMeshes.Num(); ++Index)
 	{
@@ -984,7 +992,9 @@ void AGravityCubeManager::UpdateColors()
 
 	for (int32 Index = 0; Index < BumpMeshes.Num(); ++Index)
 	{
-		BumpMeshes[Index]->SetVisibility(Level.Bumps[Index].Phase == ShownPhase);
+		const bool bUp = Level.IsBumpUp(Level.Bumps[Index], ShownPhase, ShownAssembled);
+		BumpHeights[Index] = FMath::FInterpConstantTo(BumpHeights[Index], bUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 1.f / GateSeconds);
+		BumpMeshes[Index]->SetVisibility(Level.Bumps[Index].Phase == ShownPhase && BumpHeights[Index] > 0);
 	}
 
 	for (UStaticMeshComponent* Mark : FloorMarks)
@@ -1062,7 +1072,7 @@ bool AGravityCubeManager::IsSlotCovered(int32 PartIndex, const FVector& OpeningC
 	{
 		const FVector Point = OpeningCell + Step * Count;
 		const FIntVector Cell(FMath::RoundToInt32(Point.X), FMath::RoundToInt32(Point.Y), FMath::RoundToInt32(Point.Z));
-		if (Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Phase == ShownPhase && Bump.Cell == Cell; }))
+		if (Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Cell == Cell && Bump.OpenedBy.IsNone() && Bump.Phase == ShownPhase; }))
 		{
 			return true;
 		}
@@ -1072,6 +1082,21 @@ bool AGravityCubeManager::IsSlotCovered(int32 PartIndex, const FVector& OpeningC
 			{
 				return true;
 			}
+		}
+	}
+	return false;
+}
+
+bool AGravityCubeManager::HasSlotFacingFloor() const
+{
+	const FPuzzleLevel& Level = Session.GetLevel();
+	const FIntVector Floor = PuzzleDirToVector(Session.GetState().FloorDir);
+	for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
+	{
+		const FPuzzlePart& Part = Level.Parts[Index];
+		if (Part.Slot.IsSet() && Part.GetSlotPhase() == ShownPhase && !ShownAssembled[Index] && !Level.IsCore(Part.Slot.GetValue() + Floor))
+		{
+			return true;
 		}
 	}
 	return false;
