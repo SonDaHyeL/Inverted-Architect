@@ -3,6 +3,9 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Game/ClockCaseComponent.h"
+#include "Game/ClockworkComponent.h"
+#include "Game/WorkshopSet.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Puzzle/PuzzleSolver.h"
@@ -18,7 +21,8 @@ namespace
 	constexpr float RestoreSeconds = 0.25f;
 	constexpr float AssemblePause = 0.25f;
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
-	constexpr float ClearSpinSpeed = 20.f;		// 도/초
+	constexpr float ClearSwayDegrees = 32.f;	// 완성한 시계가 좌우로 도는 폭
+	constexpr float ClearSwaySpeed = 0.35f;
 	constexpr float AppearSeconds = 0.25f;
 	constexpr double DragCommitDegrees = 30.0;	// 여기를 넘으면 큐브가 다음 자세로 끌려가고, 놓으면 확정된다.
 	constexpr double DragReleaseDegrees = 20.0;	// 넘었다가 이만큼 되돌리면 확정이 풀린다.
@@ -31,21 +35,29 @@ namespace
 	constexpr float DemoSeconds = 1.3f;
 	constexpr int32 DemoCount = 3;
 	constexpr float LatchPoint = 0.75f;		// 회전 시간 중 딱 걸리는 시점
-	constexpr float ClearStart = 0.4f;
-	constexpr float ClearInterval = 0.2f;
+	constexpr float ClearDelay = 0.4f;
+	// 음 여섯 개 다음에 외장이 한 묶음씩 붙고, 탁자에 닿을 때 종이 울린다. 단위는 ClearInterval이다.
+	constexpr float CaseStart = 6.f;
+	constexpr float SetDownStart = CaseStart + UClockCaseComponent::NumSteps + 0.5f;
+	constexpr float FinaleSteps = 14.f;
+	constexpr float PutBackSeconds = 0.4f;
+	constexpr double CaseHalf = 33.5;		// 줄어든 유리 상자의 절반 크기
+	constexpr float ClearInterval = UClockworkComponent::BeatSeconds * 0.5;
 	constexpr float IdleDim = 0.3f;			// 지금 움직이지 않는 쪽의 밝기
 
 	const FLinearColor Brass(0.95f, 0.42f, 0.03f);
 	const FLinearColor Blue(0.02f, 0.35f, 1.f);
 	const FLinearColor Gold(1.f, 0.6f, 0.05f);
 	const FLinearColor Assembled(0.3f, 0.27f, 0.22f);
-	const FLinearColor CoreColor(0.1f, 0.11f, 0.135f);
+	const FLinearColor CoreColor(0.055f, 0.021f, 0.009f);
+	const FLinearColor ClearedCoreColor(0.17f, 0.065f, 0.018f);
+	const FLinearColor CageBrass(0.75f, 0.42f, 0.12f);
 	const FLinearColor BumpColor(0.3f, 0.3f, 0.31f);
 	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 
 	const FPuzzleFinish NormalFinish{0.9f, 0.3f, 0.12f};
 	const FPuzzleFinish BiasedFinish{0.7f, 0.22f, 0.25f};
-	const FPuzzleFinish CoreFinish{0.35f, 0.45f, 0.f};
+	const FPuzzleFinish CoreFinish{0.f, 0.42f, 0.f};
 	const FPuzzleFinish BumpFinish{0.f, 0.75f, 0.f};
 	const FPuzzleFinish FrameFinish{1.f, 0.35f, 0.f};
 	const FPuzzleFinish SlotFinish{0.6f, 0.3f, 0.9f};	// 채울 구멍이 가장 먼저 눈에 띄게 한다.
@@ -55,6 +67,17 @@ namespace
 	const FLinearColor& GravityColor(EPuzzleGravity Gravity)
 	{
 		return Gravity == EPuzzleGravity::Normal ? Brass : Blue;
+	}
+
+	/** 부품이 깨우는 시계 장치. */
+	TOptional<EClockMechanism> FindMechanism(const FPuzzlePart& Part)
+	{
+		static const TMap<FName, EClockMechanism> ById = {
+			{TEXT("Ball"), EClockMechanism::Escapement}, {TEXT("Roller"), EClockMechanism::MusicBox}, {TEXT("Pin"), EClockMechanism::Balance},
+			{TEXT("Gear"), EClockMechanism::GearTrain}, {TEXT("Weight"), EClockMechanism::Pendulum}, {TEXT("Core"), EClockMechanism::Dial}
+		};
+		const EClockMechanism* Found = ById.Find(Part.Id);
+		return Found ? TOptional<EClockMechanism>(*Found) : TOptional<EClockMechanism>();
 	}
 
 	/** 점점 빨라지다가 딱 걸리고, 살짝 지나쳤다가 제자리에 앉는다. */
@@ -83,27 +106,43 @@ AGravityCubeManager::AGravityCubeManager()
 	CubeRoot->SetupAttachment(RootComponent);
 	BiasRoot = CreateDefaultSubobject<USceneComponent>(TEXT("BiasRoot"));
 	BiasRoot->SetupAttachment(CubeRoot);
+	Clockwork = CreateDefaultSubobject<UClockworkComponent>(TEXT("Clockwork"));
+	Clockwork->SetupAttachment(CubeRoot);
+	Case = CreateDefaultSubobject<UClockCaseComponent>(TEXT("Case"));
+	Case->SetupAttachment(CubeRoot);
+	CageRoot = CreateDefaultSubobject<USceneComponent>(TEXT("CageRoot"));
+	CageRoot->SetupAttachment(CubeRoot);
+	FloorRoot = CreateDefaultSubobject<USceneComponent>(TEXT("FloorRoot"));
+	FloorRoot->SetupAttachment(RootComponent);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneFinder(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BlockFinder(TEXT("/Game/Meshes/SM_Block.SM_Block"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BallFinder(TEXT("/Game/Meshes/SM_Ball.SM_Ball"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> RollerFinder(TEXT("/Game/Meshes/SM_Roller.SM_Roller"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BarrelFinder(TEXT("/Game/Meshes/SM_Part_Barrel.SM_Part_Barrel"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DrumFinder(TEXT("/Game/Meshes/SM_Part_Drum.SM_Part_Drum"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BobFinder(TEXT("/Game/Meshes/SM_Part_Bob.SM_Part_Bob"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> JewelFinder(TEXT("/Game/Meshes/SM_Part_Jewel.SM_Part_Jewel"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> GearFinder(TEXT("/Game/Meshes/SM_Gear.SM_Gear"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrystalFinder(TEXT("/Game/Meshes/SM_Crystal.SM_Crystal"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SurfaceFinder(TEXT("/Game/Materials/M_Surface.M_Surface"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlassFinder(TEXT("/Game/Materials/M_Glass.M_Glass"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CaseFinder(TEXT("/Game/Materials/M_Case.M_Case"));
 	CubeMesh = CubeFinder.Object;
 	PlaneMesh = PlaneFinder.Object;
 	CylinderMesh = CylinderFinder.Object;
 	BlockMesh = BlockFinder.Object;
 	BallMesh = BallFinder.Object;
-	RollerMesh = RollerFinder.Object;
+	BarrelMesh = BarrelFinder.Object;
+	DrumMesh = DrumFinder.Object;
+	BobMesh = BobFinder.Object;
+	JewelMesh = JewelFinder.Object;
 	GearMesh = GearFinder.Object;
 	CrystalMesh = CrystalFinder.Object;
 	SurfaceMaterial = SurfaceFinder.Object;
 	GlassMaterial = GlassFinder.Object;
+	CaseMaterial = CaseFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> TurnFinder(TEXT("/Game/Audio/S_Turn.S_Turn"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> BiasFinder(TEXT("/Game/Audio/S_Bias.S_Bias"));
@@ -125,17 +164,19 @@ void AGravityCubeManager::BeginPlay()
 	const FPuzzleState& State = Session.GetState();
 	const float Half = Level.GridSize * CellSize * 0.5f;
 
-	AddFrame(CubeRoot, FVector::ZeroVector, FVector(Half + 1), 1.6f, FrameColor, FrameFinish);
+	AddFrame(CageRoot, FVector::ZeroVector, FVector(Half + 1), 1.6f, FrameColor, FrameFinish, &CageMeshes);
 	for (int32 Corner = 0; Corner < 8; ++Corner)
 	{
 		const FVector Sign(Corner & 1 ? 1 : -1, Corner & 2 ? 1 : -1, Corner & 4 ? 1 : -1);
-		AddMesh(BallMesh, CubeRoot, Sign * (Half + 1), FVector(4.5), FrameColor, FrameFinish)->SetCastShadow(false);
+		CageMeshes.Add(AddMesh(BallMesh, CageRoot, Sign * (Half + 1), FVector(4.5), FrameColor, FrameFinish));
+		CageMeshes.Last()->SetCastShadow(false);
 	}
 	for (const EPuzzleDir Dir : AllPuzzleDirs)
 	{
 		// 바깥만 보이는 유리라서 앞쪽 면만 비친다.
 		const FTransform Pane(FPuzzleOrientation::Align(FVector::UpVector, DirVector(Dir)), DirVector(Dir) * (Half + 1), FVector(Half * 2 / 100));
-		PuzzleVisuals::AddMesh(PlaneMesh, CubeRoot, Pane, GlassMaterial)->SetCastShadow(false);
+		GlassMeshes.Add(PuzzleVisuals::AddMesh(PlaneMesh, CageRoot, Pane, GlassMaterial));
+		GlassMeshes.Last()->SetCastShadow(false);
 	}
 	for (const FPuzzleBump& Bump : Level.Bumps)
 	{
@@ -144,7 +185,7 @@ void AGravityCubeManager::BeginPlay()
 	BuildCore();
 
 	// 바닥 표시는 공방에 고정되고, 편향 표시는 큐브와 함께 돈다.
-	AddFrame(RootComponent, FVector(0, 0, -Half - 5), FVector(Half + 5, Half + 5, 0), 2.5f, Brass, MarkFinish, &FloorMarks);
+	AddFrame(FloorRoot, FVector(0, 0, -Half - 5), FVector(Half + 5, Half + 5, 0), 2.5f, Brass, MarkFinish, &FloorMarks);
 	AddFrame(BiasRoot, FVector(0, 0, Half + 2.5f), FVector(Half - 6, Half - 6, 0), 2.f, Blue, MarkFinish, &BiasMarks);
 	BiasMarks.Add(AddMesh(CylinderMesh, BiasRoot, FVector(0, 0, Half + 10), FVector(4, 4, 14), Blue, MarkFinish));
 	BiasMarks.Add(AddMesh(CrystalMesh, BiasRoot, FVector(0, 0, Half + 23), FVector(16, 16, 16), Blue, MarkFinish));
@@ -152,12 +193,7 @@ void AGravityCubeManager::BeginPlay()
 	for (const FPuzzlePart& Part : Level.Parts)
 	{
 		const bool bNormal = Part.Gravity == EPuzzleGravity::Normal;
-		// 일반 부품은 둥글거나 네모난 모양, 편향 부품은 뾰족한 모양으로 구분한다.
-		UStaticMesh* Mesh = CrystalMesh;
-		if (bNormal)
-		{
-			Mesh = !Part.Slot.IsSet() ? BlockMesh : (Part.Phase == 0 ? BallMesh : (Part.Phase == 1 ? RollerMesh : GearMesh));
-		}
+		UStaticMesh* Mesh = GetPartMesh(Part);
 		PartMeshes.Add(AddMesh(Mesh, CubeRoot, FVector::ZeroVector, FVector(CellSize * 0.75f), GravityColor(Part.Gravity), bNormal ? NormalFinish : BiasedFinish));
 
 		USceneComponent* SlotRoot = nullptr;
@@ -178,8 +214,18 @@ void AGravityCubeManager::BeginPlay()
 				{
 					const FVector Out = DirVector(Dir);
 					AddFrame(SlotRoot, Out * CellSize * 0.5, (FVector::OneVector - Out.GetAbs()) * CellSize * 0.44, 2.2f, GravityColor(Part.Gravity), SlotFinish);
-					// 톱니바퀴는 정면이 보이게, 결정은 뾰족한 끝부터 들어가게 놓는다.
+					// 일반 부품은 정면이 보이게, 편향 부품은 뾰족한 끝부터 들어가게 놓는다.
 					Facing = FPuzzleOrientation::Align(FVector::UpVector, bNormal ? Out : -Out);
+
+					if (const TOptional<EClockMechanism> Mechanism = FindMechanism(Part))
+					{
+						const double FaceDistance = (Level.GridSize - 2) * CellSize * 0.5;
+						Clockwork->AddMechanism(Mechanism.GetValue(), Dir, FaceDistance);
+						if (Mechanism.GetValue() == EClockMechanism::Dial)
+						{
+							Case->Build(Dir, FaceDistance);
+						}
+					}
 
 					Light = NewObject<UPointLightComponent>(this);
 					Light->SetMobility(EComponentMobility::Movable);
@@ -195,8 +241,9 @@ void AGravityCubeManager::BeginPlay()
 			// 구멍 안에 짝이 되는 부품의 모양을 작고 어둡게 보여준다.
 			AddMesh(Mesh, SlotRoot, FVector::ZeroVector, FVector(CellSize * 0.4f), GravityColor(Part.Gravity) * 0.3f, GhostFinish)->SetRelativeRotation(Facing);
 			PartMeshes.Last()->SetRelativeRotation(Facing);
-			Cover = AddMesh(BlockMesh, CubeRoot, CellToLocal(FVector(Slot)), FVector(CellSize * 0.97f), CoreColor, CoreFinish);
+			Cover = AddCoreBlock(Slot);
 		}
+		SlotFacings.Add(Facing);
 		SlotRoots.Add(SlotRoot);
 		SlotCovers.Add(Cover);
 		SlotLights.Add(Light);
@@ -219,8 +266,39 @@ void AGravityCubeManager::BeginPlay()
 	ShownPhase = State.CurrentPhase;
 	CubeRotation = FPuzzleOrientation::Align(DirVector(State.FloorDir), FVector::DownVector);
 	BiasRotation = FPuzzleOrientation::Align(FVector::UpVector, DirVector(State.BiasDir));
+	UpdateShowcase(0);
 	UpdateTransforms();
 	UpdateColors();
+}
+
+UStaticMesh* AGravityCubeManager::GetPartMesh(const FPuzzlePart& Part) const
+{
+	// 일반 부품은 둥글거나 네모난 모양, 편향 부품은 끝이 뾰족한 모양으로 구분한다.
+	if (!Part.Slot.IsSet())
+	{
+		return BlockMesh;
+	}
+	if (const TOptional<EClockMechanism> Mechanism = FindMechanism(Part))
+	{
+		switch (Mechanism.GetValue())
+		{
+		case EClockMechanism::Escapement: return BarrelMesh;
+		case EClockMechanism::MusicBox: return DrumMesh;
+		case EClockMechanism::Pendulum: return BobMesh;
+		case EClockMechanism::Dial: return JewelMesh;
+		default: break;
+		}
+	}
+	return Part.Gravity == EPuzzleGravity::Normal ? GearMesh : CrystalMesh;
+}
+
+UStaticMeshComponent* AGravityCubeManager::AddCoreBlock(const FIntVector& Cell)
+{
+	const FTransform Transform(FQuat::Identity, CellToLocal(FVector(Cell)), FVector(CellSize * 0.97 / 100));
+	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(BlockMesh, CubeRoot, Transform, CaseMaterial, CoreColor, CoreFinish);
+	// 칸마다 나뭇결이 다르게 보이게 한다.
+	CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Cell.X * 3.7f, Cell.Y * 5.3f, Cell.Z * 7.1f));
+	return Block;
 }
 
 void AGravityCubeManager::BuildCore()
@@ -237,7 +315,7 @@ void AGravityCubeManager::BuildCore()
 				if (Level.IsCore(Cell) && !bIsSlot)
 				{
 					// 칸 사이의 틈이 겉면의 칸 수를 보여준다.
-					CoreMeshes.Add(AddMesh(BlockMesh, CubeRoot, CellToLocal(FVector(Cell)), FVector(CellSize * 0.97f), CoreColor, CoreFinish));
+					CoreMeshes.Add(AddCoreBlock(Cell));
 				}
 			}
 		}
@@ -486,7 +564,6 @@ void AGravityCubeManager::StartRestore()
 	const FPuzzleState& State = Session.GetState();
 	Events.Reset();
 	NextEvent = 0;
-	ClearSpin = 0;
 	ClearTime = 0;
 	ClearStep = 0;
 	LockTimes.Init(-1000, LockTimes.Num());
@@ -651,6 +728,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 		break;
 	}
 	PhaseTime += DeltaSeconds;
+	UpdateShowcase(DeltaSeconds);
 	UpdateTransforms();
 	UpdateColors();
 
@@ -693,41 +771,99 @@ void AGravityCubeManager::Jolt(const FVector& WorldDir, float Strength)
 
 void AGravityCubeManager::TickClear(float DeltaSeconds)
 {
+	if (ClearTime == 0)
+	{
+		ClearStart = Clockwork->GetSecondsToBeat(ClearDelay);
+		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		Standing = Case->GetStandingRotation(-FRotator(0, Camera ? Camera->GetCameraRotation().Yaw : 0, 0).Vector());
+	}
 	ClearTime += DeltaSeconds;
 	while (ClearStep < SlotParts.Num() && ClearTime >= ClearStart + ClearStep * ClearInterval)
 	{
 		LockTimes[SlotParts[ClearStep]] = GetWorld()->GetTimeSeconds();
 		PlayNote(ClearStep++);
 	}
+	while (ClearStep >= SlotParts.Num() && ClearStep < SlotParts.Num() + UClockCaseComponent::NumSteps && ClearTime >= ClearStart + (CaseStart + 1 + ClearStep - SlotParts.Num()) * ClearInterval)
+	{
+		// 외장이 붙을 때마다 조금씩 높아지는 소리로 딱 걸린다.
+		PlayEffect(LockSound, 0.45f, 1.f + 0.06f * (ClearStep++ - SlotParts.Num()));
+	}
 	if (ClearTime < GetClearFinaleTime())
 	{
 		return;
 	}
-	if (ClearStep == SlotParts.Num())
+	if (ClearStep == SlotParts.Num() + UClockCaseComponent::NumSteps)
 	{
 		++ClearStep;
-		Jolt(FVector::UpVector, 1.5f);
-		for (const int32 Step : {0, 2, 3, 5})
-		{
-			PlayNote(Step);
-		}
+		PlayEffect(LandSound, 0.8f, 0.7f);
+		Clockwork->PlayChime();
 	}
-	ClearSpin += ClearSpinSpeed * DeltaSeconds;
+	ClearSpin = ClearSwayDegrees * FMath::Sin((ClearTime - GetClearFinaleTime()) * ClearSwaySpeed);
+}
+
+void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
+{
+	if (ClearTime > 0)
+	{
+		const float Step = (ClearTime - ClearStart) / ClearInterval;
+		Stand = FMath::Clamp(ClearTime / (ClearStart + CaseStart * ClearInterval), 0.f, 1.f);
+		CaseSteps = FMath::Clamp(Step - CaseStart, 0.f, static_cast<float>(UClockCaseComponent::NumSteps));
+		SetDown = FMath::Clamp((Step - SetDownStart) / (FinaleSteps - SetDownStart), 0.f, 1.f);
+	}
+	else
+	{
+		const float Amount = DeltaSeconds / PutBackSeconds;
+		Stand = FMath::Max(Stand - Amount, 0.f);
+		CaseSteps = FMath::Max(CaseSteps - Amount * UClockCaseComponent::NumSteps, 0.0);
+		SetDown = FMath::Max(SetDown - Amount, 0.f);
+		ClearSpin *= Stand;
+	}
+	Case->SetSteps(CaseSteps);
+	Clockwork->SetCovered(FMath::Clamp(CaseSteps - 3.0, 0.0, 1.0));	// 시계판은 네 번째로 붙는다.
+
+	const float Alpha = FMath::SmoothStep(0.f, 1.f, Stand);
+	const double Half = Session.GetLevel().GridSize * CellSize * 0.5 + 1;
+	CageRoot->SetRelativeScale3D(FVector(FMath::Lerp(1.0, CaseHalf / Half, static_cast<double>(Alpha))));
+	for (UStaticMeshComponent* Mesh : CageMeshes)
+	{
+		SetColor(Mesh, FMath::Lerp(FrameColor, CageBrass, Alpha));
+	}
+	for (UStaticMeshComponent* Mesh : GlassMeshes)
+	{
+		Mesh->SetVisibility(Alpha < 0.9f);
+	}
+	// 퍼즐을 풀 때만 필요한 표시는 접는다.
+	const FVector Marks(FMath::Max(1.f - Alpha, 0.001f));
+	BiasRoot->SetRelativeScale3D(Marks);
+	FloorRoot->SetRelativeScale3D(Marks);
+	BiasRoot->SetVisibility(Alpha < 1.f && ShownPhase >= Session.GetLevel().BiasUnlockPhase, true);
+	FloorRoot->SetVisibility(Alpha < 1.f, true);
+}
+
+double AGravityCubeManager::GetShowcaseAlpha() const
+{
+	return FMath::SmoothStep(0.0, 1.0, static_cast<double>(SetDown));
 }
 
 float AGravityCubeManager::GetClearFinaleTime() const
 {
-	return ClearStart + SlotParts.Num() * ClearInterval + 0.3f;
+	return ClearStart + FinaleSteps * ClearInterval;
 }
 
 float AGravityCubeManager::GetGoldAlpha() const
 {
-	return FMath::Clamp((ClearTime - GetClearFinaleTime()) / 0.8f, 0.f, 1.f);
+	return ClearTime > 0 ? FMath::Clamp((ClearTime - GetClearFinaleTime()) / 0.8f, 0.f, 1.f) : 0.f;
 }
 
 float AGravityCubeManager::GetFlash(int32 PartIndex) const
 {
 	return FMath::Exp(-4.0 * (GetWorld()->GetTimeSeconds() - LockTimes[PartIndex]));
+}
+
+void AGravityCubeManager::SetVolume(float NewVolume)
+{
+	Volume = NewVolume;
+	Clockwork->SetVolume(Volume);
 }
 
 void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Loudness, float Pitch) const
@@ -751,12 +887,14 @@ void AGravityCubeManager::UpdateTransforms()
 	const FQuat DemoTurn = GetDemoTurn();
 	const FQuat CubeDemo = Demo.bTurnBias ? FQuat::Identity : DemoTurn;
 	const FQuat ShownBias = (Demo.bTurnBias ? CubeRotation.Inverse() * DemoTurn * CubeRotation : FQuat::Identity) * BiasRotation;
-	CubeRoot->SetRelativeRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(ClearSpin)) * CubeDemo * CubeRotation);
+	const FQuat Shown = FQuat::Slerp(CubeDemo * CubeRotation, Standing, FMath::SmoothStep(0.0, 1.0, static_cast<double>(Stand)));
+	CubeRoot->SetRelativeRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(ClearSpin)) * Shown);
 	BiasRoot->SetRelativeRotation(ShownBias);
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	const double JoltAge = Now - JoltTime;
-	CubeRoot->SetRelativeLocation(JoltImpact * 2.0 * FMath::Sin(JoltAge * 35.0) * FMath::Exp(-JoltAge * 12.0));
+	const FVector Lowered(0, 0, (AWorkshopSet::TableTop + UClockCaseComponent::FootDepth) * SetDown * SetDown);	// 점점 빨라지며 탁자에 닿는다.
+	CubeRoot->SetRelativeLocation(Lowered + JoltImpact * 2.0 * FMath::Sin(JoltAge * 35.0) * FMath::Exp(-JoltAge * 12.0));
 
 	const float PhaseAppear = ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.05f, 1.f) : 1.f;
 	for (UStaticMeshComponent* Bump : BumpMeshes)
@@ -767,11 +905,27 @@ void AGravityCubeManager::UpdateTransforms()
 	{
 		const float Appear = Session.GetLevel().Parts[Index].Phase == ShownPhase ? PhaseAppear : 1.f;
 		PartMeshes[Index]->SetRelativeScale3D(FVector(CellSize * 0.8f / 100.f * Appear * (1.f + 0.2f * GetFlash(Index))));
+		if (!Session.GetLevel().Parts[Index].Slot.IsSet() && Stand > 0)
+		{
+			PartMeshes[Index]->SetRelativeScale3D(PartMeshes[Index]->GetRelativeScale3D() * FMath::Max(1.f - Stand * 1.5f, 0.f));	// 시계에 쓰이지 않는 받침은 사라진다.
+		}
 		// 부딪힌 면에서 작게 튕긴다.
 		const double LandAge = Now - LandTimes[Index];
 		const FVector Bounce = LandImpacts[Index] * -0.15 * FMath::Abs(FMath::Sin(LandAge * 22.0)) * FMath::Exp(-LandAge * 11.0);
 		PartMeshes[Index]->SetRelativeLocation(CellToLocal(ShownCells[Index] + Bounce));
-		if (Session.GetLevel().Parts[Index].Gravity == EPuzzleGravity::Biased)
+		const FPuzzlePart& Part = Session.GetLevel().Parts[Index];
+		const TOptional<EClockMechanism> Mechanism = FindMechanism(Part);
+		if (ShownAssembled[Index] && Mechanism)
+		{
+			// 구멍에 들어간 부품은 제 장치와 함께 돈다.
+			const FQuat Spin(FVector::UpVector, FMath::DegreesToRadians(Clockwork->GetPartSpinDegrees(Mechanism.GetValue())));
+			PartMeshes[Index]->SetRelativeRotation(SlotFacings[Index] * Spin);
+		}
+		else if (Part.Gravity == EPuzzleGravity::Normal)
+		{
+			PartMeshes[Index]->SetRelativeRotation(SlotFacings[Index]);
+		}
+		else
 		{
 			PartMeshes[Index]->SetRelativeRotation(ShownBias);	// 뾰족한 끝이 편향 방향을 가리킨다.
 		}
@@ -783,10 +937,12 @@ void AGravityCubeManager::UpdateColors()
 	const FPuzzleLevel& Level = Session.GetLevel();
 	const bool bCleared = ShownPhase >= Level.NumPhases;
 	const float GoldAlpha = GetGoldAlpha();
+	const float Uncovered = 1.f - FMath::Clamp(CaseSteps, 0.0, 1.0);	// 외장이 덮이면 구멍의 빛이 새지 않게 끈다.
 	for (UStaticMeshComponent* Mesh : CoreMeshes)
 	{
-		SetColor(Mesh, FMath::Lerp(CoreColor, Gold * 0.25f, GoldAlpha));
+		SetColor(Mesh, FMath::Lerp(CoreColor, ClearedCoreColor, GoldAlpha));
 	}
+	Clockwork->SetFinale(ClearTime > 0 ? FMath::Clamp(ClearTime / GetClearFinaleTime(), 0.f, 1.f) : 0.f, GoldAlpha);
 	const EPuzzleGravity ActiveGravity = bBiasPreview ? EPuzzleGravity::Biased : EPuzzleGravity::Normal;
 	const float Pulse = 1.f + 0.35f * FMath::Sin(GetWorld()->GetTimeSeconds() * 5.0);
 
@@ -800,14 +956,18 @@ void AGravityCubeManager::UpdateColors()
 		}
 		SetColor(PartMeshes[Index], Color);
 		PartMeshes[Index]->SetVisibility(Part.Phase <= ShownPhase);
+		if (const TOptional<EClockMechanism> Mechanism = FindMechanism(Part))
+		{
+			Clockwork->SetAwake(Mechanism.GetValue(), ShownAssembled[Index]);
+		}
 		if (SlotRoots[Index])
 		{
 			// 채운 구멍은 번쩍인 뒤 은은하게 켜져 있다.
 			const bool bFilled = ShownAssembled[Index];
 			const float Flash = GetFlash(Index);
 			SlotRoots[Index]->SetVisibility(Part.Phase == ShownPhase || bFilled, true);
-			SlotLights[Index]->SetIntensity(bFilled ? 4.f + 150.f * Flash : 0.f);
-			const FLinearColor Base = FMath::Lerp(GravityColor(Part.Gravity), Gold, GoldAlpha) * (bFilled ? FMath::Max(Flash, FMath::Lerp(0.12f, 0.8f, GoldAlpha)) : 1.f);
+			SlotLights[Index]->SetIntensity(bFilled ? (4.f + 150.f * Flash) * Uncovered : 0.f);
+			const FLinearColor Base = FMath::Lerp(GravityColor(Part.Gravity), Gold, GoldAlpha) * (bFilled ? FMath::Max(Flash, FMath::Lerp(0.12f, FMath::Lerp(0.2f, 0.8f, Uncovered), GoldAlpha)) : 1.f);
 			const TArray<TObjectPtr<USceneComponent>>& Edges = SlotRoots[Index]->GetAttachChildren();
 			for (int32 Child = 0; Child < Edges.Num(); ++Child)
 			{
@@ -823,7 +983,6 @@ void AGravityCubeManager::UpdateColors()
 		BumpMeshes[Index]->SetVisibility(Level.Bumps[Index].Phase == ShownPhase);
 	}
 
-	const bool bBiasUnlocked = ShownPhase >= Level.BiasUnlockPhase;
 	for (UStaticMeshComponent* Mark : FloorMarks)
 	{
 		SetColor(Mark, Brass * (bBiasPreview ? IdleDim : 1.f));
@@ -831,7 +990,6 @@ void AGravityCubeManager::UpdateColors()
 	for (UStaticMeshComponent* Mark : BiasMarks)
 	{
 		SetColor(Mark, Blue * (bBiasPreview ? 1.f : IdleDim));
-		Mark->SetVisibility(bBiasUnlocked);
 	}
 }
 

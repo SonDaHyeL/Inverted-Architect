@@ -1,0 +1,75 @@
+# 만든 모델과 소리를 프로젝트로 가져온다. README의 '시계 소리와 모델 고치기'를 본다.
+import glob, os, sys
+import unreal as U
+
+SOURCE = sys.argv[1]
+tools = U.AssetToolsHelpers.get_asset_tools()
+lib = U.MaterialEditingLibrary
+
+
+def import_all(pattern, destination):
+    tasks = []
+    for path in glob.glob(os.path.join(SOURCE, pattern)):
+        task = U.AssetImportTask()
+        for key, value in dict(filename=path, destination_path=destination, automated=True, replace_existing=True, save=False).items():
+            task.set_editor_property(key, value)
+        tasks.append(task)
+    tools.import_asset_tasks(tasks)
+    return [os.path.splitext(os.path.basename(t.get_editor_property('filename')))[0] for t in tasks]
+
+
+for name in import_all('Meshes/*.obj', '/Game/Meshes'):
+    mesh = U.load_asset('/Game/Meshes/' + name)
+    box = mesh.get_bounding_box()
+    U.log('mesh %s %s %s' % (name, box.min, box.max))
+    U.EditorAssetLibrary.save_loaded_asset(mesh)
+
+for name in import_all('Audio/*.wav', '/Game/Audio'):
+    wave = U.load_asset('/Game/Audio/' + name)
+    if name != 'S_Clock_Chime':
+        # 아직 안 들리는 겹도 같은 자리에서 계속 돌아야 박자가 맞는다.
+        wave.set_editor_property('looping', True)
+        wave.set_editor_property('virtualization_mode', U.VirtualizationMode.PLAY_WHEN_SILENT)
+        wave.set_editor_property('loading_behavior', U.SoundWaveLoadingBehavior.FORCE_INLINE)
+    U.EditorAssetLibrary.save_loaded_asset(wave)
+    U.log('sound %s %.4f' % (name, wave.get_editor_property('duration')))
+
+# 돌아가는 물건에 쓰는 나무. M_Wood는 월드 좌표를 써서 물건이 돌면 무늬가 흐른다.
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Case'):
+    m = tools.create_asset('M_Case', '/Game/Materials', U.Material, U.MaterialFactoryNew())
+
+    def node(kind, x, y, **values):
+        n = lib.create_material_expression(m, getattr(U, 'MaterialExpression' + kind), x, y)
+        for key, value in values.items():
+            n.set_editor_property(key, value)
+        return n
+
+    def link(a, b, pin):
+        if not lib.connect_material_expressions(a, '', b, pin):
+            U.log_error('link failed %s -> %s.%s' % (a.get_name(), b.get_name(), pin))
+
+    def pair(kind, a, b, x, y):
+        n = node(kind, x, y)
+        link(a, n, 'A')
+        link(b, n, 'B')
+        return n
+
+    color = node('VectorParameter', -600, 0, parameter_name='Color', default_value=U.LinearColor(.1, .045, .02, 1))
+    local = pair('Multiply', node('LocalPosition', -1500, 200), node('Constant3Vector', -1500, 350, constant=U.LinearColor(.006, .085, .085, 1)), -1250, 250)
+    place = pair('Add', local, node('VectorParameter', -1500, 500, parameter_name='Offset', default_value=U.LinearColor(0, 0, 0, 0)), -1050, 300)
+    noise = node('Noise', -850, 300, levels=4, output_min=0.0, output_max=1.0, scale=1.0)
+    link(place, noise, str(lib.get_material_expression_input_names(noise)[0]))
+    tone = node('LinearInterpolate', -600, 250)
+    link(node('Constant', -850, 150, r=.65), tone, 'A')
+    link(node('Constant', -850, 220, r=1.35), tone, 'B')
+    link(noise, tone, 'Alpha')
+    P = U.MaterialProperty
+    base = pair('Multiply', color, tone, -300, 0)
+    lib.connect_material_property(base, '', P.MP_BASE_COLOR)
+    lib.connect_material_property(node('ScalarParameter', -600, 450, parameter_name='Metallic', default_value=0), '', P.MP_METALLIC)
+    lib.connect_material_property(node('ScalarParameter', -600, 550, parameter_name='Roughness', default_value=.5), '', P.MP_ROUGHNESS)
+    lib.connect_material_property(pair('Multiply', base, node('ScalarParameter', -600, 650, parameter_name='Glow', default_value=0), -300, 500), '', P.MP_EMISSIVE_COLOR)
+    m.set_editor_property('used_with_nanite', True)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Case')

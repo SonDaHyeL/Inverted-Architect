@@ -24,6 +24,14 @@
 | `F11` 또는 `Alt+Enter` | 전체 화면 / 창 모드 (메뉴에서도 바꿀 수 있다) |
 | `Esc` | 메뉴 (에디터에서는 플레이가 끝나므로 화면의 **메뉴** 버튼을 쓴다) |
 
+## 시계 소리와 모델 고치기
+
+첫 번째 큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_clock_music.js`의 음과 박자, `Tools/make_clock_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Tools/UpdateClock.ps1
+```
+
 ## 배포판 만들기
 
 언리얼 에디터를 닫고 실행하면 `Packaged/InvertedArchitect-버전-Windows.zip`이 생긴다. 버전은 `Config/DefaultGame.ini`의 `ProjectVersion`이다.

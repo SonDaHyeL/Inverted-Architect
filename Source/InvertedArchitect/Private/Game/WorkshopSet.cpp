@@ -13,7 +13,6 @@
 
 namespace
 {
-	constexpr float TableTop = -105.f;
 	constexpr float FloorHeight = -300.f;
 	constexpr float WallDistance = 620.f;
 	constexpr float WallHeight = 700.f;
