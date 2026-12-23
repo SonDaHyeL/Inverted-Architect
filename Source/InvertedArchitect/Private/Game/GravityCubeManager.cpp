@@ -809,10 +809,14 @@ TOptional<FVector> AGravityCubeManager::GetTurnTarget(EPuzzleTurn Turn, bool bTu
 	{
 		return {};	// 자기 축으로 도는 회전
 	}
+	if (!bTurnBias)
+	{
+		return GetActorLocation() + To * Half * 0.8 + FVector::UpVector * Half;	// 윗면을 끄는 방향과 맞도록 윗면 가장자리에 둔다.
+	}
 	// 뒤쪽 글자는 큐브에 겹치지 않게 더 멀리, 위쪽 글자는 안내 문구에 닿지 않게 가까이 둔다.
 	const double Away = FMath::Max(0.0, FVector::DotProduct(To, FRotator(0, CameraYawDegrees, 0).Vector()));
 	const double Margin = To.Z > 0.5 ? 0.0 : 24.0 + 30.0 * Away;
-	return GetActorLocation() + To * (Half + Margin) + (bTurnBias ? FVector::ZeroVector : FVector::DownVector * Half);
+	return GetActorLocation() + To * (Half + Margin);
 }
 
 FText AGravityCubeManager::GetNotice() const

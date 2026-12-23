@@ -55,6 +55,10 @@ private:
 			return World != nullptr;
 		}
 
+		if (!FSlateApplication::Get().IsActive())
+		{
+			FSlateApplication::Get().ProcessApplicationActivationEvent(true);	// 창이 뒤에 있으면 버튼이 눌리지 않는다.
+		}
 		if (bGrabbing)
 		{
 			// 실제 커서가 끼어들지 않도록 매 프레임 위치를 다시 알린다.
