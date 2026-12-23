@@ -136,7 +136,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 			MakeButton(LOCTEXT("Menu", "메뉴 (Esc)"), 13, Args._OnMenu)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(16)[Tools]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(16, 90)
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(16)
 		[
 			SNew(SBox)
 			.Visibility(ShowWhen([IsFinaleDone] { return IsFinaleDone.Get(); }))

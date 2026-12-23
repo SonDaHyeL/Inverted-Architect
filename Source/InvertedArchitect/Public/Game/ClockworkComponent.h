@@ -42,6 +42,8 @@ public:
 	void SetVolume(float NewVolume) { Volume = NewVolume; }
 	/** 완성했을 때 0에서 1로 올린다. 바늘이 여러 바퀴 돌아 12시를 가리키고, 장치가 황금빛으로 빛난다. */
 	void SetFinale(float WindAlpha, float NewGoldAlpha);
+	/** 외장의 시계판이 덮이면 바늘을 그 위로 올리고 검게 바꾼다. */
+	void SetCovered(float NewCovered) { Covered = NewCovered; }
 	void PlayChime() const;
 
 	/** 지금부터 최소 MinSeconds가 지난 뒤 처음 오는 박자까지 남은 시간. */
@@ -84,6 +86,7 @@ private:
 	/** 바늘을 다 감은 박자. */
 	double WoundBeat = 0;
 	float Gold = 0;
+	float Covered = 0;
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UStaticMesh>> Pieces;

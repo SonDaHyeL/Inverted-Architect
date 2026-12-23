@@ -17,6 +17,7 @@ namespace
 	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
 	const TCHAR* VolumeKey = TEXT("Volume");
 
+	constexpr double ShowcasePitch = -12.0;
 	constexpr double WindowRatio = 0.75;		// 창 모드의 크기. 모니터에 들어가는 16:9의 비율.
 	constexpr float OrbitDegreesPerUnit = 2.5f;
 	constexpr float TitleOrbitSpeed = 6.f;		// 시작 화면에서 도는 속도 (도/초).
@@ -102,6 +103,7 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	{
 		ToggleFullscreen();
 	}
+	CameraPawn->SetShowcase(Cube->GetShowcaseAlpha());
 	if (WasInputKeyJustPressed(EKeys::Escape) && Screen != EPuzzleScreen::Title)
 	{
 		if (Screen == EPuzzleScreen::Paused)
@@ -150,7 +152,9 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	{
 		FacedPhase = Phase;
 		// 새 단계는 늘 위에서 내려다보며 시작한다. 밑면은 Space를 눌렀을 때만 올려다본다.
-		CameraPawn->SetView(CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }));
+		CameraPawn->SetView(Cube->GetSession().IsCleared()
+			? FRotator(ShowcasePitch, CameraPawn->GetView().Yaw, 0)	// 완성한 시계는 앞에서 본다.
+			: CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }));
 		bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
 	}
 	if (WasInputKeyJustPressed(EKeys::SpaceBar))

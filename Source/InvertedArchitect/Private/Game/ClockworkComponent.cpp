@@ -16,6 +16,7 @@ namespace
 	constexpr float FadeInSpeed = 2.5f;
 	constexpr float FadeOutSpeed = 6.f;
 	constexpr double PinRadius = 20.0;
+	constexpr double HandLift = 3.5;		// 외장 시계판의 두께
 	constexpr double FinaleTurns = 3.0;		// 완성할 때 긴바늘이 도는 바퀴 수
 	constexpr double StartMinutes = 7.0;	// 시계판이 깨어날 때 긴바늘 자리
 
@@ -23,6 +24,7 @@ namespace
 	const FLinearColor DarkMetal(0.1f, 0.075f, 0.05f);
 	const FLinearColor Ivory(0.75f, 0.62f, 0.42f);
 	const FLinearColor GoldColor(1.f, 0.6f, 0.05f);
+	const FLinearColor HandInk(0.012f, 0.009f, 0.008f);
 	const FPuzzleFinish MetalFinish{0.95f, 0.32f, 0.05f};
 
 	/** 박자마다 한 칸씩 튀듯이 넘어간다. 살짝 지나쳤다가 돌아온다. */
@@ -312,6 +314,11 @@ void UClockworkComponent::Animate(EClockMechanism Mechanism, double Beat)
 		const double LongGoal = (FMath::CeilToDouble(Minutes / 60.0) + FinaleTurns) * 60.0;
 		Turn(1, (FMath::Lerp(Minutes, LongGoal, Alpha) + Since) * 6.0);
 		Turn(0, FMath::Lerp(Hours, FMath::CeilToDouble(Hours / 12.0) * 12.0, Alpha) * 30.0 + Since * 0.5);
+		for (int32 Hand = 0; Hand < Movers.Num(); ++Hand)
+		{
+			Movers[Hand]->SetRelativeLocation(FVector(0, 0, 1.2 + 0.7 * Hand + HandLift * Covered));
+			CastChecked<UMaterialInstanceDynamic>(Movers[Hand]->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(Metal, HandInk, Covered));
+		}
 		break;
 	}
 

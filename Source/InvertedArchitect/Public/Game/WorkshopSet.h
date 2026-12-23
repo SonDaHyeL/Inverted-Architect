@@ -16,6 +16,8 @@ class INVERTEDARCHITECT_API AWorkshopSet : public AActor
 public:
 	AWorkshopSet();
 
+	static constexpr float TableTop = -105.f;	// 탁자 윗면의 높이
+
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
