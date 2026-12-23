@@ -61,7 +61,7 @@ public:
 	/** 가장 짧은 답의 다음 한 수. 멈춰 있을 때만 찾는다. */
 	TOptional<FPuzzleMove> FindNextMove() const;
 
-	/** 이 회전이 큐브를 굴려 보낼 쪽, 또는 편향 화살표가 향하게 될 면의 월드 위치. 쓸 수 없으면 비어 있다. */
+	/** 이 회전을 하려면 윗면을 끌어야 할 쪽, 또는 편향 화살표가 향하게 될 면의 월드 위치. 쓸 수 없으면 비어 있다. */
 	TOptional<FVector> GetTurnTarget(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees) const;
 
 	/** 지금 채워야 할 구멍이 이 위치에서 얼마나 안 보이는지. 구멍마다 등지고 있으면 2, 가려져 있으면 1을 더한다. */

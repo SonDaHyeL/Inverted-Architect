@@ -128,10 +128,9 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 
 	const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
 
-	const int32 Phase = Cube->GetSession().GetState().CurrentPhase;
-	if (Phase != FacedPhase && Cube->IsIdle() && !bLookAround)
+	if (bFaceOnStart && Cube->IsIdle())
 	{
-		FacedPhase = Phase;
+		bFaceOnStart = false;
 		FaceHoles();
 	}
 	if (WasInputKeyJustPressed(EKeys::SpaceBar))
@@ -254,6 +253,7 @@ void APuzzlePlayerController::UpdateHintMarker()
 
 void APuzzlePlayerController::Play()
 {
+	bFaceOnStart |= Screen == EPuzzleScreen::Title;
 	Screen = EPuzzleScreen::Playing;
 }
 
@@ -269,7 +269,7 @@ void APuzzlePlayerController::OpenMenu()
 void APuzzlePlayerController::Restart()
 {
 	bHintShown = false;
-	FacedPhase = INDEX_NONE;
+	bFaceOnStart = true;
 	Cube->RequestRestart();
 	Play();
 }
@@ -309,15 +309,15 @@ void APuzzlePlayerController::SaveVolume()
 
 void APuzzlePlayerController::FaceHoles()
 {
-	if (const TOptional<double> Yaw = FindYawToHoles())
+	if (const TOptional<FRotator> View = FindViewToHoles(true))
 	{
-		GetPawn<APuzzleCameraPawn>()->SetViewYaw(Yaw.GetValue());
+		GetPawn<APuzzleCameraPawn>()->SetView(View.GetValue());
 	}
 }
 
-TOptional<double> APuzzlePlayerController::FindYawToHoles() const
+TOptional<FRotator> APuzzlePlayerController::FindViewToHoles(bool bAllowEqual) const
 {
-	return GetPawn<APuzzleCameraPawn>()->FindClearerYaw([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); });
+	return GetPawn<APuzzleCameraPawn>()->FindClearerView([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }, bAllowEqual);
 }
 
 void APuzzlePlayerController::ShowHint()
@@ -371,7 +371,7 @@ FText APuzzlePlayerController::GetNoticeText() const
 	const FText Notice = Cube->GetNotice();
 	const APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
 	const int32 HiddenScore = Notice.IsEmpty() && CameraPawn ? Cube->GetHiddenSlotScore(CameraPawn->GetViewLocation()) : 0;
-	const bool bCanFace = HiddenScore > 0 && FindYawToHoles().IsSet();
+	const bool bCanFace = HiddenScore > 0 && FindViewToHoles(false).IsSet();
 	// 더 나은 쪽이 없을 때 조금 가려진 정도는 알리지 않는다.
 	if (bCanFace || HiddenScore >= 2)
 	{

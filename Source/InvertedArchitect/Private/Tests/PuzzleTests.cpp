@@ -292,8 +292,8 @@ bool FPuzzleDragTest::RunTest(const FString&)
 		TestTrue(TEXT("Opposite undoes the turn"), (FPuzzleOrientation::MakeTurn(FPuzzleOrientation::Opposite(Turn), 54) * FPuzzleOrientation::MakeTurn(Turn, 54)).IsIdentity(1.e-6));
 	}
 
-	// 게임과 같은 네 시점에서 화면 오른쪽이 +X, 아래가 +Y인 평행 투영으로 확인한다.
-	for (const double Yaw : {-126.0, -36.0, 54.0, 144.0})
+	// 시점은 자유롭게 멈추므로 여러 각도에서, 화면 오른쪽이 +X, 아래가 +Y인 평행 투영으로 확인한다.
+	for (const double Yaw : {-126.0, -90.0, -36.0, 0.0, 20.0, 54.0, 100.0, 144.0, 170.0})
 	{
 		const FRotationMatrix View(FRotator(-24, Yaw, 0));
 		const auto Project = [&View](const FVector& Point)
@@ -314,7 +314,7 @@ bool FPuzzleDragTest::RunTest(const FString&)
 		// 보이는 옆면은 가로로 끌면 제자리에서 돌고, 아래로 끌면 앞으로 넘어온다.
 		for (const FVector& Normal : {FVector::XAxisVector, -FVector::XAxisVector, FVector::YAxisVector, -FVector::YAxisVector})
 		{
-			if (FVector::DotProduct(Normal, View.GetScaledAxis(EAxis::X)) > 0)
+			if (FVector::DotProduct(Normal, View.GetScaledAxis(EAxis::X)) > -0.5)
 			{
 				continue;
 			}

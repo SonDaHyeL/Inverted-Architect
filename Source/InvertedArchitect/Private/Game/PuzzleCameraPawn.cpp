@@ -9,13 +9,12 @@ namespace
 {
 	const FRotator HomeRotation(-24, 144, 0);
 	constexpr float SettleSpeed = 6.f;
-	constexpr double SwitchDegrees = 20.0;	// 이만큼 돌리면 옆 방향으로 넘어간다.
 }
 
 APuzzleCameraPawn::APuzzleCameraPawn()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	ViewYaw = HomeRotation.Yaw;
+	View = HomeRotation;
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
@@ -82,8 +81,7 @@ void APuzzleCameraPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!bLookingAround)
 	{
-		const FRotator Rest(HomeRotation.Pitch, ViewYaw, 0);
-		Arm->SetRelativeRotation(FMath::RInterpTo(Arm->GetRelativeRotation(), Rest, DeltaSeconds, SettleSpeed));
+		Arm->SetRelativeRotation(FMath::RInterpTo(Arm->GetRelativeRotation(), View, DeltaSeconds, SettleSpeed));
 	}
 	LightRig->SetRelativeRotation(FRotator(0, Arm->GetRelativeRotation().Yaw - HomeRotation.Yaw, 0));
 }
@@ -92,43 +90,47 @@ void APuzzleCameraPawn::SetLookingAround(bool bEnabled)
 {
 	if (bLookingAround && !bEnabled)
 	{
-		const double Turned = FMath::FindDeltaAngleDegrees(ViewYaw, Arm->GetRelativeRotation().Yaw);
-		double Steps = FMath::RoundToDouble(Turned / 90.0);
-		if (Steps == 0 && FMath::Abs(Turned) > SwitchDegrees)
-		{
-			Steps = FMath::Sign(Turned);
-		}
-		ViewYaw = FRotator::NormalizeAxis(ViewYaw + Steps * 90.0);
+		View = Arm->GetRelativeRotation();
 	}
 	bLookingAround = bEnabled;
 }
 
-TOptional<double> APuzzleCameraPawn::FindClearerYaw(TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore) const
+TOptional<FRotator> APuzzleCameraPawn::FindClearerView(TFunctionRef<int32(const FVector& ViewLocation)> GetHiddenScore, bool bAllowEqual) const
 {
-	TOptional<double> Best;
-	int32 Fewest = GetHiddenScore(GetRestLocation(ViewYaw));
-	for (const double Offset : {90.0, -90.0, 180.0})
+	TOptional<FRotator> Best;
+	int32 Fewest = GetHiddenScore(GetViewLocation()) + (bAllowEqual ? 1 : 0);
+	const FRotator Nearest = GetNearestCorner();
+	// 조금만 돌아도 되는 쪽부터 본다.
+	const double Side = FMath::FindDeltaAngleDegrees(Nearest.Yaw, View.Yaw) < 0 ? -90.0 : 90.0;
+	for (const double Offset : {0.0, Side, -Side, 180.0})
 	{
-		const double Yaw = FRotator::NormalizeAxis(ViewYaw + Offset);
-		const int32 Hidden = GetHiddenScore(GetRestLocation(Yaw));
+		const FRotator Corner(Nearest.Pitch, FRotator::NormalizeAxis(Nearest.Yaw + Offset), 0);
+		const int32 Hidden = GetHiddenScore(GetLocationFor(Corner));
 		if (Hidden < Fewest)
 		{
 			Fewest = Hidden;
-			Best = Yaw;
+			Best = Corner;
 		}
 	}
 	return Best;
 }
 
-FVector APuzzleCameraPawn::GetViewLocation() const
+FRotator APuzzleCameraPawn::GetNearestCorner() const
 {
-	return bLookingAround ? Camera->GetComponentLocation() : GetRestLocation(ViewYaw);
+	const double Steps = FMath::RoundToDouble(FMath::FindDeltaAngleDegrees(HomeRotation.Yaw, View.Yaw) / 90.0);
+	return FRotator(HomeRotation.Pitch, FRotator::NormalizeAxis(HomeRotation.Yaw + Steps * 90.0), 0);
 }
 
-FVector APuzzleCameraPawn::GetRestLocation(double YawDegrees) const
+FVector APuzzleCameraPawn::GetViewLocation() const
 {
-	return GetActorLocation() - FRotator(HomeRotation.Pitch, YawDegrees, 0).Vector() * Arm->TargetArmLength;
+	return bLookingAround ? Camera->GetComponentLocation() : GetLocationFor(View);
 }
+
+FVector APuzzleCameraPawn::GetLocationFor(const FRotator& Rotation) const
+{
+	return GetActorLocation() - Rotation.Vector() * Arm->TargetArmLength;
+}
+
 void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 {
 	FRotator Rotation = Arm->GetRelativeRotation();
