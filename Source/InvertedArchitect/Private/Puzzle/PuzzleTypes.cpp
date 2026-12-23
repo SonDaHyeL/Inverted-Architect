@@ -48,8 +48,12 @@ bool FPuzzleLevel::IsBumpUp(const FPuzzleBump& Bump, int32 Phase, const TArray<b
 	{
 		return false;
 	}
-	const int32 Key = Bump.OpenedBy.IsNone() ? INDEX_NONE : Parts.IndexOfByPredicate([&Bump](const FPuzzlePart& Part) { return Part.Id == Bump.OpenedBy; });
-	return Key == INDEX_NONE || !Assembled[Key];
+	if (Bump.GetKey().IsNone())
+	{
+		return true;
+	}
+	const int32 Key = Parts.IndexOfByPredicate([&Bump](const FPuzzlePart& Part) { return Part.Id == Bump.GetKey(); });
+	return Assembled[Key] == Bump.OpenedBy.IsNone();
 }
 
 FPuzzleLevel FPuzzleLevel::MakeDemo()
@@ -138,5 +142,27 @@ FPuzzleLevel FPuzzleLevel::MakeSteamTrain()
 	Level.AddPart(TEXT("Whistle"), EPuzzleGravity::Biased, {3, 4, 3}, FIntVector(3, 2, 2), 2);
 	Level.AddPart(TEXT("Coal"), EPuzzleGravity::Normal, {0, 2, 1}, FIntVector(2, 2, 1), 2, 3);	// 3단계의 받침이 4단계의 부품이 된다.
 	Level.AddPart(TEXT("Lamp"), EPuzzleGravity::Biased, {3, 1, 4}, FIntVector(2, 2, 3), 3);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeLighthouse()
+{
+	FPuzzleLevel Level;
+	Level.GridSize = FIntVector(5, 5, 7);
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{1, 0, 2}, 0}, {{2, 2, 0}, 0}, {{2, 0, 3}, 0}, {{4, 0, 3}, 0},
+		{{0, 2, 5}, 1}, {{0, 3, 4}, 1}, {{4, 4, 5}, 1}, {{4, 1, 4}, 1, NAME_None, TEXT("Compass")},
+		{{0, 2, 0}, 2}, {{0, 0, 4}, 2}, {{1, 4, 2}, 2}, {{0, 1, 3}, 2},
+		{{1, 0, 6}, 3}, {{2, 3, 0}, 3}, {{2, 2, 6}, 3, TEXT("Fish")}, {{2, 3, 6}, 3, NAME_None, TEXT("Fish")}
+	};
+	Level.AddPart(TEXT("Shell"), EPuzzleGravity::Biased, {2, 1, 0}, FIntVector(2, 1, 2), 0);
+	Level.AddPart(TEXT("Compass"), EPuzzleGravity::Normal, {0, 2, 3}, FIntVector(1, 2, 4), 1);
+	Level.AddPart(TEXT("Bell"), EPuzzleGravity::Biased, {0, 4, 2}, FIntVector(3, 2, 4), 1);
+	Level.AddPart(TEXT("Helm"), EPuzzleGravity::Normal, {2, 4, 5}, FIntVector(2, 3, 2), 2);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {0, 4, 1}, {}, 2);
+	Level.AddPart(TEXT("Fish"), EPuzzleGravity::Biased, {4, 2, 1}, FIntVector(2, 2, 1), 3);
+	Level.AddPart(TEXT("Beacon"), EPuzzleGravity::Normal, {4, 3, 1}, FIntVector(2, 2, 5), 3);
 	return Level;
 }

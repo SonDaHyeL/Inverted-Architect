@@ -22,8 +22,10 @@ public:
 	void SetLookingAround(bool bEnabled);
 	void Orbit(float YawDegrees, float PitchDegrees);
 	void Zoom(float Steps);
-	/** Alpha가 1이면 Distance만큼 물러나 탁자에 놓인 완성품을 화면 가운데에 둔다. */
-	void SetShowcase(double Alpha, double Distance);
+	/** 음수면 다가간다. */
+	void StepBack(double Distance);
+	/** Alpha가 1이면 Distance만큼 물러나 탁자에 놓인 완성품의 Height를 화면 가운데에 둔다. */
+	void SetShowcase(double Alpha, double Distance, double Height);
 
 
 	void SetView(const FRotator& Rotation) { View = Rotation; }

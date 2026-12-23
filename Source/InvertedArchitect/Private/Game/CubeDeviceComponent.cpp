@@ -68,14 +68,14 @@ UStaticMeshComponent* UCubeDeviceComponent::AddPiece(FMechanism& Mechanism, cons
 	return Made;
 }
 
-void UCubeDeviceComponent::AddMechanism(int32 Mechanism, EPuzzleDir Out, double FaceDistance, const FVector& Up)
+void UCubeDeviceComponent::AddMechanism(int32 Mechanism, EPuzzleDir Out, const FVector& Center, const FVector& Up)
 {
 	const FVector Normal(PuzzleDirToVector(Out));
 	const bool bHasUp = !Up.IsNearlyZero() && FMath::IsNearlyZero(FVector::DotProduct(Up, Normal));
 	FMechanism& Made = Mechanisms[Mechanism];
 	Made.Root = NewObject<USceneComponent>(GetOwner());
 	Made.Root->SetupAttachment(this);
-	Made.Root->SetRelativeLocationAndRotation(Normal * FaceDistance, bHasUp ? FRotationMatrix::MakeFromZY(Normal, -Up).ToQuat() : FPuzzleOrientation::Align(FVector::UpVector, Normal));
+	Made.Root->SetRelativeLocationAndRotation(Center, bHasUp ? FRotationMatrix::MakeFromZY(Normal, -Up).ToQuat() : FPuzzleOrientation::Align(FVector::UpVector, Normal));
 	Made.Root->RegisterComponent();
 	BuildMechanism(Mechanism, Made);
 	Made.Root->SetVisibility(false, true);

@@ -10,7 +10,9 @@ namespace
 	const FRotator HomeRotation(-24, 144, 0);
 	constexpr double UnderPitch = 32.0;	// 아래에서 올려다보는 시점
 	constexpr double MaxPitch = 35.0;
-	constexpr double ShowcaseHeight = -36.0;	// 탁자에 놓인 완성품의 가운데
+	constexpr double MinDistance = 180.0;
+	constexpr double MaxDistance = 500.0;
+	constexpr double WallDistance = 585.0;	// 더 물러나면 공방의 선반에 가린다.
 	constexpr float SettleSpeed = 6.f;
 	constexpr double SettleMaxDegrees = 170.0;	// 반대쪽으로 돌 때도 1초에 이만큼만 돌아서 눈으로 따라갈 수 있다.
 }
@@ -184,15 +186,21 @@ void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 	Arm->SetRelativeRotation(Rotation);
 }
 
-void APuzzleCameraPawn::SetShowcase(double Alpha, double Distance)
+void APuzzleCameraPawn::SetShowcase(double Alpha, double Distance, double Height)
 {
-	Arm->SetRelativeLocation(FVector(0, 0, ShowcaseHeight * Alpha));
-	Camera->SetRelativeLocation(FVector(-Distance * Alpha, 0, 0));
-	Camera->PostProcessSettings.DepthOfFieldFocalDistance = Arm->TargetArmLength + Distance * Alpha;
+	const double Back = FMath::Min(Distance, WallDistance - Arm->TargetArmLength) * Alpha;
+	Arm->SetRelativeLocation(FVector(0, 0, Height * Alpha));
+	Camera->SetRelativeLocation(FVector(-Back, 0, 0));
+	Camera->PostProcessSettings.DepthOfFieldFocalDistance = Arm->TargetArmLength + Back;
+}
+
+void APuzzleCameraPawn::StepBack(double Distance)
+{
+	Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength + Distance, MinDistance, MaxDistance);
+	Camera->PostProcessSettings.DepthOfFieldFocalDistance = Arm->TargetArmLength;
 }
 
 void APuzzleCameraPawn::Zoom(float Steps)
 {
-	Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength - Steps * 25.f, 180.f, 500.f);
-	Camera->PostProcessSettings.DepthOfFieldFocalDistance = Arm->TargetArmLength;
+	StepBack(Steps * -25.0);
 }

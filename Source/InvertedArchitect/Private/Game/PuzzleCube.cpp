@@ -4,6 +4,8 @@
 #include "Game/ClockCaseComponent.h"
 #include "Game/ClockworkBirdComponent.h"
 #include "Game/ClockworkComponent.h"
+#include "Game/LighthouseCaseComponent.h"
+#include "Game/LighthouseComponent.h"
 #include "Game/MusicBoxCaseComponent.h"
 #include "Game/MusicBoxComponent.h"
 #include "Game/SteamTrainCaseComponent.h"
@@ -60,6 +62,17 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("TrainGoal4", "이번에는 파란 전조등이 차단기를 엽니다. 불을 켜고 석탄을 화덕에 넣으세요")
 			},
 			FLinearColor(0.03f, 0.028f, 0.032f), FLinearColor(0.09f, 0.075f, 0.07f)
+		},
+		{
+			TEXT("Lighthouse"), LOCTEXT("Lighthouse", "등대"), FPuzzleLevel::MakeLighthouse(),
+			ULighthouseComponent::StaticClass(), ULighthouseCaseComponent::StaticClass(),
+			{
+				LOCTEXT("LighthouseGoal1", "이번 큐브는 세로로 깁니다. 파란 화살표를 끌어 소라를 넣으세요"),
+				LOCTEXT("LighthouseGoal2", "점선 자리에는 디딤돌이 솟습니다. 노란 나침반을 끼우면 파란 종이 걸릴 곳이 생깁니다"),
+				LOCTEXT("LighthouseGoal3", "파란 블록은 받침입니다. 노란 조타륜이 걸릴 자리로 옮겨 두세요"),
+				LOCTEXT("LighthouseGoal4", "파란 물고기를 끼우면 꼭대기가 열리고 디딤돌이 솟습니다. 등불을 꼭대기에 넣으세요")
+			},
+			FLinearColor(0.018f, 0.034f, 0.045f), FLinearColor(0.05f, 0.09f, 0.11f)
 		}
 	};
 	return Cubes;

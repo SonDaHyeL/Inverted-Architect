@@ -73,3 +73,48 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Case'):
     lib.recompile_material(m)
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_Case')
+
+# 등대의 빛줄기. 빛을 더하기만 하고, 모델의 +X 끝(100)으로 갈수록, 그리고 옆 가장자리로 갈수록 옅어진다.
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Beam'):
+    m = tools.create_asset('M_Beam', '/Game/Materials', U.Material, U.MaterialFactoryNew())
+    m.set_editor_property('blend_mode', U.BlendMode.BLEND_ADDITIVE)
+    m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property('two_sided', True)
+
+    def make(kind, **values):
+        n = lib.create_material_expression(m, getattr(U, 'MaterialExpression' + kind), -600, 0)
+        for key, value in values.items():
+            n.set_editor_property(key, value)
+        return n
+
+    def wire(a, b, pin):
+        if not lib.connect_material_expressions(a, '', b, pin):
+            U.log_error('link failed %s -> %s.%s' % (a.get_name(), b.get_name(), pin))
+        return b
+
+    along = make('ComponentMask', r=True, g=False, b=False, a=False)
+    wire(make('LocalPosition'), along, '')
+    share = make('Multiply', const_b=0.01)
+    wire(along, share, 'A')
+    left = make('OneMinus')
+    wire(share, left, '')
+    fade = make('Power', const_exponent=1.6)
+    wire(left, fade, 'Base')
+    # 보는 쪽을 향한 가운데가 밝다.
+    facing = make('DotProduct')
+    wire(make('PixelNormalWS'), facing, 'A')
+    wire(make('CameraVectorWS'), facing, 'B')
+    size = make('Abs')
+    wire(facing, size, '')
+    soft = make('Power', const_exponent=2.5)
+    wire(size, soft, 'Base')
+    both = make('Multiply')
+    wire(fade, both, 'A')
+    wire(soft, both, 'B')
+    light = make('Multiply')
+    wire(both, light, 'A')
+    wire(make('VectorParameter', parameter_name='Color', default_value=U.LinearColor(1, .8, .45, 1)), light, 'B')
+    lib.connect_material_property(light, '', U.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Beam')

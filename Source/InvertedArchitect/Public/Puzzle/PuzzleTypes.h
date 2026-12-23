@@ -64,18 +64,24 @@ struct FPuzzlePart
 	int32 GetSlotPhase() const { return FMath::Max(Phase, SlotPhase); }
 };
 
-/** 부품을 멈춰 세우는 돌기. 정해진 Phase 동안에만 솟아 있다. OpenedBy가 있으면 그 부품을 끼울 때 내려가는 차단기이다. */
+/** 부품을 멈춰 세우는 돌기. 정해진 Phase 동안에만 솟아 있다. OpenedBy가 있으면 그 부품을 끼울 때 내려가는 차단기이고, RaisedBy가 있으면 그때 솟는 디딤돌이다. */
 struct FPuzzleBump
 {
 	FIntVector Cell = FIntVector::ZeroValue;
 	int32 Phase = 0;
 	FName OpenedBy;
+	/** 이 부품을 끼우면 솟아오르는 디딤돌이면 그 부품의 Id. 다른 부품이 그 칸에 있으면 비켜날 때까지 기다린다. */
+	FName RaisedBy;
+
+	/** 솟거나 내려가게 하는 부품. 늘 솟아 있으면 비어 있다. */
+	FName GetKey() const { return OpenedBy.IsNone() ? RaisedBy : OpenedBy; }
 };
 
 /** 변하지 않는 레벨 정의. */
 struct FPuzzleLevel
 {
-	int32 GridSize = 5;
+	/** 축마다 칸 수. 정육면체가 아니어도 된다. */
+	FIntVector GridSize = FIntVector(5);
 	int32 NumPhases = 1;
 
 	/** 이 Phase부터 중력 회전을 쓸 수 있다. */
@@ -92,10 +98,11 @@ struct FPuzzleLevel
 	TArray<FPuzzleBump> Bumps;
 	TArray<FPuzzlePart> Parts;
 
+	bool IsInside(const FIntVector& Cell) const { return Cell.GetMin() >= 0 && (GridSize - Cell).GetMin() > 0; }
+
 	bool IsCore(const FIntVector& Cell) const
 	{
-		const auto IsInner = [this](int32 Value) { return Value > 0 && Value < GridSize - 1; };
-		return bSolidCore && IsInner(Cell.X) && IsInner(Cell.Y) && IsInner(Cell.Z);
+		return bSolidCore && Cell.GetMin() > 0 && (GridSize - Cell).GetMin() > 1;
 	}
 
 	/** 그 Phase에 부품이 놓여 있는지. */
@@ -119,6 +126,8 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeClockworkBird();
 	/** 네 번째 큐브인 증기 기관차. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeSteamTrain();
+	/** 다섯 번째 큐브인 등대. 세로로 길다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeLighthouse();
 
 private:
 	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);

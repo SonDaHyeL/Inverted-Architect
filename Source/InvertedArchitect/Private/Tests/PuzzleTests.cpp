@@ -61,6 +61,17 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> LighthouseSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(NegY), Bias(PosZ), Bias(PosY)},
+			{Cube(NegX), Cube(PosZ), Cube(PosX), Bias(PosX), Bias(PosZ), Bias(NegY), Bias(NegX)},
+			{Bias(PosY), Bias(PosX), Cube(NegZ), Cube(NegX), Cube(NegY)},
+			{Bias(NegY), Bias(PosZ), Cube(PosZ), Bias(NegX), Cube(NegX), Bias(NegZ), Cube(PosY), Bias(PosY), Bias(PosZ), Cube(NegZ)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -71,7 +82,8 @@ namespace PuzzleTests
 	TArray<FStage> AllStages()
 	{
 		return {{TEXT("Clock"), FPuzzleLevel::MakeDemo(), DemoSolution()}, {TEXT("MusicBox"), FPuzzleLevel::MakeMusicBox(), MusicBoxSolution()},
-			{TEXT("Bird"), FPuzzleLevel::MakeClockworkBird(), BirdSolution()}, {TEXT("Train"), FPuzzleLevel::MakeSteamTrain(), TrainSolution()}};
+			{TEXT("Bird"), FPuzzleLevel::MakeClockworkBird(), BirdSolution()}, {TEXT("Train"), FPuzzleLevel::MakeSteamTrain(), TrainSolution()},
+			{TEXT("Lighthouse"), FPuzzleLevel::MakeLighthouse(), LighthouseSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -357,6 +369,39 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 			TestEqual(TEXT("The gate opens before the second fall"), Events[1].Type, EPuzzleEventType::PartAssembled);
 			TestEqual(TEXT("Then the waiting part falls"), Events[2].PartIndex, 1);
 		}
+	}
+
+	{
+		// 디딤돌은 짝이 되는 부품을 끼운 뒤에만 길을 막고, 그 칸에 이미 있던 부품은 비켜날 수 있다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 2, 2}), MakePart(EPuzzleGravity::Biased, {4, 2, 4})};
+		Level.Parts[0].Id = TEXT("Key");
+		Level.Parts[0].Slot = FIntVector(1, 2, 2);
+		Level.Bumps = {{{0, 2, 1}, 0}, {{4, 2, 0}, 0, NAME_None, TEXT("Key")}};
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("A lowered step does not block"), State.PartCells[1], FIntVector(4, 2, 0));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
+		TestTrue(TEXT("Key part assembled"), State.Assembled[0]);
+		TestEqual(TEXT("The step waits for the part on it"), State.PartCells[1], FIntVector(4, 2, 0));
+		FPuzzleSolver::ApplyMove(Level, State, Bias(PosY));
+		TestEqual(TEXT("The part leaves the step"), State.PartCells[1], FIntVector(4, 4, 0));
+		FPuzzleSolver::ApplyMove(Level, State, Bias(PosX));
+		FPuzzleSolver::ApplyMove(Level, State, Bias(NegY));
+		TestEqual(TEXT("A raised step blocks"), State.PartCells[1], FIntVector(4, 3, 0));
+	}
+
+	{
+		// 축마다 크기가 다른 큐브에서도 끝까지 떨어지고 몸통은 한 칸 안쪽이다.
+		FPuzzleLevel Level;
+		Level.GridSize = FIntVector(5, 5, 7);
+		Level.bSolidCore = true;
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 0, 0}), MakePart(EPuzzleGravity::Biased, {2, 2, 6})};
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("The tall core holds the part"), State.PartCells[1], FIntVector(2, 2, 6));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosZ));
+		TestEqual(TEXT("The part falls along the long side"), State.PartCells[0], FIntVector(4, 0, 6));
 	}
 	return true;
 }
