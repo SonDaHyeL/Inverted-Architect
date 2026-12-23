@@ -12,8 +12,25 @@ class INVERTEDARCHITECT_API UCelestialGlobeComponent : public UCubeDeviceCompone
 public:
 	UCelestialGlobeComponent();
 
+	virtual bool IsLightPart(FName PartId) const override;
+
 protected:
 	virtual void BuildMechanism(int32 Index, FMechanism& Mechanism) override;
 	virtual void Animate(int32 Index, FMechanism& Mechanism, double Beat) override;
 	virtual double GetSpinDegrees(int32 Index, double Beat) const override;
+
+private:
+	/** 빛을 더하기만 하는 조각을 붙인다. 크기는 cm이다. */
+	void AddLight(FMechanism& Mechanism, const TCHAR* Piece, UMaterialInterface* Material, double Size);
+	void AnimateComets(const TArray<UStaticMeshComponent*>& Movers, double Beat);
+
+	/** 빛 덩어리(공), 번지는 빛(납작한 원), 혜성의 꼬리. Tools/import_cube_assets.py에서 만든다. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> GlowMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> HaloMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> TrailMaterial;
 };

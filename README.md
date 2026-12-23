@@ -1,6 +1,6 @@
 # Inverted Architect
 
-두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계, 오르골, 새장 속 태엽 새, 증기 기관차, 등대, 천구의로 완성된다. Unreal Engine 5.9, C++.
+두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계, 오르골, 새장 속 태엽 새, 증기 기관차, 등대, 별하늘을 펼치는 천구의로 완성된다. Unreal Engine 5.9, C++.
 
 - 기획서: [Docs/inverted_architect.md](Docs/inverted_architect.md)
 - 퍼즐 규칙: `Source/InvertedArchitect/*/Puzzle` (액터에 의존하지 않는 C++)

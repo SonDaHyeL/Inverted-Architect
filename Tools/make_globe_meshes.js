@@ -18,8 +18,9 @@ m.lathe([[0, -34], [starry(5, 47, 21), -22], [starry(5, 47, 21), -10], [starry(5
 m = new Mesh('SM_Globe_PartSun').lathe([[0, -32], [18, -28], [30, -14], [33, 0], [30, 14], [18, 28], [0, 32]], 48, 50);
 for (let i = 0; i < 12; i++) m.tube([[...polar(28, i * 30), 0, 7], [...polar(38, i * 30), 0, 5], [...polar(i % 2 ? 45 : 49, i * 30), 0, 0.8]], 14, [0, 0, 1]);
 m.save();
-m = new Mesh('SM_Globe_PartComet').lathe([[0, -8], [15, -4], [25, 8], [26, 20], [19, 33], [8, 43], [0, 50]], 40, 50);
-for (let i = 0; i < 6; i++) { const at = (r, a, z, w) => [...polar(r, i * 60 + a), z, w]; m.tube([at(18, 0, 12, 8), at(25, 10, -8, 7), at(33, 24, -28, 4.5), at(41, 42, -45, 1)], 14, [0, 0, 1], true); }
+// 혜성: 빛나는 구체와 뒤로 흩날리는 가는 꼬리
+m = new Mesh('SM_Globe_PartComet').lathe([[0, -20], [10, -18.5], [19, -12], [25, -2], [26, 8], [23, 18], [16, 28], [8, 37], [3, 44], [0, 50]], 48, 60);
+for (let i = 0; i < 5; i++) { const at = (r, a, z, w) => [...polar(r, i * 72 + a), z, w]; m.tube([at(17, 0, -4, 5), at(23, 14, -18, 4), at(27, 32, -32, 2.6), at(33, 50, -48, 0.6)], 14, [0, 0, 1], true); }
 m.save();
 m = new Mesh('SM_Globe_PartSaturn').lathe([[0, -32], [18, -27], [28, -14], [30, 0], [26, 14], [15, 30], [6, 42], [0, 50]], 48, 50);
 m.ring(34, 39, -3, 1, 64).ring(41, 48, -3, 1, 64);
@@ -43,10 +44,10 @@ m = new Mesh('SM_Globe_Ray');
 { const at = t => [13 + 13.5 * t, 1.1 * Math.sin(t * Math.PI * 2) * (1 - t * 0.4)], w = t => 1.75 * Math.pow(1 - t, 0.7) + 0.08; for (let i = 0; i < 16; i++) m.bar(at(i / 16), at((i + 1) / 16), w(i / 16) * 2, w((i + 1) / 16) * 2, 0.2, 1.7); }
 m.save();
 new Mesh('SM_Globe_SunRing').ring(10.9, 12.8, 0, 2, 72).save();
-// 3 혜성: 반지름 24의 길을 +y로 달린다.
-m = new Mesh('SM_Globe_Comet');
-{ const on = (r, a, w) => [...polar(r, a), 1.2, w]; m.ball(on(24, 0).slice(0, 3), 1.9, 20); for (const [side, long] of [[0, 78], [1, 58], [-1, 58]]) m.tube(Array.from({ length: 13 }, (_, i) => { const t = i / 12; return on(24 + side * (0.5 + 1.7 * t), -2 - long * t, 0.95 * Math.pow(1 - t, 0.8) + 0.06); }), 8, [0, 0, 1], true); }
-m.map(0, ([x, y, z]) => [x, y, 0.2 + z * 0.7]).save();
+// 3 혜성: 반지름 24의 길에 남는 빛의 꼬리. 머리는 게임에서 빛나는 공으로 놓는다. M_Trail이 끝으로 갈수록 옅어지게 한다.
+new Mesh('SM_Globe_CometTrail').tube(Array.from({ length: 29 }, (_, i) => { const s = i / 28; return [...polar(24, -84 * s), 0, 1.7 * Math.pow(1 - s, 0.7) + 0.12]; }), 14, [0, 0, 1], true).save();
+// 빛이 번지는 자리. 반지름이 50이고 M_Halo가 가장자리로 갈수록 옅어지게 한다.
+new Mesh('SM_Globe_Halo').lathe([[50, 0], [0, 0]], 48).save();
 new Mesh('SM_Globe_CometRing').ring(10.9, 12.2, 0, 1.6, 72).ring(27.4, 28.4, 0, 1, 96).save();
 // 4 토성: 기울어 도는 세 겹의 고리와 위성
 new Mesh('SM_Globe_BandInner').ring(12.4, 16, 0, 0.7, 96).save();
@@ -111,54 +112,67 @@ const link = (mesh, r, width, gap, sides, side) => {
 	return mesh;
 };
 
-// 외장. +x가 앞, z가 위이고 큐브 중심이 원점이다. 천구는 북극이 z인 자세로 만들고 게임에서 기울인다.
-const SCALE = 5, R = 56, FOOT = -100;
-const dome = (from, to) => Array.from({ length: 41 }, (_, i) => { const a = (from + (to - from) * i / 40) * Math.PI / 180; return [R * Math.cos(a), R * Math.sin(a)]; });
-new Mesh('SM_Globe_CaseNorth').lathe(dome(0, 90), 160, 60).scaled(SCALE).save();
-new Mesh('SM_Globe_CaseSouth').lathe(dome(-90, 0), 160, 60).scaled(SCALE).save();
-// 천구에 박힌 금빛 별
-m = new Mesh('SM_Globe_CaseStars');
-for (const { d, size } of [...fixed, ...faint]) {
-	const from = m.v.length, u = unit(cross(Math.abs(d[2]) > 0.95 ? [1, 0, 0] : [0, 0, 1], d)), v = cross(d, u);
-	if (size) star(m, size === 3 ? 8 : 5, [0, 1.15, 1.6, 2.5][size], [0, 0.5, 0.7, 0.95][size], R - 0.2, R + 0.65);
-	else m.disc(0.34 + 0.25 * random(), R - 0.2, R + 0.3, 8);
-	m.map(from, ([x, y, z]) => d.map((k, j) => u[j] * x + v[j] * y + k * z));
+// 큐브의 겉에 새기는 하늘 지도. 하늘을 정육면체에 비춰서 별자리가 모서리를 넘어 옆면으로 이어진다. +x가 앞, z가 위이고, 가져올 때 y가 뒤집힌다.
+const HALF = 30, HOLE = 11.2;
+const FACES = { Front: [0, 1], Back: [0, -1], Right: [1, -1], Left: [1, 1], Top: [2, 1], Bottom: [2, -1] };
+for (const [name, [axis, sign]] of Object.entries(FACES)) {
+	const [p, q] = [0, 1, 2].filter(i => i !== axis);
+	const project = d => { if (d[axis] * sign <= 0.05) return null; const k = HALF / (d[axis] * sign), u = d[p] * k, v = d[q] * k; return Math.max(Math.abs(u), Math.abs(v)) < HALF - 0.8 && Math.max(Math.abs(u), Math.abs(v)) > HOLE ? [u, v] : null; };
+	const raise = ([u, v, h]) => { const o = [0, 0, 0]; o[p] = u; o[q] = v; o[axis] = sign * (HALF + h); return o; };
+	const flip = cross([p === 0, p === 1, p === 2].map(Number), [q === 0, q === 1, q === 2].map(Number))[axis] * sign < 0;
+	const lay = (mesh, from) => mesh.map(from, ([x, y, z]) => raise(flip ? [y, x, z] : [x, y, z]));
+	const flat = ([u, v]) => flip ? [v, u] : [u, v];
+	m = new Mesh('SM_Globe_Face' + name);
+	for (const [a, b] of lines) {
+		let last = null;
+		for (let i = 0; i <= 60; i++) {
+			const at = project(unit(a.map((v, j) => v * (1 - i / 60) + b[j] * i / 60)));
+			if (last && at) { const from = m.v.length; m.bar(flat(last), flat(at), 0.34, 0.34, 0, 0.16); lay(m, from); }
+			last = at;
+		}
+	}
+	for (const { d, size } of [...fixed, ...faint]) {
+		const at = project(d); if (!at) continue;
+		const from = m.v.length, c = flat(at);
+		if (size) { star(m, size === 3 ? 8 : 5, [0, 0.9, 1.25, 1.9][size], [0, 0.4, 0.55, 0.72][size], 0, 0.45).map(from, ([x, y, z]) => [x + c[0], y + c[1], z]); } else m.disc(0.26, 0, 0.26, 8, c);
+		lay(m, from);
+	}
+	m.save();
 }
+// 몸통의 모서리를 두르는 가는 황동 테
+m = new Mesh('SM_Globe_Frame');
+for (const a of [-1, 1]) for (const b of [-1, 1]) for (let axis = 0; axis < 3; axis++) { const end = s => { const o = [0, 0, 0], others = [0, 1, 2].filter(i => i !== axis); o[axis] = s * 30; o[others[0]] = a * 30; o[others[1]] = b * 30; return [...o, 0.85]; }; m.tube([end(-1), end(1)], 12, axis === 2 ? [1, 0, 0] : [0, 0, 1]); }
+for (const x of [-30, 30]) for (const y of [-30, 30]) for (const z of [-30, 30]) m.ball([x, y, z], 1.6, 16);
+m.save();
+
+// 외장: 큐브를 가리지 않고 둘러싸는 혼천의. +x가 앞, z가 위이고 큐브 중심이 원점이다.
+const SCALE = 5, FOOT = -106;
+new Mesh('SM_Globe_CaseBase').lathe([[0, FOOT], [42, FOOT], [43, FOOT + 1], [43, FOOT + 3.6], [40, FOOT + 5.6], [34, FOOT + 6.6], [32, FOOT + 9], [0, FOOT + 9]], 96, 30).scaled(SCALE).save();
+m = new Mesh('SM_Globe_CaseStem').ring(40.6, 44, FOOT + 1.4, FOOT + 2.8, 96);
+m.lathe([[0, FOOT + 8], [19, FOOT + 8], [19, FOOT + 10], [10, FOOT + 12], [6, FOOT + 15], [8.5, FOOT + 18], [9.6, FOOT + 20], [8.5, FOOT + 22], [5, FOOT + 24], [5, FOOT + 26], [8, FOOT + 28], [8, FOOT + 33.6], [0, FOOT + 33.6]], 48, 40);
+// 고리를 받치며 말려 올라가는 두 팔
+for (const s of [1, -1]) m.tube([[0, s * 5, FOOT + 20, 2], [0, s * 16, FOOT + 19, 2.1], [0, s * 28, FOOT + 25, 1.9], [0, s * 37, FOOT + 36, 1.6], [0, s * 41, FOOT + 44, 1.3]], 14, [1, 0, 0], true).ball([0, s * 41, FOOT + 45], 2.6, 18);
 m.scaled(SCALE).save();
-link(new Mesh('SM_Globe_CaseLines'), R + 0.05, 0.22, 0.05, 6).scaled(SCALE).save();
-// 천구의 적도와 황도, 네 개의 시간권
-const tilted = degrees => { const [c, s] = polar(1, degrees); return ([x, y, z]) => [x, y * c - z * s, y * s + z * c]; };
-m = new Mesh('SM_Globe_CaseCircles');
-const hoop = (inner, outer, half, turn) => { const from = m.v.length; m.ring(inner, outer, -half, half, 180).map(from, turn); };
-hoop(R - 0.5, R + 0.3, 0.3, p => p);
-hoop(R - 0.5, R + 0.3, 0.45, tilted(23.4));
-m.scaled(SCALE).save();
-// 받침대와 기둥
-m = new Mesh('SM_Globe_CaseBase').lathe([[0, FOOT], [46, FOOT], [47, FOOT + 1], [47, FOOT + 4], [44, FOOT + 6.5], [38, FOOT + 8], [36, FOOT + 11], [0, FOOT + 11]], 96, 30).scaled(SCALE).save();
-m = new Mesh('SM_Globe_CaseStem').ring(44.6, 48, FOOT + 1.6, FOOT + 3.2, 96);
-m.lathe([[0, FOOT + 10], [20, FOOT + 10], [20, FOOT + 12], [11, FOOT + 14], [7, FOOT + 18], [9.5, FOOT + 22], [11, FOOT + 24], [9.5, FOOT + 26], [6, FOOT + 28], [6, FOOT + 30], [12, FOOT + 33], [12, FOOT + 36], [0, FOOT + 36]], 48, 40).scaled(SCALE).save();
-// 지평선 고리를 떠받치는 네 팔
-m = new Mesh('SM_Globe_CaseArms');
-for (let i = 0; i < 4; i++) {
-	const arc = (r, a, w) => { const [c, s] = polar(r, a); return [...polar(c, i * 90 + 45), s, w]; };
-	m.tube([arc(66, -84, 2.6), ...Array.from({ length: 15 }, (_, k) => arc(70, -78 + 5.2 * k, 2.3 - 0.05 * k))], 14, [...polar(1, i * 90 + 135), 0], true);
-	m.ball([...polar(70, i * 90 + 45), -2.6], 3.2, 20);
+// 고리는 모두 앞을 보고 서 있다. 위아래의 축으로 바로 바깥 고리에 걸려 제각각 돈다. [안쪽, 바깥, 반두께, 바깥 고리까지]
+const upright = ([x, y, z]) => [z, x, y];
+const RINGS = { Inner: [55.4, 58, 1.7, 60.2], Middle: [60, 62.8, 1.9, 65.2], Outer: [65, 68, 2.1, 70.6], Fixed: [70.4, 74.4, 2.6, 0] };
+for (const [name, [inner, outer, half, next]] of Object.entries(RINGS)) {
+	m = new Mesh('SM_Globe_Ring' + name).ring(inner, outer, -half, half, 180);
+	// 양옆의 가는 테와 눈금
+	for (const s of [1, -1]) {
+		const z = d => [Math.min(s * half, s * (half + d)), Math.max(s * half, s * (half + d))];
+		m.ring(outer - 0.7, outer, ...z(0.5), 180);
+		for (let i = 0; i < 72; i++) m.bar(polar(inner + (i % 6 ? 1.2 : 0.3), i * 5), polar(outer - 0.6, i * 5), 0.4, i % 6 ? 0.4 : 0.9, ...z(0.35));
+	}
+	m.map(0, upright);
+	if (next) for (const s of [1, -1]) m.tube([[0, 0, s * (outer - 0.8), 1.3], [0, 0, s * (next + 0.6), 1.3]], 16).ball([0, 0, s * inner], 0.9, 16);
+	if (!next) m.lathe([[0, 73], [4, 73], [4.4, 75], [2, 76.4], [2, 78], [3.4, 79.4], [3.6, 81], [2.4, 83], [0.8, 84.4], [0, 86]], 32, 40);
+	m.scaled(SCALE).save();
+	// 고리 양옆에 박힌 빛나는 별
+	m = new Mesh('SM_Globe_Gems' + name);
+	for (const s of [1, -1]) for (let i = 0; i < 12; i++) { const from = m.v.length, c = polar((inner + outer) / 2, i * 30 + 15); star(m, 4, 1.7, 0.6, half - 0.1, half + 0.9).map(from, ([x, y, z]) => [x + c[0], (y + c[1]) * s, z * s]); }
+	m.map(0, upright).scaled(SCALE).save();
 }
-m.scaled(SCALE).save();
-// 눈금이 새겨진 지평선 고리
-m = new Mesh('SM_Globe_CaseHorizon').ring(64, 75, -1.6, 1.4, 180);
-for (let i = 0; i < 72; i++) m.bar(polar(i % 6 ? 71.6 : 68.4, i * 5), polar(74, i * 5), 0.5, i % 6 ? 0.5 : 1.1, 1.2, 1.9);
-m.scaled(SCALE).save();
-// 천구를 세로로 두르는 자오선 고리와 축. 기운 북극 쪽 끝에 꼭지가 달린다.
-m = new Mesh('SM_Globe_CaseMeridian');
-hoop(58.4, 62.4, 1.5, ([x, y, z]) => [z, x, y]);
-{
-	const from = m.v.length;
-	m.lathe([[0, 62], [4, 62], [4.4, 64], [2, 65.4], [2, 67], [4, 69], [4.4, 71.4], [3, 74], [1, 76], [0.5, 80], [0, 81]], 32, 40);
-	m.lathe([[0, 55], [2, 55], [2, 63], [0, 63]], 24, 30).lathe([[0, -63], [2, -63], [2, -55], [0, -55]], 24, 30);
-	m.map(from, tilted(-23.4));
-}
-m.scaled(SCALE).save();
 
 // 완성하면 공방에 펼쳐지는 별하늘. 반지름이 100이다.
 m = new Mesh('SM_Globe_SkyStars');

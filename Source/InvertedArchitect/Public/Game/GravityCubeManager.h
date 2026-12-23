@@ -37,6 +37,30 @@ struct FPuzzleHatch
 	TObjectPtr<UStaticMeshComponent> Band;
 };
 
+/** 빛으로 된 부품이 날아간 자리에 남는 꼬리와 불티. 자리는 모두 큐브 기준이다. */
+USTRUCT()
+struct FPuzzleTrail
+{
+	GENERATED_BODY()
+
+	int32 PartIndex = INDEX_NONE;
+
+	/** 앞의 것을 차례로 뒤쫓는 빛. 첫째가 부품을 감싼다. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Glows;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Sparks;
+
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> Light;
+
+	TArray<FVector> SparkVelocities;
+	TArray<double> SparkTimes;
+	int32 NextSpark = 0;
+	double LastSparkTime = 0;
+};
+
 /** 조작을 받아 퍼즐 상태를 바꾸고, 그 결과를 회전과 낙하로 보여준다. */
 UCLASS()
 class INVERTEDARCHITECT_API AGravityCubeManager : public AActor
@@ -185,6 +209,10 @@ private:
 	void UpdateMarks(float DeltaSeconds);
 	void UpdateTransforms();
 	void UpdateColors();
+	/** 부품이 지금 띠는 중력의 색. */
+	FLinearColor GetPartColor(int32 PartIndex) const;
+	void AddTrail(int32 PartIndex);
+	void UpdateTrails(float DeltaSeconds);
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color, const FPuzzleFinish& Finish);
 	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
@@ -340,6 +368,12 @@ private:
 
 	UPROPERTY()
 	TArray<FPuzzleHatch> Hatches;
+
+	UPROPERTY()
+	TArray<FPuzzleTrail> Trails;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> GlowMaterial;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> FloorMarks;
