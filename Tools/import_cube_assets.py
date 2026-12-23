@@ -1,4 +1,4 @@
-# 만든 모델과 소리를 프로젝트로 가져온다. README의 '시계 소리와 모델 고치기'를 본다.
+# 만든 모델과 소리를 프로젝트로 가져온다. README의 '큐브의 소리와 모델 고치기'를 본다.
 import glob, os, sys
 import unreal as U
 
@@ -26,7 +26,7 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
 
 for name in import_all('Audio/*.wav', '/Game/Audio'):
     wave = U.load_asset('/Game/Audio/' + name)
-    if name != 'S_Clock_Chime':
+    if not name.endswith('_Chime'):
         # 아직 안 들리는 겹도 같은 자리에서 계속 돌아야 박자가 맞는다.
         wave.set_editor_property('looping', True)
         wave.set_editor_property('virtualization_mode', U.VirtualizationMode.PLAY_WHEN_SILENT)

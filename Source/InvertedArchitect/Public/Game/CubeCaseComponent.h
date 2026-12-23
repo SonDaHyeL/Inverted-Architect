@@ -1,0 +1,72 @@
+#pragma once
+
+#include "Components/SceneComponent.h"
+#include "Game/PuzzleVisuals.h"
+#include "Puzzle/PuzzleTypes.h"
+#include "CubeCaseComponent.generated.h"
+
+class UMaterialInterface;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+/** 완성한 큐브의 겉을 덮어 다른 물건으로 바꾸는 외장. 조각이 차례로 날아와 붙는다. 물건마다 물려받아 Build를 채운다. */
+UCLASS(Abstract)
+class INVERTEDARCHITECT_API UCubeCaseComponent : public USceneComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCubeCaseComponent();
+
+	/** Faces는 부품 Id별로 구멍이 난 면이고, FaceDistance는 큐브 중심에서 면까지의 거리이다. */
+	virtual void Build(const TMap<FName, EPuzzleDir>& Faces, double FaceDistance) {}
+
+	/** 면에 붙는 장치의 위쪽을 맞출 큐브 기준 방향. 상관없으면 0. */
+	virtual FVector GetMechanismUp() const { return FVector::ZeroVector; }
+
+	/** 0이면 아무것도 없고, 정수가 될 때마다 한 묶음이 붙는다. NumSteps이면 완성이다. */
+	void SetSteps(double Steps);
+	/** 다 붙은 뒤에 여는 정도. */
+	virtual void SetOpen(double Open) {}
+
+	/** 완성품 전체가 보이도록 카메라가 물러나는 거리. */
+	virtual double GetViewDistance() const { return 85.0; }
+
+	/** 똑바로 서서 앞면이 월드의 FrontDirection을 보게 하는 큐브의 자세. */
+	FQuat GetStandingRotation(const FVector& FrontDirection) const;
+
+	static constexpr int32 NumSteps = 6;
+	static constexpr double FootDepth = 50.0;	// 큐브 중심에서 발바닥까지
+
+protected:
+	/** 생성자에서 부른다. */
+	void LoadMeshes(TConstArrayView<const TCHAR*> Names);
+	void SetStanding(const FVector& Front, const FVector& Up);
+	/** 조각의 +X가 앞, +Z가 위인 좌표를 큐브 기준으로 바꾼다. */
+	const FQuat& GetStanding() const { return LocalStanding; }
+
+	/** From은 날아오기 시작하는 쪽이다. Parent를 비우면 외장에 바로 붙는다. */
+	void AddPiece(int32 Step, const TCHAR* Mesh, const FTransform& Transform, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood = false, USceneComponent* Parent = nullptr);
+
+private:
+	struct FPiece
+	{
+		UStaticMeshComponent* Mesh = nullptr;
+		FVector Location;
+		FVector From;
+		int32 Step = 0;
+	};
+
+	TArray<FPiece> Pieces;
+	FQuat LocalStanding = FQuat::Identity;
+	double ShownSteps = -1;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UStaticMesh>> Meshes;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> SurfaceMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> WoodMaterial;
+};

@@ -28,7 +28,15 @@ public:
 		SLATE_ATTRIBUTE(bool, IsFullscreen)
 		/** 에디터 안에서는 화면 모드를 바꿀 수 없다. */
 		SLATE_ARGUMENT(bool, CanChangeWindow)
-		/** 시작 화면의 시작, 메뉴의 계속하기. */
+		/** 시작 화면에 늘어놓는 큐브. 뒤의 함수와 이벤트에는 이 순서의 번호를 넘긴다. */
+		SLATE_ARGUMENT(TArray<FText>, CubeNames)
+		SLATE_ARGUMENT(TFunction<bool(int32)>, IsCubeDone)
+		SLATE_ATTRIBUTE(bool, HasNextCube)
+		SLATE_EVENT(TDelegate<void(int32)>, OnPickCube)
+		SLATE_EVENT(FSimpleDelegate, OnNextCube)
+		/** 큐브를 고르는 시작 화면으로 돌아간다. */
+		SLATE_EVENT(FSimpleDelegate, OnTitle)
+		/** 메뉴의 계속하기. */
 		SLATE_EVENT(FSimpleDelegate, OnPlay)
 		SLATE_EVENT(FSimpleDelegate, OnRestart)
 		SLATE_EVENT(FSimpleDelegate, OnQuit)

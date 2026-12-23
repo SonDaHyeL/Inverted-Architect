@@ -1,6 +1,6 @@
 # Inverted Architect
 
-두 개의 중력으로 기계를 조립하는 큐브 퍼즐. Unreal Engine 5.9, C++.
+두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계나 오르골로 완성된다. Unreal Engine 5.9, C++.
 
 - 기획서: [Docs/inverted_architect.md](Docs/inverted_architect.md)
 - 퍼즐 규칙: `Source/InvertedArchitect/*/Puzzle` (액터에 의존하지 않는 C++)
@@ -16,7 +16,7 @@
 | 입력 | 기능 |
 | :--- | :--- |
 | 큐브를 잡고 끌기 | 끄는 쪽으로 큐브 돌리기 |
-| 파란 화살표를 잡고 끌기 (또는 `Shift` + 끌기) | 중력 돌리기 (3단계부터) |
+| 파란 화살표를 잡고 끌기 (또는 `Shift` + 끌기) | 중력 돌리기 (시계에서는 3단계부터) |
 | `Space` | 구멍이 보이는 쪽으로 시점 돌리기 |
 | 우클릭 드래그 / 휠 | 시점 돌리기 / 줌 |
 | `Z` / `R` | 되돌리기 / 이 단계 처음부터 |
@@ -24,13 +24,19 @@
 | `F11` 또는 `Alt+Enter` | 전체 화면 / 창 모드 (메뉴에서도 바꿀 수 있다) |
 | `Esc` | 메뉴 (에디터에서는 플레이가 끝나므로 화면의 **메뉴** 버튼을 쓴다) |
 
-## 시계 소리와 모델 고치기
+## 큐브의 소리와 모델 고치기
 
-첫 번째 큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_clock_music.js`의 음과 박자, `Tools/make_clock_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다.
+큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_box_music.js`의 음과 박자나 `Tools/make_box_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다. 오르골은 `Box`, 시계는 `Clock`이다.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File Tools/UpdateClock.ps1
+powershell -ExecutionPolicy Bypass -File Tools/UpdateCube.ps1 Box
 ```
+
+## 큐브 추가하기
+
+1. `FPuzzleLevel`에 배치를 만든다. 구멍 여섯 개는 서로 다른 면의 가운데에 둔다.
+2. `UCubeDeviceComponent`를 물려받아 부품마다 깨어나는 장치를, `UCubeCaseComponent`를 물려받아 완성된 겉모습을 만든다.
+3. `Source/InvertedArchitect/Private/Game/PuzzleCube.cpp`의 목록에 넣으면 시작 화면에 나타난다. `PuzzleTests.cpp`의 `AllStages`에도 정답과 함께 넣는다.
 
 ## 배포판 만들기
 

@@ -105,6 +105,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 {
 	const TAttribute<bool> IsCleared = Args._IsCleared;
 	const TAttribute<bool> IsFinaleDone = Args._IsFinaleDone;
+	const TAttribute<bool> HasNextCube = Args._HasNextCube;
 	const TAttribute<bool> InPlay = TAttribute<bool>::CreateLambda([IsCleared] { return !IsCleared.Get(); });
 
 	const TSharedRef<SHorizontalBox> Tools = SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible);
@@ -141,7 +142,21 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 			SNew(SBox)
 			.Visibility(ShowWhen([IsFinaleDone] { return IsFinaleDone.Get(); }))
 			[
-				MakeButton(LOCTEXT("PlayAgain", "다시 하기"), 20, Args._OnRestart)
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					MakeButton(LOCTEXT("PlayAgain", "다시 하기"), 20, Args._OnRestart)
+				]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(12, 0, 0, 0)
+				[
+					MakeButton(TAttribute<FText>::CreateLambda([HasNextCube]
+					{
+						return HasNextCube.Get() ? LOCTEXT("NextCube", "다음 큐브") : LOCTEXT("ChooseCube", "큐브 고르기");
+					}), 20, FSimpleDelegate::CreateLambda([HasNextCube, OnNext = Args._OnNextCube, OnTitle = Args._OnTitle]
+					{
+						(HasNextCube.Get() ? OnNext : OnTitle).ExecuteIfBound();
+					}))
+				]
 			]
 		];
 }
@@ -149,6 +164,24 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 {
 	const auto IsTitle = [this] { return Screen.Get() == EPuzzleScreen::Title; };
+	const auto OnlyWhen = [IsTitle](bool bTitle, const TSharedRef<SWidget>& Content) -> TSharedRef<SWidget>
+	{
+		return SNew(SBox)
+			.Padding(FMargin(0, 0, 0, 10))
+			.Visibility(ShowWhen([IsTitle, bTitle] { return IsTitle() == bTitle; }))[Content];
+	};
+	const TSharedRef<SVerticalBox> Cubes = SNew(SVerticalBox);
+	for (int32 Index = 0; Index < Args._CubeNames.Num(); ++Index)
+	{
+		const TAttribute<FText> Name = TAttribute<FText>::CreateLambda([Name = Args._CubeNames[Index], IsDone = Args._IsCubeDone, Index]
+		{
+			return IsDone(Index) ? FText::Format(LOCTEXT("DoneCube", "{0}  (완성)"), Name) : Name;
+		});
+		Cubes->AddSlot().AutoHeight().Padding(0, Index > 0 ? 10 : 0, 0, 0)
+		[
+			MakeButton(Name, 20, FSimpleDelegate::CreateLambda([OnPick = Args._OnPickCube, Index] { OnPick.ExecuteIfBound(Index); }))
+		];
+	}
 	const auto ByScreen = [IsTitle](const FText& Title, const FText& Paused)
 	{
 		return TAttribute<FText>::CreateLambda([=] { return IsTitle() ? Title : Paused; });
@@ -176,19 +209,10 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 				.WidthOverride(280)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
-					[
-						MakeButton(ByScreen(LOCTEXT("Start", "시작"), LOCTEXT("Resume", "계속하기")), 20, Args._OnPlay)
-					]
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SNew(SBox)
-						.Padding(FMargin(0, 0, 0, 10))
-						.Visibility(ShowWhen([IsTitle] { return !IsTitle(); }))
-						[
-							MakeButton(LOCTEXT("Restart", "1단계부터 다시"), 20, Args._OnRestart)
-						]
-					]
+					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(true, Cubes)]
+					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("Resume", "계속하기"), 20, Args._OnPlay))]
+					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("Restart", "1단계부터 다시"), 20, Args._OnRestart))]
+					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("OtherCube", "다른 큐브 고르기"), 20, Args._OnTitle))]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						MakeButton(LOCTEXT("Quit", "끝내기"), 20, Args._OnQuit)

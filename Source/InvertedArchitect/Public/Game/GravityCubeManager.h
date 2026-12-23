@@ -6,8 +6,9 @@
 #include "Puzzle/PuzzleSession.h"
 #include "GravityCubeManager.generated.h"
 
-class UClockCaseComponent;
-class UClockworkComponent;
+class UCubeCaseComponent;
+class UCubeDeviceComponent;
+struct FPuzzleCube;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USoundBase;
@@ -22,6 +23,10 @@ class INVERTEDARCHITECT_API AGravityCubeManager : public AActor
 
 public:
 	AGravityCubeManager();
+
+	/** 보여줄 큐브를 정한다. GetPuzzleCubes의 번호이고, 스폰을 끝내기 전에만 부른다. */
+	void SetCubeIndex(int32 Index) { CubeIndex = Index; }
+	int32 GetCubeIndex() const { return CubeIndex; }
 
 	/** 연출 중에 들어온 요청은 마지막 하나만 기억했다가 이어서 실행한다. */
 	void RequestTurn(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees);
@@ -56,10 +61,11 @@ public:
 	bool IsIdle() const { return Stage == EStage::Idle && !Pending.IsSet(); }
 	const FPuzzleSession& GetSession() const { return Session; }
 	const FQuat& GetCubeRotation() const { return CubeRotation; }
-	/** 완성 연출이 끝나 큐브가 황금빛으로 돌고 있는지. */
+	/** 완성 연출이 끝나 완성품이 탁자에 놓였는지. */
 	bool IsFinaleDone() const { return GetGoldAlpha() >= 1.f; }
-	/** 완성한 시계를 보여주는 정도. 탁자에 내려앉으면 1이다. */
+	/** 완성품을 보여주는 정도. 탁자에 내려앉으면 1이다. */
 	double GetShowcaseAlpha() const;
+	double GetShowcaseDistance() const;
 
 	void SetVolume(float NewVolume);
 	/** 바꾼 소리 크기를 들려준다. */
@@ -114,6 +120,8 @@ private:
 	void Jolt(const FVector& WorldDir, float Strength);
 	/** 구멍을 차례로 켠 뒤 큐브를 황금빛으로 물들인다. */
 	void TickClear(float DeltaSeconds);
+	/** 완성 연출의 한 칸. 반 박이다. */
+	float GetClearInterval() const;
 	/** 마지막 종이 울리는 시각. 앞의 음들처럼 음악의 박자에 맞춘다. */
 	float GetClearFinaleTime() const;
 	/** 완성하면 돌아서서 외장을 두르고, 되돌리면 얼른 큐브로 돌아간다. */
@@ -139,7 +147,10 @@ private:
 	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
 	static void SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color);
 
-	FPuzzleSession Session{FPuzzleLevel::MakeDemo()};
+	const FPuzzleCube& GetCube() const;
+
+	int32 CubeIndex = 0;
+	FPuzzleSession Session{FPuzzleLevel()};	// BeginPlay에서 고른 큐브의 레벨로 바꾼다.
 	TOptional<FRequest> Pending;
 
 	EStage Stage = EStage::Idle;
@@ -175,7 +186,7 @@ private:
 	TArray<bool> ShownAssembled;
 	int32 ShownPhase = 0;
 	float PhaseTime = 0;
-	/** 완성한 시계가 좌우로 천천히 도는 각도. */
+	/** 완성품이 좌우로 천천히 도는 각도. */
 	float ClearSpin = 0;
 	float ClearTime = 0;
 	int32 ClearStep = 0;
@@ -192,13 +203,18 @@ private:
 	/** 완성 연출이 시작되는 시각. 음악의 다음 박자에 맞춘다. */
 	float ClearStart = 0;
 
-	/** 완성한 시계가 똑바로 서서 앞을 볼 때의 자세. */
+	/** 새로 꺼낸 큐브가 커지며 나타나는 정도. */
+	float Entrance = 0;
+
+	/** 완성품이 똑바로 서서 앞을 볼 때의 자세. */
 	FQuat Standing = FQuat::Identity;
 	/** 0이면 퍼즐 자세, 1이면 Standing. */
 	float Stand = 0;
 	/** 0이면 떠 있고, 1이면 탁자에 닿는다. */
 	float SetDown = 0;
 	double CaseSteps = 0;
+	/** 탁자에 놓인 뒤 외장이 열리는 정도. */
+	double Open = 0;
 
 	/** 부품이 구멍에 들어갔을 때의 자세. */
 	TArray<FQuat> SlotFacings;
@@ -214,15 +230,15 @@ private:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> CubeRoot;
 
-	/** 부품을 끼울 때마다 한 면씩 살아나는 시계. */
+	/** 부품을 끼울 때마다 한 면씩 살아나는 장치. */
 	UPROPERTY()
-	TObjectPtr<UClockworkComponent> Clockwork;
+	TObjectPtr<UCubeDeviceComponent> Device;
 
-	/** 완성했을 때 겉을 덮는 시계 외장. */
+	/** 완성했을 때 겉을 덮는 외장. */
 	UPROPERTY()
-	TObjectPtr<UClockCaseComponent> Case;
+	TObjectPtr<UCubeCaseComponent> Case;
 
-	/** 유리 상자. 완성하면 줄어들어 시계 모서리의 황동 테두리가 된다. */
+	/** 유리 상자. 완성하면 줄어들어 외장 모서리의 황동 테두리가 된다. */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> CageRoot;
 
@@ -280,21 +296,6 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> BallMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> BarrelMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> DrumMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> GearMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> BobMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> JewelMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CrystalMesh;

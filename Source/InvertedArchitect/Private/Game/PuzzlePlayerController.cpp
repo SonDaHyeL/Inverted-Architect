@@ -4,6 +4,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Game/GravityCubeManager.h"
 #include "Game/PuzzleCameraPawn.h"
+#include "Game/PuzzleCube.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -16,6 +17,12 @@ namespace
 {
 	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
 	const TCHAR* VolumeKey = TEXT("Volume");
+	constexpr double ShowcaseSpeed = 10.0;
+
+	FString DoneKey(int32 Index)
+	{
+		return FString(TEXT("Done.")) + GetPuzzleCubes()[Index].Key;
+	}
 
 	constexpr double ShowcasePitch = -12.0;
 	constexpr double WindowRatio = 0.75;		// 창 모드의 크기. 모니터에 들어가는 16:9의 비율.
@@ -44,6 +51,18 @@ void APuzzlePlayerController::BeginPlay()
 	GConfig->GetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
 	SetVolume(Volume);
 
+	TArray<FText> CubeNames;
+	for (const FPuzzleCube& Each : GetPuzzleCubes())
+	{
+		bool bDone = false;
+		GConfig->GetBool(SettingsSection, *DoneKey(CubeNames.Num()), bDone, GGameUserSettingsIni);
+		if (bDone)
+		{
+			DoneCubes.Add(CubeNames.Num());
+		}
+		CubeNames.Add(Each.Name);
+	}
+
 	const auto SessionState = [this](bool (FPuzzleSession::*Query)() const)
 	{
 		return TAttribute<bool>::CreateWeakLambda(this, [this, Query] { return Cube && (Cube->GetSession().*Query)(); });
@@ -60,6 +79,12 @@ void APuzzlePlayerController::BeginPlay()
 		.IsFullscreen_UObject(this, &APuzzlePlayerController::IsFullscreen)
 		.CanChangeWindow(!GIsEditor)
 		.OnToggleFullscreen_UObject(this, &APuzzlePlayerController::ToggleFullscreen)
+		.CubeNames(CubeNames)
+		.IsCubeDone([this](int32 Index) { return IsCubeDone(Index); })
+		.HasNextCube_UObject(this, &APuzzlePlayerController::HasNextCube)
+		.OnPickCube_UObject(this, &APuzzlePlayerController::PlayCube)
+		.OnNextCube_UObject(this, &APuzzlePlayerController::PlayNextCube)
+		.OnTitle_UObject(this, &APuzzlePlayerController::OpenTitle)
 		.OnPlay_UObject(this, &APuzzlePlayerController::Play)
 		.OnRestart_UObject(this, &APuzzlePlayerController::Restart)
 		.OnQuit_UObject(this, &APuzzlePlayerController::Quit)
@@ -103,7 +128,12 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	{
 		ToggleFullscreen();
 	}
-	CameraPawn->SetShowcase(Cube->GetShowcaseAlpha());
+	Showcase = FMath::FInterpTo(Showcase, Cube->GetShowcaseAlpha(), static_cast<double>(DeltaTime), ShowcaseSpeed);
+	CameraPawn->SetShowcase(Showcase, Cube->GetShowcaseDistance());
+	if (Cube->IsFinaleDone() && !IsCubeDone(Cube->GetCubeIndex()))
+	{
+		MarkCubeDone();
+	}
 	if (WasInputKeyJustPressed(EKeys::Escape) && Screen != EPuzzleScreen::Title)
 	{
 		if (Screen == EPuzzleScreen::Paused)
@@ -153,7 +183,7 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		FacedPhase = Phase;
 		// 새 단계는 늘 위에서 내려다보며 시작한다. 밑면은 Space를 눌렀을 때만 올려다본다.
 		CameraPawn->SetView(Cube->GetSession().IsCleared()
-			? FRotator(ShowcasePitch, CameraPawn->GetView().Yaw, 0)	// 완성한 시계는 앞에서 본다.
+			? FRotator(ShowcasePitch, CameraPawn->GetView().Yaw, 0)	// 완성품은 앞에서 본다.
 			: CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }));
 		bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
 	}
@@ -301,6 +331,46 @@ void APuzzlePlayerController::Play()
 	Screen = EPuzzleScreen::Playing;
 }
 
+void APuzzlePlayerController::PlayCube(int32 Index)
+{
+	if (Cube->GetCubeIndex() != Index)
+	{
+		Cube->Destroy();
+		Cube = GetWorld()->SpawnActorDeferred<AGravityCubeManager>(AGravityCubeManager::StaticClass(), FTransform::Identity);
+		Cube->SetCubeIndex(Index);
+		Cube->FinishSpawning(FTransform::Identity);
+		Cube->SetVolume(Volume);
+		MoveViews.Reset();
+		bGrabbed = false;
+	}
+	FacedPhase = INDEX_NONE;
+	Screen = EPuzzleScreen::Playing;
+}
+
+bool APuzzlePlayerController::HasNextCube() const
+{
+	return Cube && GetPuzzleCubes().IsValidIndex(Cube->GetCubeIndex() + 1);
+}
+
+void APuzzlePlayerController::PlayNextCube()
+{
+	PlayCube(Cube->GetCubeIndex() + 1);
+}
+
+void APuzzlePlayerController::OpenTitle()
+{
+	OpenMenu();
+	Screen = EPuzzleScreen::Title;
+}
+
+void APuzzlePlayerController::MarkCubeDone()
+{
+	const int32 Index = Cube->GetCubeIndex();
+	DoneCubes.Add(Index);
+	GConfig->SetBool(SettingsSection, *DoneKey(Index), true, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
 void APuzzlePlayerController::OpenMenu()
 {
 	Screen = EPuzzleScreen::Paused;
@@ -419,16 +489,11 @@ FText APuzzlePlayerController::GetPhaseText() const
 	}
 	const FPuzzleSession& Session = Cube->GetSession();
 	const int32 NumPhases = Session.GetLevel().NumPhases;
-	const FText Goals[] = {
-		LOCTEXT("Goal1", "구멍이 위를 보게 큐브를 굴려 노란 부품을 떨어뜨리세요"),
-		LOCTEXT("Goal2", "회색 돌기에 걸어 구멍 앞에 세운 다음 넣으세요"),
-		LOCTEXT("Goal3", "파란 화살표를 잡고 끌면 파란 부품만 그쪽으로 움직입니다"),
-		LOCTEXT("Goal4", "노란 부품과 파란 부품을 같은 색 구멍에 각각 넣으세요"),
-		LOCTEXT("Goal5", "노란 블록은 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요")
-	};
+	const TArray<FText>& Goals = GetPuzzleCubes()[Cube->GetCubeIndex()].Goals;
+
 	const int32 Phase = FMath::Min(Session.GetState().CurrentPhase, NumPhases - 1);
 	return FText::Format(LOCTEXT("Phase", "단계 {0} / {1}\n{2}"), Phase + 1, NumPhases,
-		!Session.IsCleared() && Phase < UE_ARRAY_COUNT(Goals) ? Goals[Phase] : FText::GetEmpty());
+		!Session.IsCleared() && Goals.IsValidIndex(Phase) ? Goals[Phase] : FText::GetEmpty());
 }
 
 FText APuzzlePlayerController::GetNoticeText() const
