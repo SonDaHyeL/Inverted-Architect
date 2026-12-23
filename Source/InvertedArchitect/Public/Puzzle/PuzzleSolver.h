@@ -13,6 +13,9 @@ struct INVERTEDARCHITECT_API FPuzzleSolver
 	/** 허용되지 않는 조작이면 상태를 그대로 두고 false를 돌려준다. */
 	static bool ApplyMove(const FPuzzleLevel& Level, FPuzzleState& State, const FPuzzleMove& Move, TArray<FPuzzleEvent>* OutEvents = nullptr);
 
+	/** 현재 Phase를 끝내는 가장 짧은 조작. 풀 수 없으면 비어 있다. */
+	static TOptional<TArray<FPuzzleMove>> FindSolution(const FPuzzleLevel& Level, const FPuzzleState& Start);
+
 	static bool IsCleared(const FPuzzleLevel& Level, const FPuzzleState& State)
 	{
 		return State.CurrentPhase >= Level.NumPhases;

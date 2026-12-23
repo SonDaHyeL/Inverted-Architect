@@ -7,14 +7,45 @@ namespace
 		return A.X * B.X + A.Y * B.Y + A.Z * B.Z;
 	}
 
-	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, const FIntVector& Cell)
+	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& Cell)
 	{
-		const auto IsOutside = [&Level](int32 Value) { return Value < 0 || Value >= Level.GridSize; };
-		return IsOutside(Cell.X) || IsOutside(Cell.Y) || IsOutside(Cell.Z)
+		const FPuzzlePart& Moving = Level.Parts[MovingPart];
+		if (Level.IsCore(Cell) && (Moving.Slot != Cell || !Level.IsSlotOpen(MovingPart, State.CurrentPhase, State.Assembled)))
+		{
+			return true;
+		}
+		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
+		{
+			if (Level.IsActive(Index, State.CurrentPhase) && State.PartCells[Index] == Cell)
+			{
+				return true;
+			}
+		}
+		return !Level.IsInside(Cell)
 			|| Level.Walls.Contains(Cell)
-			|| State.PartCells.Contains(Cell);
+			|| Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Cell == Cell && Level.IsBumpUp(Bump, State.CurrentPhase, State.Assembled); });
 	}
 
+	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 6개까지 겹치지 않는다. */
+	uint64 MakeKey(const FPuzzleLevel& Level, const FPuzzleState& State)
+	{
+		const FIntVector Size = Level.GridSize;
+		const uint64 NumCells = Size.X * Size.Y * Size.Z;
+		check(NumCells <= 175);
+		uint64 Key = static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir);
+		for (int32 Index = 0; Index < State.PartCells.Num(); ++Index)
+		{
+			const FPuzzlePart& Part = Level.Parts[Index];
+			if (!Level.IsActive(Index, State.CurrentPhase) || (Part.Slot.IsSet() && Part.GetSlotPhase() < State.CurrentPhase))
+			{
+				continue;
+			}
+			const FIntVector Cell = State.PartCells[Index];
+			Key = Key * NumCells + (Cell.X * Size.Y + Cell.Y) * Size.Z + Cell.Z;
+			Key = Key * 2 + (State.Assembled[Index] ? 1 : 0);
+		}
+		return Key;
+	}
 	/** 한 종류의 부품을 모두 끝까지 떨어뜨린다. 하나라도 움직이면 true. */
 	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPuzzleGravity Gravity, TArray<FPuzzleEvent>* OutEvents)
 	{
@@ -23,8 +54,7 @@ namespace
 		TArray<int32, TInlineAllocator<8>> Order;
 		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 		{
-			const FPuzzlePart& Part = Level.Parts[Index];
-			if (Part.Gravity == Gravity && Part.Phase <= State.CurrentPhase && !State.Assembled[Index])
+			if (Level.GetGravity(Index, State.Assembled) == Gravity && Level.IsActive(Index, State.CurrentPhase) && !State.Assembled[Index])
 			{
 				Order.Add(Index);
 			}
@@ -40,7 +70,7 @@ namespace
 		{
 			const FIntVector From = State.PartCells[Index];
 			FIntVector To = From;
-			while (!IsBlocked(Level, State, To + Dir))
+			while (!IsBlocked(Level, State, Index, To + Dir))
 			{
 				To += Dir;
 			}
@@ -74,10 +104,11 @@ namespace
 			while (bMoved);
 
 			bool bPhaseDone = true;
+			bool bAssembled = false;
 			for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 			{
 				const FPuzzlePart& Part = Level.Parts[Index];
-				if (!Part.Slot.IsSet() || Part.Phase > State.CurrentPhase || State.Assembled[Index])
+				if (!Part.Slot.IsSet() || Part.GetSlotPhase() > State.CurrentPhase || State.Assembled[Index])
 				{
 					continue;
 				}
@@ -85,6 +116,7 @@ namespace
 				if (Cell == Part.Slot.GetValue())
 				{
 					State.Assembled[Index] = true;
+					bAssembled = true;
 					if (OutEvents)
 					{
 						OutEvents->Add({EPuzzleEventType::PartAssembled, Index, Cell, Cell});
@@ -97,6 +129,10 @@ namespace
 			}
 			if (!bPhaseDone)
 			{
+				if (bAssembled)
+				{
+					continue;	// 차단기가 내려가거나 중력이 바뀌어 다른 부품이 움직일 수 있다.
+				}
 				return;
 			}
 
@@ -147,4 +183,52 @@ bool FPuzzleSolver::ApplyMove(const FPuzzleLevel& Level, FPuzzleState& State, co
 	(Move.Kind == EPuzzleMoveKind::RotateCube ? State.FloorDir : State.BiasDir) = Move.NewDir;
 	Settle(Level, State, OutEvents);
 	return true;
+}
+
+TOptional<TArray<FPuzzleMove>> FPuzzleSolver::FindSolution(const FPuzzleLevel& Level, const FPuzzleState& Start)
+{
+	if (IsCleared(Level, Start))
+	{
+		return {};
+	}
+
+	struct FNode
+	{
+		FPuzzleState State;
+		FPuzzleMove Move;
+		int32 Parent = INDEX_NONE;
+	};
+	TArray<FNode> Nodes = {{Start}};
+	TSet<uint64> Seen = {MakeKey(Level, Start)};
+
+	for (int32 Index = 0; Index < Nodes.Num(); ++Index)
+	{
+		for (const EPuzzleMoveKind Kind : {EPuzzleMoveKind::RotateCube, EPuzzleMoveKind::RotateBias})
+		{
+			for (const EPuzzleDir Dir : AllPuzzleDirs)
+			{
+				FNode Next{Nodes[Index].State, {Kind, Dir}, Index};
+				if (!ApplyMove(Level, Next.State, Next.Move))
+				{
+					continue;
+				}
+				if (Next.State.CurrentPhase > Start.CurrentPhase)
+				{
+					TArray<FPuzzleMove> Moves = {Next.Move};
+					for (int32 Step = Index; Nodes[Step].Parent != INDEX_NONE; Step = Nodes[Step].Parent)
+					{
+						Moves.Insert(Nodes[Step].Move, 0);
+					}
+					return Moves;
+				}
+				bool bAlreadySeen = false;
+				Seen.Add(MakeKey(Level, Next.State), &bAlreadySeen);
+				if (!bAlreadySeen)
+				{
+					Nodes.Add(MoveTemp(Next));
+				}
+			}
+		}
+	}
+	return {};
 }

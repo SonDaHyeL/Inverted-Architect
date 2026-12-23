@@ -15,29 +15,183 @@ FIntVector PuzzleDirToVector(EPuzzleDir Dir)
 	return FIntVector::ZeroValue;
 }
 
+void FPuzzleLevel::AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase)
+{
+	FPuzzlePart& Part = Parts.AddDefaulted_GetRef();
+	Part.Id = Id;
+	Part.Gravity = Gravity;
+	Part.Start = Start;
+	Part.Slot = Slot;
+	Part.Phase = Phase;
+	Part.SlotPhase = SlotPhase;
+}
+
+bool FPuzzleLevel::HasTurned(int32 PartIndex, const TArray<bool>& Assembled) const
+{
+	const FName Key = Parts[PartIndex].TurnedBy;
+	return !Key.IsNone() && Assembled[Parts.IndexOfByPredicate([Key](const FPuzzlePart& Part) { return Part.Id == Key; })];
+}
+
+bool FPuzzleLevel::NeedsBias(int32 Phase, const TArray<bool>& Assembled) const
+{
+	if (Phase < BiasUnlockPhase || Phase >= NumPhases)
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Parts.Num(); ++Index)
+	{
+		const bool bBiased = Parts[Index].Gravity == EPuzzleGravity::Biased || Parts[Index].GetSlotGravity() == EPuzzleGravity::Biased;
+		if (bBiased && IsActive(Index, Phase) && !Assembled[Index])
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool FPuzzleLevel::IsBumpUp(const FPuzzleBump& Bump, int32 Phase, const TArray<bool>& Assembled) const
+{
+	if (Bump.Phase != Phase)
+	{
+		return false;
+	}
+	if (Bump.GetKey().IsNone())
+	{
+		return true;
+	}
+	const int32 Key = Parts.IndexOfByPredicate([&Bump](const FPuzzlePart& Part) { return Part.Id == Bump.GetKey(); });
+	return Assembled[Key] == Bump.OpenedBy.IsNone();
+}
+
 FPuzzleLevel FPuzzleLevel::MakeDemo()
 {
 	FPuzzleLevel Level;
-	Level.NumPhases = 3;
-	Level.BiasUnlockPhase = 1;
-	Level.Walls = {
-		{0, 3, 3}, {4, 4, 3}, {1, 0, 4}, {1, 0, 3}, {2, 0, 2},
-		{2, 0, 4}, {4, 1, 1}, {4, 1, 2}, {3, 2, 2}, {2, 3, 4}
+	Level.NumPhases = 5;
+	Level.BiasUnlockPhase = 2;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{4, 2, 1}, 0}, {{0, 3, 0}, 0},
+		{{2, 0, 3}, 1}, {{1, 0, 0}, 1}, {{1, 1, 0}, 1},
+		{{2, 1, 4}, 2}, {{1, 4, 4}, 2},
+		{{0, 3, 2}, 3}, {{1, 2, 0}, 3}, {{0, 0, 3}, 3},
+		{{2, 4, 1}, 4}
 	};
+	Level.AddPart(TEXT("Ball"), EPuzzleGravity::Normal, {4, 2, 2}, FIntVector(3, 2, 2), 0);
+	Level.AddPart(TEXT("Roller"), EPuzzleGravity::Normal, {3, 0, 0}, FIntVector(2, 1, 2), 1);
+	Level.AddPart(TEXT("Pin"), EPuzzleGravity::Biased, {2, 3, 4}, FIntVector(2, 2, 3), 2);
+	Level.AddPart(TEXT("Gear"), EPuzzleGravity::Normal, {0, 0, 2}, FIntVector(1, 2, 2), 3);
+	Level.AddPart(TEXT("Weight"), EPuzzleGravity::Biased, {2, 2, 0}, FIntVector(2, 2, 1), 3);
+	Level.AddPart(TEXT("Core"), EPuzzleGravity::Biased, {4, 4, 4}, FIntVector(2, 3, 2), 4);
+	Level.AddPart(TEXT("Block"), EPuzzleGravity::Normal, {1, 4, 1}, {}, 4);
+	return Level;
+}
 
-	auto AddPart = [&Level](const TCHAR* Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase)
-	{
-		FPuzzlePart& Part = Level.Parts.AddDefaulted_GetRef();
-		Part.Id = Id;
-		Part.Gravity = Gravity;
-		Part.Start = Start;
-		Part.Slot = Slot;
-		Part.Phase = Phase;
+FPuzzleLevel FPuzzleLevel::MakeMusicBox()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 5;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{2, 1, 4}, 0}, {{0, 0, 0}, 0}, {{4, 0, 4}, 0}, {{3, 0, 0}, 0},
+		{{3, 0, 2}, 1}, {{0, 0, 1}, 1}, {{3, 0, 0}, 1},
+		{{4, 1, 2}, 2}, {{0, 2, 1}, 2}, {{0, 0, 0}, 2}, {{0, 1, 3}, 2},
+		{{3, 2, 0}, 3}, {{0, 1, 1}, 3},
+		{{3, 4, 2}, 4}
 	};
-	AddPart(TEXT("Ball"), EPuzzleGravity::Normal, {4, 1, 4}, FIntVector(0, 1, 3), 0);
-	AddPart(TEXT("Gear"), EPuzzleGravity::Normal, {4, 0, 4}, FIntVector(3, 4, 0), 1);
-	AddPart(TEXT("Weight"), EPuzzleGravity::Biased, {0, 0, 1}, FIntVector(2, 4, 0), 1);
-	AddPart(TEXT("Core"), EPuzzleGravity::Biased, {4, 3, 1}, FIntVector(2, 2, 2), 2);
-	AddPart(TEXT("Block"), EPuzzleGravity::Normal, {3, 1, 2}, {}, 2);
+	Level.AddPart(TEXT("Clapper"), EPuzzleGravity::Biased, {2, 3, 4}, FIntVector(2, 2, 3), 0);
+	Level.AddPart(TEXT("Barrel"), EPuzzleGravity::Normal, {0, 0, 2}, FIntVector(2, 1, 2), 1);
+	Level.AddPart(TEXT("Drum"), EPuzzleGravity::Normal, {1, 4, 2}, FIntVector(3, 2, 2), 2);
+	Level.AddPart(TEXT("Fan"), EPuzzleGravity::Biased, {0, 2, 3}, FIntVector(1, 2, 2), 2);
+	Level.AddPart(TEXT("Gear"), EPuzzleGravity::Normal, {3, 1, 0}, FIntVector(2, 2, 1), 3);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {3, 3, 4}, {}, 3);
+	Level.AddPart(TEXT("Jewel"), EPuzzleGravity::Biased, {3, 3, 4}, FIntVector(2, 3, 2), 4);
+	Level.AddPart(TEXT("Block"), EPuzzleGravity::Normal, {3, 4, 1}, {}, 4);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeClockworkBird()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 5;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{2, 1, 4}, 0}, {{4, 1, 2}, 0}, {{4, 2, 1}, 0}, {{3, 4, 0}, 0},
+		{{1, 4, 2}, 1}, {{4, 4, 1}, 1},
+		{{0, 2, 3}, 2}, {{1, 4, 2}, 2}, {{2, 4, 3}, 2}, {{3, 0, 4}, 2},
+		{{1, 0, 2}, 3},
+		{{1, 2, 0}, 4}, {{4, 2, 3}, 4}, {{0, 2, 4}, 4}, {{4, 3, 0}, 4}
+	};
+	Level.AddPart(TEXT("Reed"), EPuzzleGravity::Biased, {2, 3, 4}, FIntVector(2, 2, 3), 0);
+	Level.AddPart(TEXT("Valve"), EPuzzleGravity::Normal, {4, 4, 2}, FIntVector(2, 3, 2), 1);
+	Level.AddPart(TEXT("Acorn"), EPuzzleGravity::Biased, {0, 0, 3}, FIntVector(1, 2, 2), 2);
+	Level.AddPart(TEXT("Block"), EPuzzleGravity::Normal, {0, 3, 3}, {}, 2);
+	Level.AddPart(TEXT("Berry"), EPuzzleGravity::Normal, {2, 0, 0}, FIntVector(2, 1, 2), 3);
+	Level.AddPart(TEXT("Egg"), EPuzzleGravity::Biased, {4, 2, 3}, FIntVector(3, 2, 2), 3, 4);	// 4단계의 받침이 5단계의 부품이 된다.
+	Level.AddPart(TEXT("Blossom"), EPuzzleGravity::Normal, {4, 2, 0}, FIntVector(2, 2, 1), 4);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeSteamTrain()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.BiasUnlockPhase = 1;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 2, 3}, 0}, {{1, 3, 4}, 0}, {{2, 4, 4}, 0},
+		{{3, 4, 2}, 1}, {{0, 4, 3}, 1}, {{1, 4, 4}, 1}, {{2, 0, 1}, 1}, {{2, 0, 2}, 1, TEXT("Gauge")},
+		{{4, 1, 2}, 2}, {{4, 1, 3}, 2},
+		{{2, 1, 0}, 3}, {{2, 1, 4}, 3}, {{3, 0, 3}, 3}, {{1, 4, 4}, 3}, {{1, 4, 2}, 3}, {{2, 2, 0}, 3, TEXT("Lamp")}
+	};
+	Level.AddPart(TEXT("Wheel"), EPuzzleGravity::Normal, {2, 2, 0}, FIntVector(1, 2, 2), 0);
+	Level.AddPart(TEXT("Gauge"), EPuzzleGravity::Normal, {4, 1, 1}, FIntVector(2, 3, 2), 1);
+	Level.AddPart(TEXT("Piston"), EPuzzleGravity::Biased, {2, 0, 3}, FIntVector(2, 1, 2), 1);
+	Level.AddPart(TEXT("Whistle"), EPuzzleGravity::Biased, {3, 4, 3}, FIntVector(3, 2, 2), 2);
+	Level.AddPart(TEXT("Coal"), EPuzzleGravity::Normal, {0, 2, 1}, FIntVector(2, 2, 1), 2, 3);	// 3단계의 받침이 4단계의 부품이 된다.
+	Level.AddPart(TEXT("Lamp"), EPuzzleGravity::Biased, {3, 1, 4}, FIntVector(2, 2, 3), 3);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeLighthouse()
+{
+	FPuzzleLevel Level;
+	Level.GridSize = FIntVector(5, 5, 7);
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{1, 0, 2}, 0}, {{2, 2, 0}, 0}, {{2, 0, 3}, 0}, {{4, 0, 3}, 0},
+		{{0, 2, 5}, 1}, {{0, 3, 4}, 1}, {{4, 4, 5}, 1}, {{4, 1, 4}, 1, NAME_None, TEXT("Compass")},
+		{{0, 2, 0}, 2}, {{0, 0, 4}, 2}, {{1, 4, 2}, 2}, {{0, 1, 3}, 2},
+		{{1, 0, 6}, 3}, {{2, 3, 0}, 3}, {{2, 2, 6}, 3, TEXT("Fish")}, {{2, 3, 6}, 3, NAME_None, TEXT("Fish")}
+	};
+	Level.AddPart(TEXT("Shell"), EPuzzleGravity::Biased, {2, 1, 0}, FIntVector(2, 1, 2), 0);
+	Level.AddPart(TEXT("Compass"), EPuzzleGravity::Normal, {0, 2, 3}, FIntVector(1, 2, 4), 1);
+	Level.AddPart(TEXT("Bell"), EPuzzleGravity::Biased, {0, 4, 2}, FIntVector(3, 2, 4), 1);
+	Level.AddPart(TEXT("Helm"), EPuzzleGravity::Normal, {2, 4, 5}, FIntVector(2, 3, 2), 2);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {0, 4, 1}, {}, 2);
+	Level.AddPart(TEXT("Fish"), EPuzzleGravity::Biased, {4, 2, 1}, FIntVector(2, 2, 1), 3);
+	Level.AddPart(TEXT("Beacon"), EPuzzleGravity::Normal, {4, 3, 1}, FIntVector(2, 2, 5), 3);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeCelestialGlobe()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{1, 0, 2}, 0}, {{4, 0, 1}, 0}, {{0, 1, 1}, 0}, {{2, 0, 3}, 0},
+		{{4, 4, 3}, 1}, {{3, 2, 4}, 1}, {{2, 1, 4}, 1}, {{4, 1, 2}, 1},
+		{{0, 2, 1}, 2}, {{2, 0, 2}, 2},
+		{{3, 4, 4}, 3}, {{0, 3, 2}, 3}, {{2, 4, 1}, 3}, {{1, 2, 0}, 3}, {{3, 4, 2}, 3, NAME_None, TEXT("Archer")}
+	};
+	Level.AddPart(TEXT("Star"), EPuzzleGravity::Biased, {2, 0, 1}, FIntVector(2, 1, 2), 0);
+	Level.AddPart(TEXT("Sun"), EPuzzleGravity::Normal, {2, 2, 0}, FIntVector(2, 2, 3), 1);
+	Level.AddPart(TEXT("Comet"), EPuzzleGravity::Normal, {2, 0, 0}, FIntVector(3, 2, 2), 1);
+	Level.Parts.Last().TurnedBy = TEXT("Sun");
+	Level.AddPart(TEXT("Saturn"), EPuzzleGravity::Biased, {3, 0, 1}, FIntVector(1, 2, 2), 2);
+	Level.AddPart(TEXT("Moon"), EPuzzleGravity::Normal, {0, 3, 3}, FIntVector(2, 3, 2), 2, 3);
+	Level.Parts.Last().TurnedBy = TEXT("Archer");
+	Level.AddPart(TEXT("Archer"), EPuzzleGravity::Biased, {3, 0, 2}, FIntVector(2, 2, 1), 3);
 	return Level;
 }

@@ -16,6 +16,14 @@ public:
 	/** 현재 Phase의 시작 상태로 돌아간다. Undo로 취소할 수 있다. */
 	bool ResetPhase();
 
+	/** 첫 Phase부터 다시 시작한다. 되돌리기 기록도 지운다. */
+	void Restart();
+
+	/** 되돌릴 수 있는 조작의 수. */
+	int32 GetUndoCount() const { return History.Num(); }
+	bool CanUndo() const { return !History.IsEmpty(); }
+	bool CanResetPhase() const { return !(Current.State == Current.PhaseStart); }
+
 	const FPuzzleLevel& GetLevel() const { return Level; }
 	const FPuzzleState& GetState() const { return Current.State; }
 	bool IsCleared() const;

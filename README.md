@@ -1,11 +1,55 @@
-# 중력 편향 공방 (Inverted Architect)
+# Inverted Architect
 
-두 개의 중력으로 기계를 조립하는 큐브 퍼즐. Unreal Engine 5.9, C++.
+두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계, 오르골, 새장 속 태엽 새, 증기 기관차, 등대, 별하늘을 펼치는 천구의로 완성된다. Unreal Engine 5.9, C++.
 
 - 기획서: [Docs/inverted_architect.md](Docs/inverted_architect.md)
 - 퍼즐 규칙: `Source/InvertedArchitect/*/Puzzle` (액터에 의존하지 않는 C++)
+- 화면과 조작: `Source/InvertedArchitect/*/Game`
 - 자동 테스트: `Source/InvertedArchitect/Private/Tests`
 
 에셋은 Git LFS로 관리하므로 클론하기 전에 `git lfs install`이 필요하다.
 
-테스트는 에디터의 **Tools > Session Frontend > Automation**에서 `InvertedArchitect`를 검색해 실행한다.
+## 플레이
+
+`InvertedArchitect.uproject`를 열고 **Play**를 누른다. 기본 맵은 비어 있고, 큐브와 공방은 `APuzzleGameMode`가 만든다.
+
+| 입력 | 기능 |
+| :--- | :--- |
+| 큐브를 잡고 끌기 | 끄는 쪽으로 큐브 돌리기 |
+| 파란 화살표를 잡고 끌기 (또는 `Shift` + 끌기) | 중력 돌리기 (시계는 3단계, 증기 기관차는 2단계부터, 나머지는 처음부터) |
+| `Space` | 구멍이 보이는 쪽으로 시점 돌리기. 구멍이 서로 반대쪽에 있으면 번갈아 본다 |
+| 우클릭 드래그 / 휠 | 시점 돌리기 / 줌 |
+| `Z` / `R` | 되돌리기 / 이 단계 처음부터 |
+| `H` | 힌트 (다음 한 수) |
+| `F11` 또는 `Alt+Enter` | 전체 화면 / 창 모드 (메뉴에서도 바꿀 수 있다) |
+| `Esc` | 메뉴 (에디터에서는 플레이가 끝나므로 화면의 **메뉴** 버튼을 쓴다) |
+
+## 큐브의 소리와 모델 고치기
+
+큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_box_music.js`의 음과 박자나 `Tools/make_box_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다. 오르골은 `Box`, 시계는 `Clock`, 태엽 새는 `Bird`, 증기 기관차는 `Train`, 등대는 `Lighthouse`, 천구의는 `Globe`이다. 몸통처럼 모든 큐브가 함께 쓰는 모델은 `Common`이다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Tools/UpdateCube.ps1 Box
+```
+
+## 큐브 추가하기
+
+1. `FPuzzleLevel`에 배치를 만든다. 구멍 여섯 개는 서로 다른 면에 둔다. `GridSize`로 축마다 칸 수를 정할 수 있다(모두 175칸까지).
+2. `UCubeDeviceComponent`를 물려받아 부품마다 깨어나는 장치를, `UCubeCaseComponent`를 물려받아 완성된 겉모습을 만든다.
+3. `Source/InvertedArchitect/Private/Game/PuzzleCube.cpp`의 목록에 넣으면 시작 화면에 나타난다. `PuzzleTests.cpp`의 `AllStages`에도 정답과 함께 넣는다.
+
+## 배포판 만들기
+
+언리얼 에디터를 닫고 실행하면 `Packaged/InvertedArchitect-버전-Windows.zip`이 생긴다. 버전은 `Config/DefaultGame.ini`의 `ProjectVersion`이다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Build/Package.ps1
+```
+
+에셋은 C++에서만 불러온다. `Content`에 새 폴더를 만들면 `Config/DefaultGame.ini`의 `DirectoriesToAlwaysCook`에도 적어야 배포판에 들어간다.
+
+## 확인
+
+- 테스트: 에디터의 **Tools > Session Frontend > Automation**에서 `InvertedArchitect`를 검색해 실행한다.
+- 천천히 풀기: 플레이 중 `T`나 **천천히 풀기** 버튼을 누르면 지금 단계를 한 수씩 보여주며 풀고 멈춘다. `Shift+T`는 완성할 때까지 이어서 푼다. 다시 누르거나 큐브를 직접 잡으면 멈춘다. Shipping 배포판에는 없다.
+- 빨리 풀기: 콘솔에 `Architect.Solve`를 입력하면 지금 상태에서 끝까지 바로 푼다.

@@ -1,0 +1,92 @@
+#pragma once
+
+#include "Components/SceneComponent.h"
+#include "Game/PuzzleVisuals.h"
+#include "Puzzle/PuzzleTypes.h"
+#include "CubeCaseComponent.generated.h"
+
+class UMaterialInterface;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+/** 완성한 큐브의 겉을 덮어 다른 물건으로 바꾸는 외장. 조각이 차례로 날아와 붙는다. 물건마다 물려받아 Build를 채운다. */
+UCLASS(Abstract)
+class INVERTEDARCHITECT_API UCubeCaseComponent : public USceneComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCubeCaseComponent();
+
+	/** Faces는 부품 Id별로 구멍이 난 면이고, FaceDistance는 큐브 중심에서 면까지의 거리이다. */
+	virtual void Build(const TMap<FName, EPuzzleDir>& Faces, double FaceDistance) {}
+
+	/** Out 쪽 면에 붙는 장치의 위쪽을 맞출 큐브 기준 방향. 상관없으면 0. */
+	virtual FVector GetMechanismUp(const FVector& Out) const { return FVector::ZeroVector; }
+
+	/** 0이면 아무것도 없고, 정수가 될 때마다 한 묶음이 붙는다. NumSteps이면 완성이다. */
+	void SetSteps(double Steps);
+	/** 다 붙은 뒤에 여는 정도. */
+	virtual void SetOpen(double Open) {}
+	/** 다 붙은 뒤에 스스로 움직이는 부분을 진행한다. Beat는 음악이 시작된 뒤 흐른 박자 수이다. */
+	virtual void Animate(double DeltaSeconds, double Beat, double Open) {}
+
+	/** 완성품이 돋보이도록 공방의 불을 줄이는 정도. 0이면 그대로이고 1이면 캄캄하다. */
+	virtual double GetRoomDim(double Open) const { return 0; }
+
+	/** 완성품 전체가 보이도록 카메라가 물러나는 거리. */
+	virtual double GetViewDistance() const { return 85.0; }
+	/** 완성품을 정면에서 이만큼 비껴 보여준다. */
+	virtual double GetViewYaw() const { return 0; }
+	/** 탁자에 놓인 완성품에서 카메라가 바라볼 높이. */
+	virtual double GetViewHeight() const { return -36.0; }
+	/** 큐브 중심에서 발바닥까지. */
+	virtual double GetFootDepth() const { return 50.0; }
+	/** 줄어든 유리 상자의 테두리를 외장이 모서리 장식으로 쓰는지. */
+	virtual bool KeepsCage() const { return true; }
+	/** 다 붙은 뒤에 큐브만 따로 도는 회전. 큐브 기준이다. 받침처럼 함께 돌지 않을 조각은 외장이 되돌려 놓는다. */
+	virtual FQuat GetCubeTumble() const { return FQuat::Identity; }
+	/** 외장이 큐브를 덮어 가리는지. 가리지 않으면 완성한 뒤에도 구멍의 빛을 켜 둔다. */
+	virtual bool HidesCube() const { return true; }
+	/** 부품의 구멍이 있는 면이 빛나는 정도. 끼우기 전에는 0이고, 끼우는 순간 1을 넘었다가 1로 가라앉는다. */
+	virtual void SetFaceLight(FName PartId, float Light) {}
+
+	/** 똑바로 서서 앞면이 월드의 FrontDirection을 보게 하는 큐브의 자세. */
+	FQuat GetStandingRotation(const FVector& FrontDirection) const;
+
+	static constexpr int32 NumSteps = 6;
+
+protected:
+	/** 생성자에서 부른다. */
+	void LoadMeshes(TConstArrayView<const TCHAR*> Names);
+	void SetStanding(const FVector& Front, const FVector& Up);
+	/** 조각의 +X가 앞, +Z가 위인 좌표를 큐브 기준으로 바꾼다. */
+	const FQuat& GetStanding() const { return LocalStanding; }
+
+	/** From은 날아오기 시작하는 쪽이다. Parent를 비우면 외장에 바로 붙는다. */
+	void AddPiece(int32 Step, const TCHAR* Mesh, const FTransform& Transform, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood = false, USceneComponent* Parent = nullptr);
+	/** 차례와 관계없이 물려받은 쪽에서 직접 움직이는 조각. */
+	UStaticMeshComponent* AddProp(const TCHAR* Mesh, const FLinearColor& Color, const FPuzzleFinish& Finish);
+
+private:
+	struct FPiece
+	{
+		UStaticMeshComponent* Mesh = nullptr;
+		FVector Location;
+		FVector From;
+		int32 Step = 0;
+	};
+
+	TArray<FPiece> Pieces;
+	FQuat LocalStanding = FQuat::Identity;
+	double ShownSteps = -1;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UStaticMesh>> Meshes;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> SurfaceMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> WoodMaterial;
+};

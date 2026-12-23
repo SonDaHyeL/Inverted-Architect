@@ -53,17 +53,40 @@ struct FPuzzlePart
 	EPuzzleGravity Gravity = EPuzzleGravity::Normal;
 	FIntVector Start = FIntVector::ZeroValue;
 
-	/** 비어 있으면 조립되지 않는 받침 부품이다. */
+	/** 비어 있으면 조립되지 않는 받침이다. 받침은 제 Phase가 끝나면 사라진다. 다른 부품은 이 구멍에 들어가지 못한다. */
 	TOptional<FIntVector> Slot;
 
-	/** 이 Phase가 시작될 때 풀려난다. 그전에는 벽처럼 작동한다. */
+	/** 이 Phase가 시작될 때 나타난다. 그전에는 없는 것과 같다. */
 	int32 Phase = 0;
+
+	/** 구멍이 열리는 Phase. Phase보다 늦으면 그때까지는 받침으로만 쓴다. */
+	int32 SlotPhase = 0;
+	int32 GetSlotPhase() const { return FMath::Max(Phase, SlotPhase); }
+
+	/** 이 부품을 끼우면 중력의 종류가 반대로 바뀐다. 구멍은 바뀐 뒤에만 열린다. 바뀌지 않는 부품이면 비어 있다. */
+	FName TurnedBy;
+	/** 구멍에 들어갈 때의 중력. */
+	EPuzzleGravity GetSlotGravity() const { return TurnedBy.IsNone() == (Gravity == EPuzzleGravity::Normal) ? EPuzzleGravity::Normal : EPuzzleGravity::Biased; }
+};
+
+/** 부품을 멈춰 세우는 돌기. 정해진 Phase 동안에만 솟아 있다. OpenedBy가 있으면 그 부품을 끼울 때 내려가는 차단기이고, RaisedBy가 있으면 그때 솟는 디딤돌이다. */
+struct FPuzzleBump
+{
+	FIntVector Cell = FIntVector::ZeroValue;
+	int32 Phase = 0;
+	FName OpenedBy;
+	/** 이 부품을 끼우면 솟아오르는 디딤돌이면 그 부품의 Id. 다른 부품이 그 칸에 있으면 비켜날 때까지 기다린다. */
+	FName RaisedBy;
+
+	/** 솟거나 내려가게 하는 부품. 늘 솟아 있으면 비어 있다. */
+	FName GetKey() const { return OpenedBy.IsNone() ? RaisedBy : OpenedBy; }
 };
 
 /** 변하지 않는 레벨 정의. */
 struct FPuzzleLevel
 {
-	int32 GridSize = 5;
+	/** 축마다 칸 수. 정육면체가 아니어도 된다. */
+	FIntVector GridSize = FIntVector(5);
 	int32 NumPhases = 1;
 
 	/** 이 Phase부터 중력 회전을 쓸 수 있다. */
@@ -71,11 +94,56 @@ struct FPuzzleLevel
 
 	EPuzzleDir StartFloor = EPuzzleDir::NegZ;
 	EPuzzleDir StartBias = EPuzzleDir::NegZ;
+
+	/** true면 맨 바깥 한 겹만 비어 있어 부품이 겉면을 따라 움직인다. 안쪽은 구멍(Slot)만 뚫려 있다. */
+	bool bSolidCore = false;
+
+	/** 항상 막혀 있는 칸. */
 	TArray<FIntVector> Walls;
+	TArray<FPuzzleBump> Bumps;
 	TArray<FPuzzlePart> Parts;
 
-	/** 기획서 4장의 데모 스테이지. */
+	bool IsInside(const FIntVector& Cell) const { return Cell.GetMin() >= 0 && (GridSize - Cell).GetMin() > 0; }
+
+	bool IsCore(const FIntVector& Cell) const
+	{
+		return bSolidCore && Cell.GetMin() > 0 && (GridSize - Cell).GetMin() > 1;
+	}
+
+	/** 그 Phase에 부품이 놓여 있는지. */
+	bool IsActive(int32 PartIndex, int32 Phase) const
+	{
+		const FPuzzlePart& Part = Parts[PartIndex];
+		return Part.Slot.IsSet() ? Part.Phase <= Phase : Part.Phase == Phase;
+	}
+
+	/** 짝이 되는 부품이 끼워져 중력이 바뀌었는지. Assembled는 FPuzzleState의 것과 같다. */
+	INVERTEDARCHITECT_API bool HasTurned(int32 PartIndex, const TArray<bool>& Assembled) const;
+	EPuzzleGravity GetGravity(int32 PartIndex, const TArray<bool>& Assembled) const { return HasTurned(PartIndex, Assembled) ? Parts[PartIndex].GetSlotGravity() : Parts[PartIndex].Gravity; }
+	/** 부품이 제 구멍에 들어갈 수 있는지. */
+	bool IsSlotOpen(int32 PartIndex, int32 Phase, const TArray<bool>& Assembled) const { return Parts[PartIndex].GetSlotPhase() <= Phase && (Parts[PartIndex].TurnedBy.IsNone() || HasTurned(PartIndex, Assembled)); }
+
+	/** 편향 중력을 돌릴 일이 남아 있는지. 구멍에 들어가지 않은 편향 부품이나 곧 편향 부품이 될 것이 있을 때만 그렇다. */
+	INVERTEDARCHITECT_API bool NeedsBias(int32 Phase, const TArray<bool>& Assembled) const;
+
+	/** 그 Phase에 돌기가 솟아 있는지. Assembled는 FPuzzleState의 것과 같다. */
+	INVERTEDARCHITECT_API bool IsBumpUp(const FPuzzleBump& Bump, int32 Phase, const TArray<bool>& Assembled) const;
+
+	/** 기획서 4장의 데모 스테이지. 첫 번째 큐브인 시계이다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeDemo();
+	/** 두 번째 큐브인 오르골. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeMusicBox();
+	/** 세 번째 큐브인 태엽 새. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeClockworkBird();
+	/** 네 번째 큐브인 증기 기관차. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeSteamTrain();
+	/** 다섯 번째 큐브인 등대. 세로로 길다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeLighthouse();
+	/** 여섯 번째 큐브인 천구의. 중력이 바뀌는 부품이 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeCelestialGlobe();
+
+private:
+	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);
 };
 
 /** 변하는 퍼즐 상태 전체. 이 구조체만 저장하면 완전히 되돌릴 수 있다. */

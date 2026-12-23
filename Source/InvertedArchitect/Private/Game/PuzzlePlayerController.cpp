@@ -1,0 +1,658 @@
+#include "Game/PuzzlePlayerController.h"
+
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Game/GravityCubeManager.h"
+#include "Game/PuzzleCameraPawn.h"
+#include "Game/PuzzleCube.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/ConfigCacheIni.h"
+#include "UI/SPuzzleScreen.h"
+
+#define LOCTEXT_NAMESPACE "PuzzleHud"
+
+namespace
+{
+	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
+	const TCHAR* VolumeKey = TEXT("Volume");
+	constexpr double ShowcaseSpeed = 10.0;
+	// 자동 풀이의 빠르기(초). 돌리는 동안의 시간은 세지 않는다.
+	constexpr float SolveShowSeconds = 1.3f;	// 기울여 보여주는 시간
+	constexpr float SolveRestSeconds = 0.6f;	// 돌린 뒤 쉬는 시간
+	constexpr float SolvePhaseSeconds = 1.8f;	// 다음 단계의 구멍으로 시점이 도는 시간
+
+	FString DoneKey(int32 Index)
+	{
+		return FString(TEXT("Done.")) + GetPuzzleCubes()[Index].Key;
+	}
+
+	constexpr double ShowcasePitch = -12.0;
+	constexpr double WindowRatio = 0.75;		// 창 모드의 크기. 모니터에 들어가는 16:9의 비율.
+	constexpr float OrbitDegreesPerUnit = 2.5f;
+	constexpr float TitleOrbitSpeed = 6.f;		// 시작 화면에서 도는 속도 (도/초).
+	constexpr double GrabDeadZone = 16.0;		// 이만큼 끌어야 돌릴 방향을 정한다. 픽셀은 모두 720p 기준이다.
+	constexpr double GrabDecideDistance = 36.0;	// 대각선이라 애매해도 여기까지 끌면 가까운 쪽으로 정한다.
+	constexpr double GrabLockDegrees = 15.0;	// 이보다 덜 돌렸으면 끄는 방향을 바꿀 수 있다.
+	constexpr double GrabSwitchStrictness = 2.2;	// 한번 정한 방향은 확실히 다른 쪽으로 끌어야 바뀐다.
+	// 비스듬히 보이는 면에서 너무 빨리 돌거나, 가까운 모서리에서 한참 끌어야 하지 않게 한다.
+	constexpr double MinPixelsPerRadian = 120.0;
+	constexpr double MaxPixelsPerRadian = 170.0;
+}
+
+void APuzzlePlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	Cube = Cast<AGravityCubeManager>(UGameplayStatics::GetActorOfClass(this, AGravityCubeManager::StaticClass()));
+
+	SetShowMouseCursor(true);
+	FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);	// 잡고 끄는 손이 계속 보여야 한다.
+	SetInputMode(Mode);
+
+	GConfig->GetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
+	SetVolume(Volume);
+
+	TArray<FText> CubeNames;
+	for (const FPuzzleCube& Each : GetPuzzleCubes())
+	{
+		bool bDone = false;
+		GConfig->GetBool(SettingsSection, *DoneKey(CubeNames.Num()), bDone, GGameUserSettingsIni);
+		if (bDone)
+		{
+			DoneCubes.Add(CubeNames.Num());
+		}
+		CubeNames.Add(Each.Name);
+	}
+
+	const auto SessionState = [this](bool (FPuzzleSession::*Query)() const)
+	{
+		return TAttribute<bool>::CreateWeakLambda(this, [this, Query] { return Cube && (Cube->GetSession().*Query)(); });
+	};
+	Hud = SNew(SPuzzleScreen)
+		.Screen_Lambda([this] { return Screen; })
+		.PhaseText_UObject(this, &APuzzlePlayerController::GetPhaseText)
+		.NoticeText_UObject(this, &APuzzlePlayerController::GetNoticeText)
+		.CanUndo(SessionState(&FPuzzleSession::CanUndo))
+		.CanReset(SessionState(&FPuzzleSession::CanResetPhase))
+		.IsCleared(SessionState(&FPuzzleSession::IsCleared))
+		.IsFinaleDone_Lambda([this] { return Cube && Cube->IsFinaleDone(); })
+		.Volume_Lambda([this] { return Volume; })
+		.IsFullscreen_UObject(this, &APuzzlePlayerController::IsFullscreen)
+		.CanChangeWindow(!GIsEditor)
+		.OnToggleFullscreen_UObject(this, &APuzzlePlayerController::ToggleFullscreen)
+		.CubeNames(CubeNames)
+		.IsCubeDone([this](int32 Index) { return IsCubeDone(Index); })
+		.HasNextCube_UObject(this, &APuzzlePlayerController::HasNextCube)
+		.OnPickCube_UObject(this, &APuzzlePlayerController::PlayCube)
+		.OnNextCube_UObject(this, &APuzzlePlayerController::PlayNextCube)
+		.OnTitle_UObject(this, &APuzzlePlayerController::OpenTitle)
+		.OnPlay_UObject(this, &APuzzlePlayerController::Play)
+		.OnRestart_UObject(this, &APuzzlePlayerController::Restart)
+		.OnQuit_UObject(this, &APuzzlePlayerController::Quit)
+		.OnMenu_UObject(this, &APuzzlePlayerController::OpenMenu)
+		.OnFaceHoles_UObject(this, &APuzzlePlayerController::FaceHoles)
+		.OnHint_UObject(this, &APuzzlePlayerController::ShowHint)
+		.CanSolve(!UE_BUILD_SHIPPING)
+		.IsSolving_Lambda([this] { return bSolving; })
+		.OnSolve_Lambda([this] { ToggleSolve(IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift)); })
+		.OnUndo_UObject(this, &APuzzlePlayerController::Undo)
+		.OnReset_UObject(this, &APuzzlePlayerController::ResetPhase)
+		.OnVolumeChanged_UObject(this, &APuzzlePlayerController::SetVolume)
+		.OnVolumeCommitted_UObject(this, &APuzzlePlayerController::SaveVolume);
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
+	{
+		Viewport->AddViewportWidgetContent(Hud.ToSharedRef());
+	}
+}
+
+void APuzzlePlayerController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (Viewport && Hud)
+	{
+		Viewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
+	}
+	Hud.Reset();
+	Super::EndPlay(Reason);
+}
+
+void APuzzlePlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+
+	APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
+	if (!Cube || !CameraPawn)
+	{
+		return;
+	}
+
+	// 엔진의 전환은 창을 모니터만 하게 만들어서 DefaultInput.ini에서 끄고 직접 바꾼다.
+	const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
+	if (!GIsEditor && (WasInputKeyJustPressed(EKeys::F11) || (bAlt && WasInputKeyJustPressed(EKeys::Enter))))
+	{
+		ToggleFullscreen();
+	}
+	Showcase = FMath::FInterpTo(Showcase, Cube->GetShowcaseAlpha(), static_cast<double>(DeltaTime), ShowcaseSpeed);
+	CameraPawn->SetShowcase(Showcase, Cube->GetShowcaseDistance(), Cube->GetShowcaseHeight());
+	if (Cube->IsFinaleDone() && !IsCubeDone(Cube->GetCubeIndex()))
+	{
+		MarkCubeDone();
+	}
+	if (WasInputKeyJustPressed(EKeys::Escape) && Screen != EPuzzleScreen::Title)
+	{
+		if (Screen == EPuzzleScreen::Paused)
+		{
+			Play();
+		}
+		else
+		{
+			OpenMenu();
+		}
+	}
+	if (Screen != EPuzzleScreen::Playing)
+	{
+		// 시작 화면에서는 시점이 천천히 돌며 공방을 보여준다.
+		CameraPawn->SetLookingAround(Screen == EPuzzleScreen::Title);
+		if (Screen == EPuzzleScreen::Title)
+		{
+			CameraPawn->Orbit(TitleOrbitSpeed * DeltaTime, 0);
+		}
+		return;
+	}
+
+	const bool bLookAround = IsInputKeyDown(EKeys::RightMouseButton);
+	CameraPawn->SetLookingAround(bLookAround);
+	if (bLookAround)
+	{
+		float DeltaX = 0;
+		float DeltaY = 0;
+		GetInputMouseDelta(DeltaX, DeltaY);
+		CameraPawn->Orbit(DeltaX * OrbitDegreesPerUnit, DeltaY * OrbitDegreesPerUnit);
+		LookedAroundPhase = Cube->GetSession().GetState().CurrentPhase;
+	}
+	if (WasInputKeyJustPressed(EKeys::MouseScrollUp))
+	{
+		CameraPawn->Zoom(1);
+	}
+	if (WasInputKeyJustPressed(EKeys::MouseScrollDown))
+	{
+		CameraPawn->Zoom(-1);
+	}
+
+	const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+
+	UpdateMoveViews(*CameraPawn);
+	const int32 Phase = Cube->GetSession().GetState().CurrentPhase;
+	if (Phase != FacedPhase && Cube->IsIdle() && !bLookAround)
+	{
+		FacedPhase = Phase;
+		// 새 단계는 늘 위에서 내려다보며 시작한다. 밑면은 Space를 눌렀을 때만 올려다본다.
+		CameraPawn->SetView(Cube->GetSession().IsCleared()
+			? FRotator(ShowcasePitch, CameraPawn->GetView().Yaw, 0)	// 완성품은 앞에서 본다.
+			: CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation)
+			{
+				// 채울 구멍이 똑같이 잘 보이면, 아직 잠긴 철문도 보이는 쪽에서 시작한다.
+				return Cube->GetHiddenSlotScore(ViewLocation) * 10 + Cube->GetHiddenHatchScore(ViewLocation);
+			}));
+		bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
+	}
+	if (WasInputKeyJustPressed(EKeys::SpaceBar))
+	{
+		FaceHoles();
+	}
+	const double ControlYaw = CameraPawn->GetControlYaw();
+	UpdateGrab(bShift, ControlYaw);
+	if (bGrabbed)
+	{
+		StopSolve();	// 직접 잡으면 자동 풀이를 멈춘다.
+	}
+	Cube->SetBiasPreview(bGrabBias);
+	if (WasInputKeyJustPressed(EKeys::Z))
+	{
+		Undo();
+	}
+	if (WasInputKeyJustPressed(EKeys::R))
+	{
+		ResetPhase();
+	}
+	if (WasInputKeyJustPressed(EKeys::H))
+	{
+		ShowHint();
+	}
+#if !UE_BUILD_SHIPPING
+	if (WasInputKeyJustPressed(EKeys::T))
+	{
+		ToggleSolve(bShift);
+	}
+	TickSolve(DeltaTime);
+#endif
+}
+
+void APuzzlePlayerController::UpdateMoveViews(APuzzleCameraPawn& CameraPawn)
+{
+	const int32 Count = Cube->GetSession().GetUndoCount();
+	while (MoveViews.Num() < Count)
+	{
+		MoveViews.Add(CameraPawn.GetView());
+	}
+	if (MoveViews.Num() > Count)
+	{
+		// 처음부터 다시 하는 중이면 구멍 쪽으로 새로 맞춘다.
+		if (FacedPhase != INDEX_NONE)
+		{
+			CameraPawn.SetView(MoveViews[Count]);
+			FacedPhase = Cube->GetSession().GetState().CurrentPhase;
+		}
+		MoveViews.SetNum(Count);
+	}
+}
+
+void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees)
+{
+	FVector2D Mouse;
+	const bool bHasMouse = GetMousePosition(Mouse.X, Mouse.Y);
+	if (!IsInputKeyDown(EKeys::LeftMouseButton))
+	{
+		bGrabbed = false;
+		Cube->EndDrag();
+		FVector Origin, Direction, Normal;
+		const bool bHasRay = bHasMouse && DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, Origin, Direction);
+		bGrabBias = bTurnBias || (bHasRay && Cube->TraceBiasArrow(Origin, Direction));
+		CurrentMouseCursor = bGrabBias || (bHasRay && Cube->TraceCube(Origin, Direction, Normal)) ? EMouseCursor::GrabHand : EMouseCursor::Default;
+		return;
+	}
+	if (!bHasMouse)
+	{
+		return;
+	}
+	if (WasInputKeyJustPressed(EKeys::LeftMouseButton) || (bGrabbed && !Cube->IsIdle() && !Cube->IsDragging()))
+	{
+		Grab(Mouse, bTurnBias);	// 연출 중에 잡았으면 끝난 자리에서 다시 잡는다.
+	}
+	if (!bGrabbed)
+	{
+		return;
+	}
+	CurrentMouseCursor = EMouseCursor::GrabHandClosed;
+
+	int32 Width = 0;
+	int32 Height = 0;
+	GetViewportSize(Width, Height);
+	const double PixelScale = FMath::Max(Height, 1) / 720.0;
+	const FVector2D Drag = (Mouse - GrabMouse) / PixelScale;
+	if (!Cube->IsDragging())
+	{
+		if (!Cube->IsIdle())
+		{
+			return;
+		}
+		GrabTurn.Reset();
+		GrabDegrees = 0;
+	}
+	if (Drag.Size() >= GrabDeadZone && FMath::Abs(GrabDegrees) < GrabLockDegrees)
+	{
+		if (bGrabBias && !Cube->CheckBiasUsable())
+		{
+			bGrabbed = false;
+			return;
+		}
+		const bool bDecide = !GrabTurn && Drag.Size() >= GrabDecideDistance;
+		const FVector Center = Cube->GetActorLocation();
+		// 면의 어디를 잡아도 같은 느낌이 들도록 면 가운데를 기준으로 고른다. 중력은 화살표가 손을 따라간다.
+		// 이 방향을 축으로 도는 회전은 면이 맴돌거나 화살표가 그대로여서 뺀다.
+		const FVector Axis = bGrabBias ? Cube->GetBiasAxis() : GrabNormal;
+		const TOptional<FPuzzleDragTurn> Found = FPuzzleOrientation::FindDragTurn(Cube->GetFaceCenter(Axis), Drag, CameraYawDegrees, {Axis}, [this, &Center](const FVector& Point)
+		{
+			FVector2D Screen = FVector2D::ZeroVector;
+			ProjectWorldLocationToScreen(Center + Point, Screen);
+			return Screen;
+		}, GrabTurn ? GrabSwitchStrictness : bDecide ? 0.0 : 1.0);
+		const bool bSameAxis = Found && GrabTurn && (Found->Turn == GrabTurn->Turn || Found->Turn == FPuzzleOrientation::Opposite(GrabTurn->Turn));
+		if (Found && !bSameAxis)
+		{
+			GrabTurn = Found;
+			if (bDecide)
+			{
+				// 비스듬히 끌었어도 그 방향 그대로 손을 온전히 따라가게 한다.
+				GrabTurn->ScreenPerRadian = Drag.GetSafeNormal() * Found->ScreenPerRadian.Size();
+			}
+			if (!Cube->BeginDrag(GrabTurn->Turn, bGrabBias, CameraYawDegrees))
+			{
+				bGrabbed = false;
+				return;
+			}
+		}
+	}
+	if (!GrabTurn)
+	{
+		return;	// 어느 쪽인지 분명해질 때까지 기다린다.
+	}
+	const FVector2D PerRadian = GrabTurn->ScreenPerRadian;
+	const double Radians = FVector2D::DotProduct(Drag, PerRadian.GetSafeNormal()) / FMath::Clamp(PerRadian.Size() / PixelScale, MinPixelsPerRadian, MaxPixelsPerRadian);
+	GrabDegrees = FMath::RadiansToDegrees(Radians);
+	Cube->SetDragAngle(GrabDegrees);
+}
+
+void APuzzlePlayerController::Grab(const FVector2D& Mouse, bool bTurnBias)
+{
+	FVector Origin, Direction;
+	const bool bHasRay = DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, Origin, Direction);
+	bGrabBias = bTurnBias || (bHasRay && Cube->TraceBiasArrow(Origin, Direction));
+	bGrabbed = bGrabBias || (bHasRay && Cube->TraceCube(Origin, Direction, GrabNormal));	// Shift를 누르면 어디서 끌어도 된다.
+	GrabMouse = Mouse;
+}
+
+void APuzzlePlayerController::Play()
+{
+	if (Screen == EPuzzleScreen::Title)
+	{
+		FacedPhase = INDEX_NONE;
+		LookedAroundPhase = INDEX_NONE;
+	}
+	Screen = EPuzzleScreen::Playing;
+}
+
+void APuzzlePlayerController::PlayCube(int32 Index)
+{
+	StopSolve();
+	if (Cube->GetCubeIndex() != Index)
+	{
+		const double OldDistance = Cube->GetPlayDistance();
+		Cube->Destroy();
+		Cube = GetWorld()->SpawnActorDeferred<AGravityCubeManager>(AGravityCubeManager::StaticClass(), FTransform::Identity);
+		Cube->SetCubeIndex(Index);
+		Cube->FinishSpawning(FTransform::Identity);
+		Cube->SetVolume(Volume);
+		if (APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>())
+		{
+			CameraPawn->StepBack(Cube->GetPlayDistance() - OldDistance);	// 긴 큐브는 더 물러나서 본다. 휠로 맞춘 만큼은 남는다.
+		}
+		MoveViews.Reset();
+		bGrabbed = false;
+	}
+	FacedPhase = INDEX_NONE;
+	LookedAroundPhase = INDEX_NONE;
+	Screen = EPuzzleScreen::Playing;
+}
+
+bool APuzzlePlayerController::HasNextCube() const
+{
+	return Cube && GetPuzzleCubes().IsValidIndex(Cube->GetCubeIndex() + 1);
+}
+
+void APuzzlePlayerController::PlayNextCube()
+{
+	PlayCube(Cube->GetCubeIndex() + 1);
+}
+
+void APuzzlePlayerController::OpenTitle()
+{
+	OpenMenu();
+	Screen = EPuzzleScreen::Title;
+}
+
+void APuzzlePlayerController::MarkCubeDone()
+{
+	const int32 Index = Cube->GetCubeIndex();
+	DoneCubes.Add(Index);
+	GConfig->SetBool(SettingsSection, *DoneKey(Index), true, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void APuzzlePlayerController::OpenMenu()
+{
+	Screen = EPuzzleScreen::Paused;
+	bGrabbed = false;
+	CurrentMouseCursor = EMouseCursor::Default;
+	Cube->EndDrag();
+	Cube->SetBiasPreview(false);
+}
+
+void APuzzlePlayerController::Restart()
+{
+	StopSolve();
+	FacedPhase = INDEX_NONE;
+	LookedAroundPhase = INDEX_NONE;
+	Cube->RequestRestart();
+	Play();
+}
+
+void APuzzlePlayerController::Quit()
+{
+	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
+
+void APuzzlePlayerController::Undo()
+{
+	StopSolve();
+	Cube->RequestUndo();
+}
+
+void APuzzlePlayerController::ResetPhase()
+{
+	StopSolve();
+	Cube->RequestReset();
+}
+
+void APuzzlePlayerController::SetVolume(float NewVolume)
+{
+	Volume = FMath::Clamp(NewVolume, 0.f, 1.f);
+	if (Cube)
+	{
+		Cube->SetVolume(Volume);
+	}
+}
+
+void APuzzlePlayerController::SaveVolume()
+{
+	GConfig->SetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	Cube->PlayVolumeSample();
+}
+
+bool APuzzlePlayerController::IsFullscreen() const
+{
+	// 실행 옵션으로도 정해지므로 저장된 설정이 아니라 지금 창을 본다.
+	const UGameViewportClient* Client = GetWorld()->GetGameViewport();
+	return Client && Client->Viewport && Client->Viewport->GetWindowMode() != EWindowMode::Windowed;
+}
+
+void APuzzlePlayerController::ToggleFullscreen()
+{
+	UGameUserSettings* Settings = GEngine->GetGameUserSettings();
+	const FIntPoint Desktop = Settings->GetDesktopResolution();
+	if (IsFullscreen())
+	{
+		const double Height = FMath::Min(Desktop.Y, Desktop.X * 9 / 16) * WindowRatio;
+		Settings->SetFullscreenMode(EWindowMode::Windowed);
+		Settings->SetScreenResolution(FIntPoint(FMath::RoundToInt32(Height * 16 / 9), FMath::RoundToInt32(Height)));
+	}
+	else
+	{
+		Settings->SetFullscreenMode(EWindowMode::WindowedFullscreen);
+		Settings->SetScreenResolution(Desktop);
+	}
+	Settings->ApplyResolutionSettings(false);
+	Settings->ConfirmVideoMode();
+	Settings->SaveSettings();
+}
+
+void APuzzlePlayerController::FaceHoles()
+{
+	APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
+	if (const TOptional<FRotator> View = AreHolesOpposite() ? CameraPawn->GetOppositeView() : FindViewToHoles(true))
+	{
+		LookedAroundPhase = Cube->GetSession().GetState().CurrentPhase;
+		CameraPawn->SetView(View.GetValue());
+		if (!Cube->IsDragging())
+		{
+			bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
+		}
+	}
+}
+
+TOptional<FRotator> APuzzlePlayerController::FindViewToHoles(bool bAllowEqual) const
+{
+	return GetPawn<APuzzleCameraPawn>()->FindClearerView([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }, bAllowEqual);
+}
+
+bool APuzzlePlayerController::AreHolesOpposite() const
+{
+	return Cube->GetHiddenSlotScore(GetPawn<APuzzleCameraPawn>()->GetViewLocation()) >= 2 && !Cube->HasSlotFacingFloor() && !FindViewToHoles(false);
+}
+
+void APuzzlePlayerController::ShowHint()
+{
+	StopSolve();
+	const TArray<FPuzzleMove> Moves = Cube->FindSolution();
+	if (!Moves.IsEmpty())
+	{
+		DemonstrateMove(Moves[0], Moves[0].Kind == EPuzzleMoveKind::RotateBias
+			? LOCTEXT("HintBias", "힌트: 파란 화살표를 지금 움직이는 쪽으로 끌어 보세요")
+			: LOCTEXT("HintCube", "힌트: 큐브를 지금 기울어지는 쪽으로 돌려 보세요"));
+	}
+}
+
+bool APuzzlePlayerController::DemonstrateMove(const FPuzzleMove& Move, const FText& Text)
+{
+	const double CameraYawDegrees = GetPawn<APuzzleCameraPawn>()->GetControlYaw();
+	const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move, Cube->GetSession().GetState().BiasDir, Cube->GetCubeRotation(), CameraYawDegrees);
+	if (Turn)
+	{
+		Cube->ShowTurnDemo(Text, Turn.GetValue(), Move.Kind == EPuzzleMoveKind::RotateBias, CameraYawDegrees);
+	}
+	return Turn.IsSet();
+}
+
+void APuzzlePlayerController::ToggleSolve(bool bAll)
+{
+	if (bSolving)
+	{
+		StopSolve();
+	}
+	else if (Cube && !Cube->GetSession().IsCleared())
+	{
+		bSolving = true;
+		bSolveAll = bAll;
+	}
+}
+
+void APuzzlePlayerController::StopSolve()
+{
+	bSolving = false;
+	bSolveShown = false;
+	SolveMoves.Reset();
+	SolveNext = 0;
+	SolveWait = 0;
+}
+
+void APuzzlePlayerController::TickSolve(float DeltaTime)
+{
+	if (!bSolving || !Cube->IsIdle())
+	{
+		return;
+	}
+	const bool bPhaseDone = !SolveMoves.IsEmpty() && SolveNext == SolveMoves.Num();
+	if (Cube->GetSession().IsCleared() || (bPhaseDone && !bSolveAll))
+	{
+		StopSolve();
+		return;
+	}
+	SolveWait -= DeltaTime;
+	if (SolveWait > 0)
+	{
+		return;
+	}
+	if (SolveNext == SolveMoves.Num())
+	{
+		SolveMoves = Cube->FindSolution();
+		SolveNext = 0;
+		if (SolveMoves.IsEmpty())
+		{
+			StopSolve();
+			return;
+		}
+	}
+	const FPuzzleMove Move = SolveMoves[SolveNext];
+	if (!bSolveShown)
+	{
+		bSolveShown = true;
+		SolveWait = SolveShowSeconds;
+		if (!DemonstrateMove(Move, GetSolveText()))
+		{
+			StopSolve();
+		}
+		return;
+	}
+	const double CameraYawDegrees = GetPawn<APuzzleCameraPawn>()->GetControlYaw();	// 보여주는 동안 시점을 돌렸을 수 있다.
+	if (const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move, Cube->GetSession().GetState().BiasDir, Cube->GetCubeRotation(), CameraYawDegrees))
+	{
+		Cube->RequestTurn(Turn.GetValue(), Move.Kind == EPuzzleMoveKind::RotateBias, CameraYawDegrees);
+	}
+	bSolveShown = false;
+	++SolveNext;
+	SolveWait = SolveNext == SolveMoves.Num() ? SolvePhaseSeconds : SolveRestSeconds;
+}
+
+FText APuzzlePlayerController::GetSolveText() const
+{
+	if (SolveMoves.IsEmpty())
+	{
+		return LOCTEXT("SolveStart", "자동 풀이");
+	}
+	// 돌리는 동안에는 방금 둔 수를 보여준다.
+	const int32 Shown = bSolveShown ? SolveNext : FMath::Max(SolveNext - 1, 0);
+	return FText::Format(LOCTEXT("Solve", "자동 풀이  {0} / {1}  {2}"), Shown + 1, SolveMoves.Num(), SolveMoves[Shown].Kind == EPuzzleMoveKind::RotateBias
+		? LOCTEXT("SolveBias", "중력 돌리기")
+		: LOCTEXT("SolveCube", "큐브 돌리기"));
+}
+
+FText APuzzlePlayerController::GetPhaseText() const
+{
+	if (!Cube)
+	{
+		return FText::GetEmpty();
+	}
+	const FPuzzleSession& Session = Cube->GetSession();
+	const int32 NumPhases = Session.GetLevel().NumPhases;
+	const TArray<FText>& Goals = GetPuzzleCubes()[Cube->GetCubeIndex()].Goals;
+
+	const int32 Phase = FMath::Min(Session.GetState().CurrentPhase, NumPhases - 1);
+	return FText::Format(LOCTEXT("Phase", "단계 {0} / {1}\n{2}"), Phase + 1, NumPhases,
+		!Session.IsCleared() && Goals.IsValidIndex(Phase) ? Goals[Phase] : FText::GetEmpty());
+}
+
+FText APuzzlePlayerController::GetNoticeText() const
+{
+	if (!Cube)
+	{
+		return FText::GetEmpty();
+	}
+	if (bSolving)
+	{
+		return GetSolveText();
+	}
+	const FText Notice = Cube->GetNotice();
+	const APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
+	const int32 HiddenScore = Notice.IsEmpty() && CameraPawn ? Cube->GetHiddenSlotScore(CameraPawn->GetViewLocation()) : 0;
+	const bool bCanFace = HiddenScore > 0 && FindViewToHoles(false).IsSet();
+	// 더 나은 쪽이 없을 때 조금 가려진 정도는 알리지 않는다.
+	if (bCanFace || HiddenScore >= 2)
+	{
+		if (!bCanFace && !Cube->HasSlotFacingFloor())
+		{
+			return LookedAroundPhase == Cube->GetSession().GetState().CurrentPhase
+				? FText::GetEmpty()
+				: LOCTEXT("HoleOpposite", "반대쪽에도 구멍이 있습니다. Space를 누르면 번갈아 볼 수 있습니다");
+		}
+		return bCanFace
+			? LOCTEXT("HoleBehind", "구멍이 가려져 있습니다. Space를 누르면 보이는 쪽으로 돌아갑니다")
+			: LOCTEXT("HoleBelow", "구멍이 아래를 보고 있습니다. 큐브를 굴려 보세요");
+	}
+	return Notice;
+}
+
+#undef LOCTEXT_NAMESPACE
