@@ -154,6 +154,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 		return TAttribute<FText>::CreateLambda([=] { return IsTitle() ? Title : Paused; });
 	};
 	const TAttribute<float> Volume = Args._Volume;
+	const TAttribute<bool> IsFullscreen = Args._IsFullscreen;
 
 	return SNew(SBorder)
 		.Visibility_Lambda([this] { return Screen.Get() == EPuzzleScreen::Playing ? EVisibility::Collapsed : EVisibility::Visible; })
@@ -165,13 +166,9 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 		.Padding(FMargin(96, 0))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 44)
 			[
-				MakeText(ByScreen(LOCTEXT("Title", "중력 편향 공방"), LOCTEXT("Paused", "잠시 멈춤")), 48, Cream, TEXT("Bold"))
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(4, 4, 0, 40)
-			[
-				MakeText(ByScreen(FText::AsCultureInvariant(TEXT("Inverted Architect")), FText::GetEmpty()), 18, Brass)
+				MakeText(ByScreen(FText::AsCultureInvariant(TEXT("Inverted Architect")), LOCTEXT("Paused", "잠시 멈춤")), 48, Cream, TEXT("Bold"))
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
 			[
@@ -196,7 +193,18 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 					[
 						MakeButton(LOCTEXT("Quit", "끝내기"), 20, Args._OnQuit)
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0, 32, 0, 6)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 32, 0, 0)
+					[
+						SNew(SBox)
+						.Visibility(Args._CanChangeWindow ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed)
+						[
+							MakeButton(TAttribute<FText>::CreateLambda([IsFullscreen]
+							{
+								return IsFullscreen.Get() ? LOCTEXT("Fullscreen", "화면  전체 화면") : LOCTEXT("Windowed", "화면  창 모드");
+							}), 14, Args._OnToggleFullscreen)
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 20, 0, 6)
 					[
 						MakeText(TAttribute<FText>::CreateLambda([Volume]
 						{

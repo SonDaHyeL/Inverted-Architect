@@ -34,6 +34,9 @@ private:
 	void SetVolume(float NewVolume);
 	/** 다음에 켰을 때도 같은 크기로 들리게 저장한다. */
 	void SaveVolume();
+	bool IsFullscreen() const;
+	/** 전체 화면과 창 모드를 오가고, 다음에 켰을 때도 유지되게 저장한다. */
+	void ToggleFullscreen();
 
 	void ShowHint();
 
