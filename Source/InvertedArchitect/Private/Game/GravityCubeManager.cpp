@@ -20,7 +20,13 @@ namespace
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
 	constexpr float ClearSpinSpeed = 20.f;		// 도/초
 	constexpr float AppearSeconds = 0.25f;
-	constexpr double DragCommitDegrees = 20.0;	// 이보다 덜 돌리고 놓으면 제자리로 돌아간다.
+	constexpr double DragCommitDegrees = 30.0;	// 여기를 넘으면 큐브가 다음 자세로 끌려가고, 놓으면 확정된다.
+	constexpr double DragReleaseDegrees = 20.0;	// 넘었다가 이만큼 되돌리면 확정이 풀린다.
+	constexpr double DragPull = 0.65;		// 확정되면 남은 각도 중 이만큼을 미리 돌아간다.
+	constexpr float DragFollowSpeed = 25.f;	// 큐브가 손을 따라잡는 빠르기
+	constexpr double DemoDegrees = 28.0;	// 힌트에서 기울여 보이는 각도
+	constexpr float DemoSeconds = 1.3f;
+	constexpr int32 DemoCount = 3;
 	constexpr float LatchPoint = 0.75f;		// 회전 시간 중 딱 걸리는 시점
 	constexpr float ClearStart = 0.4f;
 	constexpr float ClearInterval = 0.2f;
@@ -255,7 +261,8 @@ void AGravityCubeManager::RequestReset()
 
 bool AGravityCubeManager::BeginDrag(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees)
 {
-	if (!IsIdle() || Session.IsCleared())
+	const bool bChangeTurn = Stage == EStage::Dragging;
+	if ((!bChangeTurn && !IsIdle()) || Session.IsCleared())
 	{
 		return false;
 	}
@@ -266,8 +273,12 @@ bool AGravityCubeManager::BeginDrag(EPuzzleTurn Turn, bool bTurnBias, double Cam
 	}
 	Drag = {ERequestType::Turn, Turn, bTurnBias, CameraYawDegrees};
 	DragAngle = 0;
-	TurnStart = CubeRotation;
-	BiasStart = BiasRotation;
+	bDragCommitted = false;
+	if (!bChangeTurn)
+	{
+		TurnStart = CubeRotation;
+		BiasStart = BiasRotation;
+	}
 	Stage = EStage::Dragging;
 	return true;
 }
@@ -279,16 +290,19 @@ void AGravityCubeManager::SetDragAngle(double Degrees)
 		return;
 	}
 	DragAngle = FMath::Clamp(Degrees, -90.0, 90.0);
+	bDragCommitted = FMath::Abs(DragAngle) >= (bDragCommitted ? DragReleaseDegrees : DragCommitDegrees);
+}
+
+void AGravityCubeManager::TickDrag(float DeltaSeconds)
+{
+	const double Shown = bDragCommitted ? FMath::Lerp(DragAngle, FMath::Sign(DragAngle) * 90.0, DragPull) : DragAngle;
 	const FVector Axis = FPuzzleOrientation::MakeTurn(Drag.Turn, Drag.CameraYawDegrees).GetRotationAxis();
-	const FQuat Turned(Axis, FMath::DegreesToRadians(DragAngle));
-	if (Drag.bTurnBias)
-	{
-		BiasRotation = TurnStart.Inverse() * Turned * TurnStart * BiasStart;	// 편향 자세는 큐브 기준이다.
-	}
-	else
-	{
-		CubeRotation = Turned * TurnStart;
-	}
+	const FQuat Turned(Axis, FMath::DegreesToRadians(Shown));
+	// 편향 자세는 큐브 기준이다.
+	const FQuat CubeGoal = Drag.bTurnBias ? TurnStart : Turned * TurnStart;
+	const FQuat BiasGoal = Drag.bTurnBias ? TurnStart.Inverse() * Turned * TurnStart * BiasStart : BiasStart;
+	CubeRotation = FMath::QInterpTo(CubeRotation, CubeGoal, DeltaSeconds, DragFollowSpeed);
+	BiasRotation = FMath::QInterpTo(BiasRotation, BiasGoal, DeltaSeconds, DragFollowSpeed);
 }
 
 void AGravityCubeManager::EndDrag()
@@ -298,8 +312,9 @@ void AGravityCubeManager::EndDrag()
 		return;
 	}
 	Stage = EStage::Idle;
-	if (FMath::Abs(DragAngle) >= DragCommitDegrees)
+	if (bDragCommitted)
 	{
+		const double Shown = Drag.bTurnBias ? BiasStart.AngularDistance(BiasRotation) : TurnStart.AngularDistance(CubeRotation);
 		if (DragAngle < 0)
 		{
 			Drag.Turn = FPuzzleOrientation::Opposite(Drag.Turn);
@@ -309,7 +324,7 @@ void AGravityCubeManager::EndDrag()
 		Execute(Drag);
 		if (Stage == EStage::Turning)
 		{
-			TurnProgress = FMath::Abs(DragAngle) / 90.0;
+			TurnProgress = FMath::Min(Shown / UE_DOUBLE_HALF_PI, 1.0);
 			StageDuration = TurnSeconds * FMath::Lerp(1.f, 0.4f, TurnProgress);
 		}
 		return;
@@ -532,6 +547,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 		break;
 
 	case EStage::Dragging:
+		TickDrag(DeltaSeconds);
 		break;
 
 	case EStage::Turning:
@@ -688,8 +704,11 @@ FVector AGravityCubeManager::CellToLocal(const FVector& Cell) const
 
 void AGravityCubeManager::UpdateTransforms()
 {
-	CubeRoot->SetRelativeRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(ClearSpin)) * CubeRotation);
-	BiasRoot->SetRelativeRotation(BiasRotation);
+	const FQuat DemoTurn = GetDemoTurn();
+	const FQuat CubeDemo = Demo.bTurnBias ? FQuat::Identity : DemoTurn;
+	const FQuat ShownBias = (Demo.bTurnBias ? CubeRotation.Inverse() * DemoTurn * CubeRotation : FQuat::Identity) * BiasRotation;
+	CubeRoot->SetRelativeRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(ClearSpin)) * CubeDemo * CubeRotation);
+	BiasRoot->SetRelativeRotation(ShownBias);
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	const double JoltAge = Now - JoltTime;
@@ -710,7 +729,7 @@ void AGravityCubeManager::UpdateTransforms()
 		PartMeshes[Index]->SetRelativeLocation(CellToLocal(ShownCells[Index] + Bounce));
 		if (Session.GetLevel().Parts[Index].Gravity == EPuzzleGravity::Biased)
 		{
-			PartMeshes[Index]->SetRelativeRotation(BiasRotation);	// 뾰족한 끝이 편향 방향을 가리킨다.
+			PartMeshes[Index]->SetRelativeRotation(ShownBias);	// 뾰족한 끝이 편향 방향을 가리킨다.
 		}
 	}
 }
@@ -774,13 +793,40 @@ void AGravityCubeManager::UpdateColors()
 
 void AGravityCubeManager::SetBiasPreview(bool bEnabled)
 {
-	bBiasPreview = bEnabled && ShownPhase >= Session.GetLevel().BiasUnlockPhase;
+	bBiasPreview = (bEnabled || (IsDemoPlaying() && Demo.bTurnBias)) && ShownPhase >= Session.GetLevel().BiasUnlockPhase;
 }
 
 void AGravityCubeManager::ShowNotice(const FText& Text)
 {
 	Notice = Text;
 	NoticeUntil = GetWorld()->GetTimeSeconds() + 4.0;
+	DemoStart = -1000;
+}
+
+void AGravityCubeManager::ShowTurnDemo(const FText& Text, EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees)
+{
+	ShowNotice(Text);
+	Demo = {ERequestType::Turn, Turn, bTurnBias, CameraYawDegrees};
+	DemoStart = GetWorld()->GetTimeSeconds();
+}
+
+bool AGravityCubeManager::IsDemoPlaying() const
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	return Stage == EStage::Idle && Now < NoticeUntil && Now < DemoStart + DemoSeconds * DemoCount;
+}
+
+FQuat AGravityCubeManager::GetDemoTurn() const
+{
+	if (!IsDemoPlaying())
+	{
+		return FQuat::Identity;
+	}
+	// 천천히 기울었다가 빨리 돌아와서, 가는 쪽이 어디인지 헷갈리지 않게 한다.
+	const double Time = FMath::Fmod((GetWorld()->GetTimeSeconds() - DemoStart) / DemoSeconds, 1.0);
+	const double Tilt = FMath::SmoothStep(0.0, 0.5, Time) * (1.0 - FMath::SmoothStep(0.65, 0.85, Time));
+	const FVector Axis = FPuzzleOrientation::MakeTurn(Demo.Turn, Demo.CameraYawDegrees).GetRotationAxis();
+	return FQuat(Axis, FMath::DegreesToRadians(DemoDegrees * Tilt));
 }
 
 TOptional<FPuzzleMove> AGravityCubeManager::FindNextMove() const
@@ -791,32 +837,6 @@ TOptional<FPuzzleMove> AGravityCubeManager::FindNextMove() const
 	}
 	const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
 	return Solution ? TOptional<FPuzzleMove>(Solution.GetValue()[0]) : TOptional<FPuzzleMove>();
-}
-
-TOptional<FVector> AGravityCubeManager::GetTurnTarget(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees) const
-{
-	const FPuzzleState& State = Session.GetState();
-	const bool bBiasReady = Stage == EStage::Idle && State.CurrentPhase >= Session.GetLevel().BiasUnlockPhase;
-	if (Session.IsCleared() || (bTurnBias && !bBiasReady))
-	{
-		return {};
-	}
-
-	const float Half = Session.GetLevel().GridSize * CellSize * 0.5f;
-	const FVector From = bTurnBias ? CubeRotation.RotateVector(DirVector(State.BiasDir)) : FVector::UpVector;
-	const FVector To = FPuzzleOrientation::MakeTurn(Turn, CameraYawDegrees).RotateVector(From);
-	if (FVector::DotProduct(From, To) > 0.5)
-	{
-		return {};	// 자기 축으로 도는 회전
-	}
-	if (!bTurnBias)
-	{
-		return GetActorLocation() + To * Half * 0.8 + FVector::UpVector * Half;	// 윗면을 끄는 방향과 맞도록 윗면 가장자리에 둔다.
-	}
-	// 뒤쪽 글자는 큐브에 겹치지 않게 더 멀리, 위쪽 글자는 안내 문구에 닿지 않게 가까이 둔다.
-	const double Away = FMath::Max(0.0, FVector::DotProduct(To, FRotator(0, CameraYawDegrees, 0).Vector()));
-	const double Margin = To.Z > 0.5 ? 0.0 : 24.0 + 30.0 * Away;
-	return GetActorLocation() + To * (Half + Margin);
 }
 
 FText AGravityCubeManager::GetNotice() const
@@ -858,6 +878,9 @@ int32 AGravityCubeManager::GetHiddenSlotScore(const FVector& ViewLocation) const
 	{
 		return 0;
 	}
+	// 시범으로 기울어 있어도 원래 자세를 기준으로 센다.
+	const FVector Center = GetActorLocation();
+	const FVector View = Demo.bTurnBias ? ViewLocation : Center + GetDemoTurn().RotateVector(ViewLocation - Center);
 	int32 Hidden = 0;
 	const FPuzzleLevel& Level = Session.GetLevel();
 	for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
@@ -873,11 +896,11 @@ int32 AGravityCubeManager::GetHiddenSlotScore(const FVector& ViewLocation) const
 			{
 				const FVector Opening = CubeRoot->GetComponentTransform().TransformPosition(CellToLocal(FVector(Part.Slot.GetValue()) + DirVector(Dir) * 0.5));
 				const FVector Normal = CubeRoot->GetComponentQuat().RotateVector(DirVector(Dir));
-				if (FVector::DotProduct(Normal, (ViewLocation - Opening).GetSafeNormal()) < 0.15)
+				if (FVector::DotProduct(Normal, (View - Opening).GetSafeNormal()) < 0.15)
 				{
 					Hidden += 2;
 				}
-				else if (IsSlotCovered(Index, FVector(Part.Slot.GetValue()) + DirVector(Dir) * 0.5, ViewLocation))
+				else if (IsSlotCovered(Index, FVector(Part.Slot.GetValue()) + DirVector(Dir) * 0.5, View))
 				{
 					Hidden += 1;
 				}

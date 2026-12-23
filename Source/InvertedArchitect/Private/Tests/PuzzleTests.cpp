@@ -328,6 +328,20 @@ bool FPuzzleDragTest::RunTest(const FString&)
 		const TOptional<FPuzzleDragTurn> Blocked = FPuzzleOrientation::FindDragTurn(FVector(0, 0, 75), FVector2D(20, 0), Yaw, {FVector::XAxisVector, FVector::YAxisVector}, Project);
 		TestFalse(TEXT("Skipped axes are never used"), Blocked.IsSet());
 	}
+	// 비스듬히 볼 때 윗면을 옆으로 끌면 두 방향이 똑같이 어긋난다. 조금이라도 기울여 끌면 정해진다.
+	const auto FindOnTop = [](const FVector2D& Drag, double Pitch = -24)
+	{
+		const FRotationMatrix Diagonal(FRotator(Pitch, 45, 0));
+		return FPuzzleOrientation::FindDragTurn(FVector(0, 0, 75), Drag, 45, {FVector::UpVector}, [&Diagonal](const FVector& Point)
+		{
+			return FVector2D(FVector::DotProduct(Point, Diagonal.GetScaledAxis(EAxis::Y)), -FVector::DotProduct(Point, Diagonal.GetScaledAxis(EAxis::Z)));
+		});
+	};
+	TestFalse(TEXT("An ambiguous drag picks nothing"), FindOnTop({20, 0}).IsSet());
+	const TOptional<FPuzzleDragTurn> Upward = FindOnTop({20, -5});
+	const TOptional<FPuzzleDragTurn> Downward = FindOnTop({20, 5});
+	TestTrue(TEXT("Leaning the drag decides"), Upward && Downward && Upward->Turn != Downward->Turn);
+	TestTrue(TEXT("A low view still responds"), FindOnTop({20, -2}, -8).IsSet());
 	return true;
 }
 

@@ -39,6 +39,7 @@ struct INVERTEDARCHITECT_API FPuzzleOrientation
 
 	/**
 	 * 큐브 겉면의 한 점을 잡고 Drag만큼 끌 때, 그 점이 손을 가장 잘 따라오는 회전을 찾는다.
+	 * 두 회전이 화면에서 비슷한 방향이라 어느 쪽인지 애매하면 비어 있다.
 	 * @param Grab 큐브 중심에서 잡은 지점까지
 	 * @param SkippedAxes 이 축으로 도는 회전은 고르지 않는다. 잡은 면의 방향을 넣으면 면이 제자리에서 맴돌지 않는다.
 	 * @param Project 큐브 중심 기준 위치를 화면 위치로 바꾼다.

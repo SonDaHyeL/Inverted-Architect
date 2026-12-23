@@ -31,7 +31,7 @@ public:
 	/** 중력 회전을 쓸 수 있는지. 아직 잠겨 있으면 안내를 띄운다. */
 	bool CheckBiasUnlocked();
 
-	/** 손으로 돌리기 시작한다. 놓을 때까지 큐브나 편향 화살표가 SetDragAngle을 그대로 따라간다. 지금 돌릴 수 없으면 false. */
+	/** 손으로 돌리기 시작한다. 놓을 때까지 큐브나 편향 화살표가 SetDragAngle을 그대로 따라간다. 지금 돌릴 수 없으면 false. 끄는 중에 다시 부르면 처음 자세에서 다른 방향으로 바꾼다. */
 	bool BeginDrag(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees);
 	/** Turn 방향이 양수이고, 반대로 끌면 음수이다. */
 	void SetDragAngle(double Degrees);
@@ -61,8 +61,8 @@ public:
 	/** 가장 짧은 답의 다음 한 수. 멈춰 있을 때만 찾는다. */
 	TOptional<FPuzzleMove> FindNextMove() const;
 
-	/** 이 회전을 하려면 윗면을 끌어야 할 쪽, 또는 편향 화살표가 향하게 될 면의 월드 위치. 쓸 수 없으면 비어 있다. */
-	TOptional<FVector> GetTurnTarget(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees) const;
+	/** 안내를 띄우고, 큐브나 편향 화살표가 이 회전 쪽으로 기울었다 돌아오는 시범을 보인다. 조작하면 멈춘다. */
+	void ShowTurnDemo(const FText& Text, EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees);
 
 	/** 지금 채워야 할 구멍이 이 위치에서 얼마나 안 보이는지. 구멍마다 등지고 있으면 2, 가려져 있으면 1을 더한다. */
 	int32 GetHiddenSlotScore(const FVector& ViewLocation) const;
@@ -88,6 +88,10 @@ private:
 	void Execute(const FRequest& NewRequest);
 	void ExecuteTurn(const FRequest& NewRequest);
 	void StartRestore();
+	void TickDrag(float DeltaSeconds);
+	bool IsDemoPlaying() const;
+	/** 지금 시범으로 기울어진 만큼의 월드 회전. */
+	FQuat GetDemoTurn() const;
 	void StartTurning(float Duration);
 	void PlayNextEvents();
 	void FinishTurning();
@@ -132,6 +136,11 @@ private:
 	/** 끌고 있는 회전. 자세는 TurnStart와 BiasStart에서 시작한다. */
 	FRequest Drag;
 	double DragAngle = 0;
+	bool bDragCommitted = false;
+
+	/** 힌트로 보여주는 회전. 화면에만 더하고 실제 자세는 바꾸지 않는다. */
+	FRequest Demo;
+	double DemoStart = -1000;
 
 	/** 재생할 이벤트와 다음 위치. */
 	TArray<FPuzzleEvent> Events;
