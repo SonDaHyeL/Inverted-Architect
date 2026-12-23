@@ -44,6 +44,10 @@ public:
 		SLATE_EVENT(FSimpleDelegate, OnToggleFullscreen)
 		SLATE_EVENT(FSimpleDelegate, OnFaceHoles)
 		SLATE_EVENT(FSimpleDelegate, OnHint)
+		/** 테스트용 자동 풀이. 배포판에서는 버튼을 숨긴다. */
+		SLATE_ARGUMENT(bool, CanSolve)
+		SLATE_ATTRIBUTE(bool, IsSolving)
+		SLATE_EVENT(FSimpleDelegate, OnSolve)
 		SLATE_EVENT(FSimpleDelegate, OnUndo)
 		SLATE_EVENT(FSimpleDelegate, OnReset)
 		SLATE_EVENT(TDelegate<void(float)>, OnVolumeChanged)

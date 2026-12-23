@@ -74,8 +74,8 @@ public:
 	FText GetNotice() const;
 	void ShowNotice(const FText& Text);
 
-	/** 가장 짧은 답의 다음 한 수. 멈춰 있을 때만 찾는다. */
-	TOptional<FPuzzleMove> FindNextMove() const;
+	/** 지금 단계를 푸는 가장 짧은 답. 멈춰 있을 때만 찾고, 없으면 비어 있다. */
+	TArray<FPuzzleMove> FindSolution() const;
 
 	/** 안내를 띄우고, 큐브나 편향 화살표가 이 회전 쪽으로 기울었다 돌아오는 시범을 보인다. 조작하면 멈춘다. */
 	void ShowTurnDemo(const FText& Text, EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees);

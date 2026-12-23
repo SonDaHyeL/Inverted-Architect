@@ -51,4 +51,5 @@ powershell -ExecutionPolicy Bypass -File Build/Package.ps1
 ## 확인
 
 - 테스트: 에디터의 **Tools > Session Frontend > Automation**에서 `InvertedArchitect`를 검색해 실행한다.
-- 정답 보기: 플레이 중 콘솔에 `Architect.Solve`를 입력하면 지금 상태에서 끝까지 자동으로 푼다.
+- 천천히 풀기: 플레이 중 `T`나 **천천히 풀기** 버튼을 누르면 지금 단계를 한 수씩 보여주며 풀고 멈춘다. `Shift+T`는 완성할 때까지 이어서 푼다. 다시 누르거나 큐브를 직접 잡으면 멈춘다. Shipping 배포판에는 없다.
+- 빨리 풀기: 콘솔에 `Architect.Solve`를 입력하면 지금 상태에서 끝까지 바로 푼다.

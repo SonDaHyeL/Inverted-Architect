@@ -18,6 +18,10 @@ namespace
 	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
 	const TCHAR* VolumeKey = TEXT("Volume");
 	constexpr double ShowcaseSpeed = 10.0;
+	// 자동 풀이의 빠르기(초). 돌리는 동안의 시간은 세지 않는다.
+	constexpr float SolveShowSeconds = 1.3f;	// 기울여 보여주는 시간
+	constexpr float SolveRestSeconds = 0.6f;	// 돌린 뒤 쉬는 시간
+	constexpr float SolvePhaseSeconds = 1.8f;	// 다음 단계의 구멍으로 시점이 도는 시간
 
 	FString DoneKey(int32 Index)
 	{
@@ -91,6 +95,9 @@ void APuzzlePlayerController::BeginPlay()
 		.OnMenu_UObject(this, &APuzzlePlayerController::OpenMenu)
 		.OnFaceHoles_UObject(this, &APuzzlePlayerController::FaceHoles)
 		.OnHint_UObject(this, &APuzzlePlayerController::ShowHint)
+		.CanSolve(!UE_BUILD_SHIPPING)
+		.IsSolving_Lambda([this] { return bSolving; })
+		.OnSolve_Lambda([this] { ToggleSolve(IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift)); })
 		.OnUndo_UObject(this, &APuzzlePlayerController::Undo)
 		.OnReset_UObject(this, &APuzzlePlayerController::ResetPhase)
 		.OnVolumeChanged_UObject(this, &APuzzlePlayerController::SetVolume)
@@ -193,6 +200,10 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	}
 	const double ControlYaw = CameraPawn->GetControlYaw();
 	UpdateGrab(bShift, ControlYaw);
+	if (bGrabbed)
+	{
+		StopSolve();	// 직접 잡으면 자동 풀이를 멈춘다.
+	}
 	Cube->SetBiasPreview(bGrabBias);
 	if (WasInputKeyJustPressed(EKeys::Z))
 	{
@@ -206,6 +217,13 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	{
 		ShowHint();
 	}
+#if !UE_BUILD_SHIPPING
+	if (WasInputKeyJustPressed(EKeys::T))
+	{
+		ToggleSolve(bShift);
+	}
+	TickSolve(DeltaTime);
+#endif
 }
 
 void APuzzlePlayerController::UpdateMoveViews(APuzzleCameraPawn& CameraPawn)
@@ -333,6 +351,7 @@ void APuzzlePlayerController::Play()
 
 void APuzzlePlayerController::PlayCube(int32 Index)
 {
+	StopSolve();
 	if (Cube->GetCubeIndex() != Index)
 	{
 		Cube->Destroy();
@@ -382,6 +401,7 @@ void APuzzlePlayerController::OpenMenu()
 
 void APuzzlePlayerController::Restart()
 {
+	StopSolve();
 	FacedPhase = INDEX_NONE;
 	Cube->RequestRestart();
 	Play();
@@ -394,11 +414,13 @@ void APuzzlePlayerController::Quit()
 
 void APuzzlePlayerController::Undo()
 {
+	StopSolve();
 	Cube->RequestUndo();
 }
 
 void APuzzlePlayerController::ResetPhase()
 {
+	StopSolve();
 	Cube->RequestReset();
 }
 
@@ -464,21 +486,108 @@ TOptional<FRotator> APuzzlePlayerController::FindViewToHoles(bool bAllowEqual) c
 
 void APuzzlePlayerController::ShowHint()
 {
+	StopSolve();
+	const TArray<FPuzzleMove> Moves = Cube->FindSolution();
+	if (!Moves.IsEmpty())
+	{
+		DemonstrateMove(Moves[0], Moves[0].Kind == EPuzzleMoveKind::RotateBias
+			? LOCTEXT("HintBias", "힌트: 파란 화살표를 지금 움직이는 쪽으로 끌어 보세요")
+			: LOCTEXT("HintCube", "힌트: 큐브를 지금 기울어지는 쪽으로 돌려 보세요"));
+	}
+}
+
+bool APuzzlePlayerController::DemonstrateMove(const FPuzzleMove& Move, const FText& Text)
+{
 	const double CameraYawDegrees = GetPawn<APuzzleCameraPawn>()->GetControlYaw();
-	const TOptional<FPuzzleMove> Move = Cube->FindNextMove();
-	if (!Move)
+	const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move, Cube->GetSession().GetState().BiasDir, Cube->GetCubeRotation(), CameraYawDegrees);
+	if (Turn)
+	{
+		Cube->ShowTurnDemo(Text, Turn.GetValue(), Move.Kind == EPuzzleMoveKind::RotateBias, CameraYawDegrees);
+	}
+	return Turn.IsSet();
+}
+
+void APuzzlePlayerController::ToggleSolve(bool bAll)
+{
+	if (bSolving)
+	{
+		StopSolve();
+	}
+	else if (Cube && !Cube->GetSession().IsCleared())
+	{
+		bSolving = true;
+		bSolveAll = bAll;
+	}
+}
+
+void APuzzlePlayerController::StopSolve()
+{
+	bSolving = false;
+	bSolveShown = false;
+	SolveMoves.Reset();
+	SolveNext = 0;
+	SolveWait = 0;
+}
+
+void APuzzlePlayerController::TickSolve(float DeltaTime)
+{
+	if (!bSolving || !Cube->IsIdle())
 	{
 		return;
 	}
-	const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move.GetValue(), Cube->GetSession().GetState().BiasDir, Cube->GetCubeRotation(), CameraYawDegrees);
-	if (!Turn)
+	const bool bPhaseDone = !SolveMoves.IsEmpty() && SolveNext == SolveMoves.Num();
+	if (Cube->GetSession().IsCleared() || (bPhaseDone && !bSolveAll))
+	{
+		StopSolve();
+		return;
+	}
+	SolveWait -= DeltaTime;
+	if (SolveWait > 0)
 	{
 		return;
 	}
-	const bool bTurnBias = Move->Kind == EPuzzleMoveKind::RotateBias;
-	Cube->ShowTurnDemo(bTurnBias
-		? LOCTEXT("HintBias", "힌트: 파란 화살표를 지금 움직이는 쪽으로 끌어 보세요")
-		: LOCTEXT("HintCube", "힌트: 큐브를 지금 기울어지는 쪽으로 돌려 보세요"), Turn.GetValue(), bTurnBias, CameraYawDegrees);
+	if (SolveNext == SolveMoves.Num())
+	{
+		SolveMoves = Cube->FindSolution();
+		SolveNext = 0;
+		if (SolveMoves.IsEmpty())
+		{
+			StopSolve();
+			return;
+		}
+	}
+	const FPuzzleMove Move = SolveMoves[SolveNext];
+	if (!bSolveShown)
+	{
+		bSolveShown = true;
+		SolveWait = SolveShowSeconds;
+		if (!DemonstrateMove(Move, GetSolveText()))
+		{
+			StopSolve();
+		}
+		return;
+	}
+	const double CameraYawDegrees = GetPawn<APuzzleCameraPawn>()->GetControlYaw();	// 보여주는 동안 시점을 돌렸을 수 있다.
+	if (const TOptional<EPuzzleTurn> Turn = FPuzzleOrientation::FindTurn(Move, Cube->GetSession().GetState().BiasDir, Cube->GetCubeRotation(), CameraYawDegrees))
+	{
+		Cube->RequestTurn(Turn.GetValue(), Move.Kind == EPuzzleMoveKind::RotateBias, CameraYawDegrees);
+	}
+	bSolveShown = false;
+	++SolveNext;
+	SolveWait = SolveNext == SolveMoves.Num() ? SolvePhaseSeconds : SolveRestSeconds;
+}
+
+FText APuzzlePlayerController::GetSolveText() const
+{
+	if (SolveMoves.IsEmpty())
+	{
+		return LOCTEXT("SolveStart", "자동 풀이");
+	}
+	// 돌리는 동안에는 방금 둔 수를 보여준다.
+	const int32 Shown = bSolveShown ? SolveNext : FMath::Max(SolveNext - 1, 0);
+	return FText::Format(LOCTEXT("Solve", "자동 풀이  {0} / {1}  {2}"), Shown + 1, SolveMoves.Num(), SolveMoves[Shown].Kind == EPuzzleMoveKind::RotateBias
+		? LOCTEXT("SolveBias", "중력 돌리기")
+		: LOCTEXT("SolveCube", "큐브 돌리기"));
 }
 
 FText APuzzlePlayerController::GetPhaseText() const
@@ -501,6 +610,10 @@ FText APuzzlePlayerController::GetNoticeText() const
 	if (!Cube)
 	{
 		return FText::GetEmpty();
+	}
+	if (bSolving)
+	{
+		return GetSolveText();
 	}
 	const FText Notice = Cube->GetNotice();
 	const APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();

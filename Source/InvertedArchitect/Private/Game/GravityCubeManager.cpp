@@ -1035,14 +1035,13 @@ FQuat AGravityCubeManager::GetDemoTurn() const
 	return FQuat(Axis, FMath::DegreesToRadians(DemoDegrees * Tilt));
 }
 
-TOptional<FPuzzleMove> AGravityCubeManager::FindNextMove() const
+TArray<FPuzzleMove> AGravityCubeManager::FindSolution() const
 {
-	if (!IsIdle())
+	if (!IsIdle() || Session.IsCleared())
 	{
 		return {};
 	}
-	const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState());
-	return Solution ? TOptional<FPuzzleMove>(Solution.GetValue()[0]) : TOptional<FPuzzleMove>();
+	return FPuzzleSolver::FindSolution(Session.GetLevel(), Session.GetState()).Get({});
 }
 
 FText AGravityCubeManager::GetNotice() const

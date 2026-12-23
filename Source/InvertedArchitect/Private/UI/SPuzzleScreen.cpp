@@ -109,10 +109,17 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 	const TAttribute<bool> InPlay = TAttribute<bool>::CreateLambda([IsCleared] { return !IsCleared.Get(); });
 
 	const TSharedRef<SHorizontalBox> Tools = SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible);
-	const auto AddTool = [&Tools](const FText& Text, const FSimpleDelegate& Action, const TAttribute<bool>& Enabled)
+	const auto AddTool = [&Tools](const TAttribute<FText>& Text, const FSimpleDelegate& Action, const TAttribute<bool>& Enabled)
 	{
 		Tools->AddSlot().AutoWidth().Padding(8, 0, 0, 0)[MakeButton(Text, 13, Action, Enabled)];
 	};
+	if (Args._CanSolve)
+	{
+		AddTool(TAttribute<FText>::CreateLambda([IsSolving = Args._IsSolving]
+		{
+			return IsSolving.Get() ? LOCTEXT("StopSolve", "멈추기 (T)") : LOCTEXT("SolveSlowly", "천천히 풀기 (T)");
+		}), Args._OnSolve, InPlay);
+	}
 	AddTool(LOCTEXT("FaceHoles", "구멍 보기 (Space)"), Args._OnFaceHoles, InPlay);
 	AddTool(LOCTEXT("Hint", "힌트 (H)"), Args._OnHint, InPlay);
 	AddTool(LOCTEXT("Undo", "되돌리기 (Z)"), Args._OnUndo, Args._CanUndo);

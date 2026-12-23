@@ -48,6 +48,14 @@ private:
 	void ToggleFullscreen();
 
 	void ShowHint();
+	/** 이 수를 어디로 돌려야 하는지 기울여 보여준다. 지금 할 수 없는 수면 false. */
+	bool DemonstrateMove(const FPuzzleMove& Move, const FText& Text);
+
+	/** 테스트용 자동 풀이. 한 수씩 먼저 보여준 뒤 돌린다. bAll이면 완성할 때까지, 아니면 지금 단계만 푼다. 푸는 중에 부르면 멈춘다. */
+	void ToggleSolve(bool bAll);
+	void StopSolve();
+	void TickSolve(float DeltaTime);
+	FText GetSolveText() const;
 
 	/** 조작할 때의 시점을 기억해 두고, 되돌리면 그 시점으로 돌아간다. */
 	void UpdateMoveViews(APuzzleCameraPawn& CameraPawn);
@@ -79,6 +87,14 @@ private:
 	FVector GrabNormal = FVector::ZeroVector;
 	TOptional<FPuzzleDragTurn> GrabTurn;
 	double GrabDegrees = 0;
+
+	/** 자동 풀이. SolveMoves는 지금 단계의 답이고 SolveNext가 다음에 둘 수이다. */
+	bool bSolving = false;
+	bool bSolveAll = false;
+	bool bSolveShown = false;	// 다음 수를 기울여 보여줬는지
+	TArray<FPuzzleMove> SolveMoves;
+	int32 SolveNext = 0;
+	float SolveWait = 0;
 
 	/** 완성품을 보여주는 카메라. 큐브를 바꿔도 부드럽게 돌아온다. */
 	double Showcase = 0;
