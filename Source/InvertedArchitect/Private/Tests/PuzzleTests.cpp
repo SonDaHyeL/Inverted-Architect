@@ -72,6 +72,17 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> GlobeSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(NegY), Bias(PosZ), Bias(PosY)},
+			{Cube(NegX), Cube(PosZ), Cube(PosX), Cube(NegZ), Bias(PosZ), Bias(NegY), Bias(NegX)},
+			{Cube(NegX), Cube(PosZ), Bias(PosZ), Bias(PosY), Bias(NegZ), Bias(PosX)},
+			{Cube(PosX), Cube(NegZ), Bias(NegZ), Bias(PosY), Bias(NegX), Cube(NegX), Cube(PosY), Bias(PosZ), Bias(PosX), Bias(NegZ), Bias(NegY)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -83,7 +94,8 @@ namespace PuzzleTests
 	{
 		return {{TEXT("Clock"), FPuzzleLevel::MakeDemo(), DemoSolution()}, {TEXT("MusicBox"), FPuzzleLevel::MakeMusicBox(), MusicBoxSolution()},
 			{TEXT("Bird"), FPuzzleLevel::MakeClockworkBird(), BirdSolution()}, {TEXT("Train"), FPuzzleLevel::MakeSteamTrain(), TrainSolution()},
-			{TEXT("Lighthouse"), FPuzzleLevel::MakeLighthouse(), LighthouseSolution()}};
+			{TEXT("Lighthouse"), FPuzzleLevel::MakeLighthouse(), LighthouseSolution()},
+			{TEXT("Globe"), FPuzzleLevel::MakeCelestialGlobe(), GlobeSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -389,6 +401,27 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		FPuzzleSolver::ApplyMove(Level, State, Bias(PosX));
 		FPuzzleSolver::ApplyMove(Level, State, Bias(NegY));
 		TestEqual(TEXT("A raised step blocks"), State.PartCells[1], FIntVector(4, 3, 0));
+	}
+
+	{
+		// 짝이 되는 부품을 끼우면 중력이 바뀌고, 그제야 구멍이 열린다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 2, 2}), MakePart(EPuzzleGravity::Normal, {2, 2, 4})};
+		Level.Parts[0].Id = TEXT("Key");
+		Level.Parts[0].Slot = FIntVector(1, 2, 2);
+		Level.Parts[1].Slot = FIntVector(2, 2, 3);
+		Level.Parts[1].TurnedBy = TEXT("Key");
+		Level.Bumps = {{{0, 2, 1}, 0}, {{3, 2, 4}, 0}};
+		Level.StartBias = PosY;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("The hole is closed before the turn"), State.PartCells[1], FIntVector(2, 2, 4));
+		TestTrue(TEXT("The arrow is shown before the turn"), Level.NeedsBias(0, State.Assembled));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
+		TestTrue(TEXT("Key part assembled"), State.Assembled[0]);
+		TestEqual(TEXT("The turned part follows the bias"), State.PartCells[1], FIntVector(2, 4, 4));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(NegY));
+		TestEqual(TEXT("The turned part ignores the floor"), State.PartCells[1], FIntVector(2, 4, 4));
 	}
 
 	{

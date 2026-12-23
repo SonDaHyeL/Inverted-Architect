@@ -31,6 +31,9 @@ public:
 	/** 다 붙은 뒤에 스스로 움직이는 부분을 진행한다. Beat는 음악이 시작된 뒤 흐른 박자 수이다. */
 	virtual void Animate(double DeltaSeconds, double Beat, double Open) {}
 
+	/** 완성품이 돋보이도록 공방의 불을 줄이는 정도. 0이면 그대로이고 1이면 캄캄하다. */
+	virtual double GetRoomDim(double Open) const { return 0; }
+
 	/** 완성품 전체가 보이도록 카메라가 물러나는 거리. */
 	virtual double GetViewDistance() const { return 85.0; }
 	/** 완성품을 정면에서 이만큼 비껴 보여준다. */
@@ -41,6 +44,12 @@ public:
 	virtual double GetFootDepth() const { return 50.0; }
 	/** 줄어든 유리 상자의 테두리를 외장이 모서리 장식으로 쓰는지. */
 	virtual bool KeepsCage() const { return true; }
+	/** 다 붙은 뒤에 큐브만 따로 도는 회전. 큐브 기준이다. 받침처럼 함께 돌지 않을 조각은 외장이 되돌려 놓는다. */
+	virtual FQuat GetCubeTumble() const { return FQuat::Identity; }
+	/** 외장이 큐브를 덮어 가리는지. 가리지 않으면 완성한 뒤에도 구멍의 빛을 켜 둔다. */
+	virtual bool HidesCube() const { return true; }
+	/** 부품의 구멍이 있는 면이 빛나는 정도. 끼우기 전에는 0이고, 끼우는 순간 1을 넘었다가 1로 가라앉는다. */
+	virtual void SetFaceLight(FName PartId, float Light) {}
 
 	/** 똑바로 서서 앞면이 월드의 FrontDirection을 보게 하는 큐브의 자세. */
 	FQuat GetStandingRotation(const FVector& FrontDirection) const;

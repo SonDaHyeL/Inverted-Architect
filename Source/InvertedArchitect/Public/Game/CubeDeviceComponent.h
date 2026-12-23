@@ -37,6 +37,9 @@ public:
 	int32 FindMechanism(FName PartId) const;
 	UStaticMesh* GetPartMesh(int32 Mechanism) const { return PartMeshes[Mechanism]; }
 
+	/** 빛으로 된 부품인지. 그런 부품은 빛나는 공으로 보이고, 날아간 자리에 빛의 꼬리를 남긴다. */
+	virtual bool IsLightPart(FName PartId) const { return false; }
+
 	/** Out 쪽 면에 장치를 만든다. Center는 구멍의 입구이고, Up을 주면 장치의 위가 그쪽을 향한다. */
 	void AddMechanism(int32 Mechanism, EPuzzleDir Out, const FVector& Center, const FVector& Up);
 

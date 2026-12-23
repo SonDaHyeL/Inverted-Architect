@@ -177,3 +177,38 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Metal'):
     lib.recompile_material(m)
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_Metal')
+
+# 천구의의 빛. 모두 빛을 더하기만 하고 Color로 밝기를 정한다. M_Glow는 공을 가운데가 밝은 빛 덩어리로, M_Halo는 납작한 원을 번지는 빛으로,
+# M_Trail은 원점을 도는 관(SM_Globe_CometTrail, 84도)을 끝으로 갈수록 옅어지는 꼬리로 보이게 한다. M_Sky는 별하늘에 쓰고, 카메라 가까이 오면 사라진다.
+LIGHTS = {
+    'M_Sky': 'return saturate((Depth - 260.0) / 160.0);',
+    'M_Glow': 'float F = saturate(dot(Normal, View)); return F * F * F;',
+    'M_Halo': 'float F = saturate(1.0 - length(Position.xy) / 50.0); return F * F;',
+    'M_Trail': 'float T = saturate(atan2(Position.y, Position.x) / 1.466); return pow(1.0 - T, 1.5) * pow(saturate(dot(Normal, View)), 1.5);',
+}
+for name, code in LIGHTS.items():
+    if U.EditorAssetLibrary.does_asset_exist('/Game/Materials/' + name):
+        continue
+    m = tools.create_asset(name, '/Game/Materials', U.Material, U.MaterialFactoryNew())
+    m.set_editor_property('blend_mode', U.BlendMode.BLEND_ADDITIVE)
+    m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT)
+    sources = dict(Position='LocalPosition', Normal='PixelNormalWS', View='CameraVectorWS', Depth='PixelDepth')
+    pins = []
+    for pin_name in sources:
+        pin = U.CustomInput()
+        pin.set_editor_property('input_name', pin_name)
+        pins.append(pin)
+    shape = lib.create_material_expression(m, U.MaterialExpressionCustom, -400, 0)
+    for key, value in dict(code=code, description=name, output_type=U.CustomMaterialOutputType.CMOT_FLOAT1, inputs=pins).items():
+        shape.set_editor_property(key, value)
+    color = lib.create_material_expression(m, U.MaterialExpressionVectorParameter, -400, 300)
+    color.set_editor_property('parameter_name', 'Color')
+    light = lib.create_material_expression(m, U.MaterialExpressionMultiply, -150, 0)
+    links = [(lib.create_material_expression(m, getattr(U, 'MaterialExpression' + kind), -800, 0), shape, pin_name) for pin_name, kind in sources.items()]
+    for a, b, pin_name in links + [(shape, light, 'A'), (color, light, 'B')]:
+        if not lib.connect_material_expressions(a, '', b, pin_name):
+            U.log_error('link failed %s -> %s.%s' % (a.get_name(), b.get_name(), pin_name))
+    lib.connect_material_property(light, '', U.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made ' + name)
