@@ -6,6 +6,7 @@
 #include "Puzzle/PuzzleSession.h"
 #include "GravityCubeManager.generated.h"
 
+class UClockworkComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USoundBase;
@@ -57,7 +58,7 @@ public:
 	/** 완성 연출이 끝나 큐브가 황금빛으로 돌고 있는지. */
 	bool IsFinaleDone() const { return GetGoldAlpha() >= 1.f; }
 
-	void SetVolume(float NewVolume) { Volume = NewVolume; }
+	void SetVolume(float NewVolume);
 	/** 바꾼 소리 크기를 들려준다. */
 	void PlayVolumeSample() const { PlayEffect(LockSound); }
 
@@ -110,6 +111,7 @@ private:
 	void Jolt(const FVector& WorldDir, float Strength);
 	/** 구멍을 차례로 켠 뒤 큐브를 황금빛으로 물들인다. */
 	void TickClear(float DeltaSeconds);
+	/** 마지막 종이 울리는 시각. 앞의 음들처럼 음악의 박자에 맞춘다. */
 	float GetClearFinaleTime() const;
 	float GetGoldAlpha() const;
 	/** 맞물린 직후 1에서 0으로 줄어든다. */
@@ -121,6 +123,9 @@ private:
 	bool IsSlotCovered(int32 PartIndex, const FVector& OpeningCell, const FVector& ViewLocation) const;
 
 	void BuildCore();
+	/** 몸통 한 칸. */
+	UStaticMeshComponent* AddCoreBlock(const FIntVector& Cell);
+	UStaticMesh* GetPartMesh(const FPuzzlePart& Part) const;
 	FVector CellToLocal(const FVector& Cell) const;
 	void UpdateTransforms();
 	void UpdateColors();
@@ -178,6 +183,12 @@ private:
 	FVector JoltImpact = FVector::ZeroVector;
 	double JoltTime = 0;
 
+	/** 완성 연출이 시작되는 시각. 음악의 다음 박자에 맞춘다. */
+	float ClearStart = 0;
+
+	/** 부품이 구멍에 들어갔을 때의 자세. */
+	TArray<FQuat> SlotFacings;
+
 	/** 구멍이 있는 부품의 인덱스. */
 	TArray<int32> SlotParts;
 
@@ -188,6 +199,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> CubeRoot;
+
+	/** 부품을 끼울 때마다 한 면씩 살아나는 시계. */
+	UPROPERTY()
+	TObjectPtr<UClockworkComponent> Clockwork;
 
 	/** 로컬 +Z가 편향 방향을 가리킨다. */
 	UPROPERTY()
@@ -236,10 +251,19 @@ private:
 	TObjectPtr<UStaticMesh> BallMesh;
 
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> RollerMesh;
+	TObjectPtr<UStaticMesh> BarrelMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> DrumMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> GearMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BobMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> JewelMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CrystalMesh;
@@ -249,6 +273,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> GlassMaterial;
+
+	/** 몸통의 나무. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> CaseMaterial;
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> TurnSound;
