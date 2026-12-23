@@ -171,6 +171,7 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		float DeltaY = 0;
 		GetInputMouseDelta(DeltaX, DeltaY);
 		CameraPawn->Orbit(DeltaX * OrbitDegreesPerUnit, DeltaY * OrbitDegreesPerUnit);
+		LookedAroundPhase = Cube->GetSession().GetState().CurrentPhase;
 	}
 	if (WasInputKeyJustPressed(EKeys::MouseScrollUp))
 	{
@@ -191,7 +192,11 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		// 새 단계는 늘 위에서 내려다보며 시작한다. 밑면은 Space를 눌렀을 때만 올려다본다.
 		CameraPawn->SetView(Cube->GetSession().IsCleared()
 			? FRotator(ShowcasePitch, CameraPawn->GetView().Yaw, 0)	// 완성품은 앞에서 본다.
-			: CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }));
+			: CameraPawn->FindViewFromAbove([this](const FVector& ViewLocation)
+			{
+				// 채울 구멍이 똑같이 잘 보이면, 아직 잠긴 철문도 보이는 쪽에서 시작한다.
+				return Cube->GetHiddenSlotScore(ViewLocation) * 10 + Cube->GetHiddenHatchScore(ViewLocation);
+			}));
 		bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
 	}
 	if (WasInputKeyJustPressed(EKeys::SpaceBar))
@@ -289,7 +294,7 @@ void APuzzlePlayerController::UpdateGrab(bool bTurnBias, double CameraYawDegrees
 	}
 	if (Drag.Size() >= GrabDeadZone && FMath::Abs(GrabDegrees) < GrabLockDegrees)
 	{
-		if (bGrabBias && !Cube->CheckBiasUnlocked())
+		if (bGrabBias && !Cube->CheckBiasUsable())
 		{
 			bGrabbed = false;
 			return;
@@ -345,6 +350,7 @@ void APuzzlePlayerController::Play()
 	if (Screen == EPuzzleScreen::Title)
 	{
 		FacedPhase = INDEX_NONE;
+		LookedAroundPhase = INDEX_NONE;
 	}
 	Screen = EPuzzleScreen::Playing;
 }
@@ -363,6 +369,7 @@ void APuzzlePlayerController::PlayCube(int32 Index)
 		bGrabbed = false;
 	}
 	FacedPhase = INDEX_NONE;
+	LookedAroundPhase = INDEX_NONE;
 	Screen = EPuzzleScreen::Playing;
 }
 
@@ -403,6 +410,7 @@ void APuzzlePlayerController::Restart()
 {
 	StopSolve();
 	FacedPhase = INDEX_NONE;
+	LookedAroundPhase = INDEX_NONE;
 	Cube->RequestRestart();
 	Play();
 }
@@ -469,9 +477,11 @@ void APuzzlePlayerController::ToggleFullscreen()
 
 void APuzzlePlayerController::FaceHoles()
 {
-	if (const TOptional<FRotator> View = FindViewToHoles(true))
+	APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
+	if (const TOptional<FRotator> View = AreHolesOpposite() ? CameraPawn->GetOppositeView() : FindViewToHoles(true))
 	{
-		GetPawn<APuzzleCameraPawn>()->SetView(View.GetValue());
+		LookedAroundPhase = Cube->GetSession().GetState().CurrentPhase;
+		CameraPawn->SetView(View.GetValue());
 		if (!Cube->IsDragging())
 		{
 			bGrabbed = false;	// 시점이 도는 동안 잡고 있던 손에 큐브가 딸려 돌지 않게 한다.
@@ -482,6 +492,11 @@ void APuzzlePlayerController::FaceHoles()
 TOptional<FRotator> APuzzlePlayerController::FindViewToHoles(bool bAllowEqual) const
 {
 	return GetPawn<APuzzleCameraPawn>()->FindClearerView([this](const FVector& ViewLocation) { return Cube->GetHiddenSlotScore(ViewLocation); }, bAllowEqual);
+}
+
+bool APuzzlePlayerController::AreHolesOpposite() const
+{
+	return Cube->GetHiddenSlotScore(GetPawn<APuzzleCameraPawn>()->GetViewLocation()) >= 2 && !Cube->HasSlotFacingFloor() && !FindViewToHoles(false);
 }
 
 void APuzzlePlayerController::ShowHint()
@@ -622,6 +637,12 @@ FText APuzzlePlayerController::GetNoticeText() const
 	// 더 나은 쪽이 없을 때 조금 가려진 정도는 알리지 않는다.
 	if (bCanFace || HiddenScore >= 2)
 	{
+		if (!bCanFace && !Cube->HasSlotFacingFloor())
+		{
+			return LookedAroundPhase == Cube->GetSession().GetState().CurrentPhase
+				? FText::GetEmpty()
+				: LOCTEXT("HoleOpposite", "반대쪽에도 구멍이 있습니다. Space를 누르면 번갈아 볼 수 있습니다");
+		}
 		return bCanFace
 			? LOCTEXT("HoleBehind", "구멍이 가려져 있습니다. Space를 누르면 보이는 쪽으로 돌아갑니다")
 			: LOCTEXT("HoleBelow", "구멍이 아래를 보고 있습니다. 큐브를 굴려 보세요");

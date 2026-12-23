@@ -6,6 +6,8 @@
 #include "Game/ClockworkComponent.h"
 #include "Game/MusicBoxCaseComponent.h"
 #include "Game/MusicBoxComponent.h"
+#include "Game/SteamTrainCaseComponent.h"
+#include "Game/SteamTrainComponent.h"
 
 #define LOCTEXT_NAMESPACE "PuzzleCube"
 
@@ -43,10 +45,21 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("BirdGoal1", "파란 화살표를 끌어 파란 부품을 넣으세요"),
 				LOCTEXT("BirdGoal2", "큐브를 굴려 노란 부품을 넣으세요"),
 				LOCTEXT("BirdGoal3", "노란 블록은 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요"),
-				LOCTEXT("BirdGoal4", "파란 알의 구멍은 아직 닫혀 있습니다. 먼저 노란 부품의 받침으로 쓰세요"),
+				LOCTEXT("BirdGoal4", "파란 알의 구멍은 아직 자물쇠로 잠겨 있습니다. 먼저 노란 부품의 받침으로 쓰세요"),
 				LOCTEXT("BirdGoal5", "알의 구멍이 열렸습니다. 노란 부품과 알을 같은 색 구멍에 각각 넣으세요")
 			},
 			FLinearColor(0.018f, 0.038f, 0.026f), FLinearColor(0.04f, 0.1f, 0.065f)
+		},
+		{
+			TEXT("Train"), LOCTEXT("Train", "증기 기관차"), FPuzzleLevel::MakeSteamTrain(),
+			USteamTrainComponent::StaticClass(), USteamTrainCaseComponent::StaticClass(),
+			{
+				LOCTEXT("TrainGoal1", "큐브를 굴려 바퀴를 넣으세요"),
+				LOCTEXT("TrainGoal2", "창살은 차단기입니다. 노란 압력계를 끼우면 내려가 파란 구멍을 열어 줍니다"),
+				LOCTEXT("TrainGoal3", "노란 석탄의 구멍은 아직 자물쇠로 잠겨 있습니다. 먼저 파란 부품의 받침으로 쓰세요"),
+				LOCTEXT("TrainGoal4", "이번에는 파란 전조등이 차단기를 엽니다. 불을 켜고 석탄을 화덕에 넣으세요")
+			},
+			FLinearColor(0.03f, 0.028f, 0.032f), FLinearColor(0.09f, 0.075f, 0.07f)
 		}
 	};
 	return Cubes;

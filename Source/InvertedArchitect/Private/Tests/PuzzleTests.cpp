@@ -50,6 +50,17 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> TrainSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegX), Cube(PosZ), Cube(PosX)},
+			{Cube(PosY), Cube(NegX), Cube(PosZ), Cube(PosX), Cube(NegY), Bias(PosY)},
+			{Cube(PosX), Cube(PosY), Bias(PosX), Bias(NegZ), Bias(NegY), Bias(NegX)},
+			{Cube(PosZ), Cube(NegX), Cube(NegZ), Cube(NegY), Bias(PosY), Bias(NegX), Bias(NegY), Bias(NegZ), Cube(PosZ)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -60,7 +71,7 @@ namespace PuzzleTests
 	TArray<FStage> AllStages()
 	{
 		return {{TEXT("Clock"), FPuzzleLevel::MakeDemo(), DemoSolution()}, {TEXT("MusicBox"), FPuzzleLevel::MakeMusicBox(), MusicBoxSolution()},
-			{TEXT("Bird"), FPuzzleLevel::MakeClockworkBird(), BirdSolution()}};
+			{TEXT("Bird"), FPuzzleLevel::MakeClockworkBird(), BirdSolution()}, {TEXT("Train"), FPuzzleLevel::MakeSteamTrain(), TrainSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -68,7 +79,7 @@ namespace PuzzleTests
 		TSet<FIntVector> Cells(Session.GetLevel().Walls);
 		for (const FPuzzleBump& Bump : Session.GetLevel().Bumps)
 		{
-			if (Bump.Phase == Session.GetState().CurrentPhase)
+			if (Session.GetLevel().IsBumpUp(Bump, Session.GetState().CurrentPhase, Session.GetState().Assembled))
 			{
 				Cells.Add(Bump.Cell);
 			}
@@ -101,7 +112,7 @@ bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 			// 바닥을 보는 구멍은 큐브를 돌려 봐도 보이지 않는다.
 			for (const FPuzzlePart& Part : Session.GetLevel().Parts)
 			{
-				if (Part.Phase == Phase && Part.Slot.IsSet())
+				if (Part.Slot.IsSet() && Part.GetSlotPhase() == Phase)
 				{
 					TestTrue(TEXT("Hole does not face the floor"), Session.GetLevel().IsCore(Part.Slot.GetValue() + PuzzleDirToVector(Session.GetState().FloorDir)));
 				}
@@ -110,6 +121,7 @@ bool FPuzzleDemoSolutionTest::RunTest(const FString&)
 			for (const FPuzzleMove& Move : Solution[Phase])
 			{
 				TestEqual(TEXT("Phase does not end early"), Session.GetState().CurrentPhase, Phase);
+				TestTrue(TEXT("Gravity arrow is shown when it is needed"), Move.Kind != EPuzzleMoveKind::RotateBias || Session.GetLevel().NeedsBias(Session.GetState().CurrentPhase, Session.GetState().Assembled));
 				TestTrue(TEXT("Move is legal"), Session.TryMove(Move));
 			}
 			TestEqual(TEXT("Phase completed"), Session.GetState().CurrentPhase, Phase + 1);
@@ -151,6 +163,7 @@ bool FPuzzleFindSolutionTest::RunTest(const FString&)
 				const int32 Before = Session.GetState().CurrentPhase;
 				for (const FPuzzleMove& Move : Solution.GetValue())
 				{
+					TestTrue(TEXT("Gravity arrow is shown when it is needed"), Move.Kind != EPuzzleMoveKind::RotateBias || Session.GetLevel().NeedsBias(Session.GetState().CurrentPhase, Session.GetState().Assembled));
 					TestTrue(TEXT("Solution move is legal"), Session.TryMove(Move));
 				}
 				TestTrue(TEXT("Solution finishes the phase"), Session.GetState().CurrentPhase > Before);
@@ -323,6 +336,27 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		State.PartCells[1] = FIntVector(0, 2, 2);
 		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
 		TestTrue(TEXT("Hole opened and the waiting part fell in"), State.Assembled[0] && FPuzzleSolver::IsCleared(Level, State));
+	}
+
+	{
+		// 차단기는 짝이 되는 부품을 끼우는 순간 내려가고, 그 위에 있던 부품이 떨어진다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 2, 2}), MakePart(EPuzzleGravity::Biased, {4, 2, 3})};
+		Level.Parts[0].Id = TEXT("Key");
+		Level.Parts[0].Slot = FIntVector(1, 2, 2);
+		Level.Bumps = {{{0, 2, 1}, 0}, {{4, 2, 2}, 0, TEXT("Key")}};
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("Closed gate holds the part"), State.PartCells[1], FIntVector(4, 2, 3));
+		TArray<FPuzzleEvent> Events;
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX), &Events);
+		TestTrue(TEXT("Key part assembled"), State.Assembled[0]);
+		TestEqual(TEXT("Open gate lets the part fall"), State.PartCells[1], FIntVector(4, 2, 0));
+		if (TestEqual(TEXT("Fall, assembly, fall"), Events.Num(), 3))
+		{
+			TestEqual(TEXT("The gate opens before the second fall"), Events[1].Type, EPuzzleEventType::PartAssembled);
+			TestEqual(TEXT("Then the waiting part falls"), Events[2].PartIndex, 1);
+		}
 	}
 	return true;
 }

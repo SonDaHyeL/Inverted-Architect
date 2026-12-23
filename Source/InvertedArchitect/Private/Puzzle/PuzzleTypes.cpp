@@ -26,6 +26,32 @@ void FPuzzleLevel::AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, T
 	Part.SlotPhase = SlotPhase;
 }
 
+bool FPuzzleLevel::NeedsBias(int32 Phase, const TArray<bool>& Assembled) const
+{
+	if (Phase < BiasUnlockPhase || Phase >= NumPhases)
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Parts.Num(); ++Index)
+	{
+		if (Parts[Index].Gravity == EPuzzleGravity::Biased && IsActive(Index, Phase) && !Assembled[Index])
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool FPuzzleLevel::IsBumpUp(const FPuzzleBump& Bump, int32 Phase, const TArray<bool>& Assembled) const
+{
+	if (Bump.Phase != Phase)
+	{
+		return false;
+	}
+	const int32 Key = Bump.OpenedBy.IsNone() ? INDEX_NONE : Parts.IndexOfByPredicate([&Bump](const FPuzzlePart& Part) { return Part.Id == Bump.OpenedBy; });
+	return Key == INDEX_NONE || !Assembled[Key];
+}
+
 FPuzzleLevel FPuzzleLevel::MakeDemo()
 {
 	FPuzzleLevel Level;
@@ -91,5 +117,26 @@ FPuzzleLevel FPuzzleLevel::MakeClockworkBird()
 	Level.AddPart(TEXT("Berry"), EPuzzleGravity::Normal, {2, 0, 0}, FIntVector(2, 1, 2), 3);
 	Level.AddPart(TEXT("Egg"), EPuzzleGravity::Biased, {4, 2, 3}, FIntVector(3, 2, 2), 3, 4);	// 4단계의 받침이 5단계의 부품이 된다.
 	Level.AddPart(TEXT("Blossom"), EPuzzleGravity::Normal, {4, 2, 0}, FIntVector(2, 2, 1), 4);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeSteamTrain()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.BiasUnlockPhase = 1;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 2, 3}, 0}, {{1, 3, 4}, 0}, {{2, 4, 4}, 0},
+		{{3, 4, 2}, 1}, {{0, 4, 3}, 1}, {{1, 4, 4}, 1}, {{2, 0, 1}, 1}, {{2, 0, 2}, 1, TEXT("Gauge")},
+		{{4, 1, 2}, 2}, {{4, 1, 3}, 2},
+		{{2, 1, 0}, 3}, {{2, 1, 4}, 3}, {{3, 0, 3}, 3}, {{1, 4, 4}, 3}, {{1, 4, 2}, 3}, {{2, 2, 0}, 3, TEXT("Lamp")}
+	};
+	Level.AddPart(TEXT("Wheel"), EPuzzleGravity::Normal, {2, 2, 0}, FIntVector(1, 2, 2), 0);
+	Level.AddPart(TEXT("Gauge"), EPuzzleGravity::Normal, {4, 1, 1}, FIntVector(2, 3, 2), 1);
+	Level.AddPart(TEXT("Piston"), EPuzzleGravity::Biased, {2, 0, 3}, FIntVector(2, 1, 2), 1);
+	Level.AddPart(TEXT("Whistle"), EPuzzleGravity::Biased, {3, 4, 3}, FIntVector(3, 2, 2), 2);
+	Level.AddPart(TEXT("Coal"), EPuzzleGravity::Normal, {0, 2, 1}, FIntVector(2, 2, 1), 2, 3);	// 3단계의 받침이 4단계의 부품이 된다.
+	Level.AddPart(TEXT("Lamp"), EPuzzleGravity::Biased, {3, 1, 4}, FIntVector(2, 2, 3), 3);
 	return Level;
 }

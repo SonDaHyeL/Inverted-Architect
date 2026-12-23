@@ -1,6 +1,6 @@
 # Inverted Architect
 
-두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계, 오르골, 새장 속 태엽 새로 완성된다. Unreal Engine 5.9, C++.
+두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계, 오르골, 새장 속 태엽 새, 증기 기관차로 완성된다. Unreal Engine 5.9, C++.
 
 - 기획서: [Docs/inverted_architect.md](Docs/inverted_architect.md)
 - 퍼즐 규칙: `Source/InvertedArchitect/*/Puzzle` (액터에 의존하지 않는 C++)
@@ -16,8 +16,8 @@
 | 입력 | 기능 |
 | :--- | :--- |
 | 큐브를 잡고 끌기 | 끄는 쪽으로 큐브 돌리기 |
-| 파란 화살표를 잡고 끌기 (또는 `Shift` + 끌기) | 중력 돌리기 (시계에서는 3단계부터) |
-| `Space` | 구멍이 보이는 쪽으로 시점 돌리기 |
+| 파란 화살표를 잡고 끌기 (또는 `Shift` + 끌기) | 중력 돌리기 (시계는 3단계, 증기 기관차는 2단계부터) |
+| `Space` | 구멍이 보이는 쪽으로 시점 돌리기. 구멍이 서로 반대쪽에 있으면 번갈아 본다 |
 | 우클릭 드래그 / 휠 | 시점 돌리기 / 줌 |
 | `Z` / `R` | 되돌리기 / 이 단계 처음부터 |
 | `H` | 힌트 (다음 한 수) |
@@ -26,7 +26,7 @@
 
 ## 큐브의 소리와 모델 고치기
 
-큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_box_music.js`의 음과 박자나 `Tools/make_box_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다. 오르골은 `Box`, 시계는 `Clock`, 태엽 새는 `Bird`이다.
+큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_box_music.js`의 음과 박자나 `Tools/make_box_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다. 오르골은 `Box`, 시계는 `Clock`, 태엽 새는 `Bird`, 증기 기관차는 `Train`이다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Tools/UpdateCube.ps1 Box

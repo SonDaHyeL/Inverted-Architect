@@ -50,6 +50,8 @@ public:
 	void PlayChime() const;
 
 	double GetBeatSeconds() const { return SecondsPerBeat; }
+	/** 음악이 시작된 뒤 흐른 박자 수. */
+	double GetBeat() const;
 	/** 지금부터 최소 MinSeconds가 지난 뒤 처음 오는 박자까지 남은 시간. */
 	float GetSecondsToBeat(float MinSeconds) const;
 	/** 구멍에 들어간 부품이 장치와 함께 도는 각도. */
@@ -79,8 +81,6 @@ protected:
 	virtual double GetSpinDegrees(int32 Index, double Beat) const { return 0; }
 
 	UStaticMeshComponent* AddPiece(FMechanism& Mechanism, const TCHAR* Piece, const FVector& Location, const FLinearColor& Color, bool bMoves, const FPuzzleFinish& Finish = MetalFinish);
-	/** 음악이 시작된 뒤 흐른 박자 수. */
-	double GetBeat() const;
 	/** 박자마다 한 칸씩 튀듯이 넘어간다. 살짝 지나쳤다가 돌아온다. */
 	double StepOnBeat(double Beat) const;
 	static void SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color);

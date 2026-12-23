@@ -24,7 +24,7 @@ namespace
 		const auto IsOutside = [&Level](int32 Value) { return Value < 0 || Value >= Level.GridSize; };
 		return IsOutside(Cell.X) || IsOutside(Cell.Y) || IsOutside(Cell.Z)
 			|| Level.Walls.Contains(Cell)
-			|| Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Phase == State.CurrentPhase && Bump.Cell == Cell; });
+			|| Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Cell == Cell && Level.IsBumpUp(Bump, State.CurrentPhase, State.Assembled); });
 	}
 
 	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 7개까지 겹치지 않는다. */
@@ -105,6 +105,7 @@ namespace
 			while (bMoved);
 
 			bool bPhaseDone = true;
+			bool bAssembled = false;
 			for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 			{
 				const FPuzzlePart& Part = Level.Parts[Index];
@@ -116,6 +117,7 @@ namespace
 				if (Cell == Part.Slot.GetValue())
 				{
 					State.Assembled[Index] = true;
+					bAssembled = true;
 					if (OutEvents)
 					{
 						OutEvents->Add({EPuzzleEventType::PartAssembled, Index, Cell, Cell});
@@ -128,6 +130,10 @@ namespace
 			}
 			if (!bPhaseDone)
 			{
+				if (bAssembled)
+				{
+					continue;	// 차단기가 내려가 다른 부품이 움직일 수 있다.
+				}
 				return;
 			}
 

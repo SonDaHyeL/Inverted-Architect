@@ -64,11 +64,12 @@ struct FPuzzlePart
 	int32 GetSlotPhase() const { return FMath::Max(Phase, SlotPhase); }
 };
 
-/** 부품을 멈춰 세우는 돌기. 정해진 Phase 동안에만 솟아 있다. */
+/** 부품을 멈춰 세우는 돌기. 정해진 Phase 동안에만 솟아 있다. OpenedBy가 있으면 그 부품을 끼울 때 내려가는 차단기이다. */
 struct FPuzzleBump
 {
 	FIntVector Cell = FIntVector::ZeroValue;
 	int32 Phase = 0;
+	FName OpenedBy;
 };
 
 /** 변하지 않는 레벨 정의. */
@@ -104,12 +105,20 @@ struct FPuzzleLevel
 		return Part.Slot.IsSet() ? Part.Phase <= Phase : Part.Phase == Phase;
 	}
 
+	/** 편향 중력을 돌릴 일이 남아 있는지. 구멍에 들어가지 않은 편향 부품이 있을 때만 그렇다. */
+	INVERTEDARCHITECT_API bool NeedsBias(int32 Phase, const TArray<bool>& Assembled) const;
+
+	/** 그 Phase에 돌기가 솟아 있는지. Assembled는 FPuzzleState의 것과 같다. */
+	INVERTEDARCHITECT_API bool IsBumpUp(const FPuzzleBump& Bump, int32 Phase, const TArray<bool>& Assembled) const;
+
 	/** 기획서 4장의 데모 스테이지. 첫 번째 큐브인 시계이다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeDemo();
 	/** 두 번째 큐브인 오르골. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeMusicBox();
 	/** 세 번째 큐브인 태엽 새. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeClockworkBird();
+	/** 네 번째 큐브인 증기 기관차. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeSteamTrain();
 
 private:
 	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);

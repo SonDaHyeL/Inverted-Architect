@@ -44,6 +44,11 @@ void UCubeCaseComponent::AddPiece(int32 Step, const TCHAR* Mesh, const FTransfor
 	Piece.Step = Step;
 }
 
+UStaticMeshComponent* UCubeCaseComponent::AddProp(const TCHAR* Mesh, const FLinearColor& Color, const FPuzzleFinish& Finish)
+{
+	return PuzzleVisuals::AddMesh(Meshes[Mesh], this, FTransform::Identity, SurfaceMaterial, Color, Finish);
+}
+
 void UCubeCaseComponent::SetSteps(double Steps)
 {
 	Steps = FMath::Clamp(Steps, 0.0, static_cast<double>(NumSteps));
