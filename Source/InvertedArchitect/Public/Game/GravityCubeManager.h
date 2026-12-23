@@ -25,6 +25,8 @@ public:
 	void RequestTurn(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees);
 	void RequestUndo();
 	void RequestReset();
+	/** 첫 단계부터 다시 시작한다. */
+	void RequestRestart();
 
 	/** 중력 회전을 쓸 수 있는지. 아직 잠겨 있으면 안내를 띄운다. */
 	bool CheckBiasUnlocked();
@@ -46,6 +48,13 @@ public:
 	bool IsIdle() const { return Stage == EStage::Idle && !Pending.IsSet(); }
 	const FPuzzleSession& GetSession() const { return Session; }
 	const FQuat& GetCubeRotation() const { return CubeRotation; }
+	/** 완성 연출이 끝나 큐브가 황금빛으로 돌고 있는지. */
+	bool IsFinaleDone() const { return GetGoldAlpha() >= 1.f; }
+
+	void SetVolume(float NewVolume) { Volume = NewVolume; }
+	/** 바꾼 소리 크기를 들려준다. */
+	void PlayVolumeSample() const { PlayEffect(LockSound); }
+
 	FText GetNotice() const;
 	void ShowNotice(const FText& Text);
 
@@ -65,7 +74,7 @@ protected:
 
 private:
 	enum class EStage : uint8 { Idle, Dragging, Turning, Falling, Pausing };
-	enum class ERequestType : uint8 { Turn, Undo, Reset };
+	enum class ERequestType : uint8 { Turn, Undo, Reset, Restart };
 
 	struct FRequest
 	{
@@ -95,7 +104,7 @@ private:
 	float GetGoldAlpha() const;
 	/** 맞물린 직후 1에서 0으로 줄어든다. */
 	float GetFlash(int32 PartIndex) const;
-	void PlayEffect(USoundBase* Sound, float Volume = 1.f, float Pitch = 1.f) const;
+	void PlayEffect(USoundBase* Sound, float Loudness = 1.f, float Pitch = 1.f) const;
 	void PlayNote(int32 Step) const;
 
 	/** 구멍 입구에서 시점까지 다른 부품이나 돌기가 가로막는지. 제 짝은 막는 것으로 치지 않는다. */
@@ -157,6 +166,7 @@ private:
 	/** 구멍이 있는 부품의 인덱스. */
 	TArray<int32> SlotParts;
 
+	float Volume = 1.f;
 	bool bBiasPreview = false;
 	FText Notice;
 	double NoticeUntil = 0;
