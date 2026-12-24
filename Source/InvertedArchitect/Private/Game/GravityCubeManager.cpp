@@ -26,6 +26,7 @@ namespace
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
 	constexpr float SweepSpeed = 6.f;		// 물에 떠밀리는 빠르기 (칸/초)
 	constexpr float SweepStart = 0.3f;		// 그 빠르기가 될 때까지의 시간
+	constexpr float SeedPause = 0.35f;		// 물이 닿은 씨앗이 자라는 동안 기다리는 시간
 	constexpr float MossSpeed = 0.25f;		// 이끼가 1초에 번지는 정도
 	constexpr float ClearSwayDegrees = 32.f;	// 완성품이 좌우로 도는 폭
 	constexpr float ClearSwaySpeed = 0.35f;
@@ -74,6 +75,7 @@ namespace
 	const FLinearColor CageBrass(0.75f, 0.42f, 0.12f);
 	const FLinearColor Steel(0.42f, 0.42f, 0.45f);
 	const FLinearColor BumpColor(0.62f, 0.62f, 0.64f);
+	const FLinearColor SeedColor(0.28f, 0.75f, 0.12f);
 	const FLinearColor StoneBumpColor(0.36f, 0.31f, 0.24f);
 	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 
@@ -81,6 +83,7 @@ namespace
 	const FPuzzleFinish BiasedFinish{0.7f, 0.22f, 0.25f};
 	const FPuzzleFinish LightFinish{0.f, 0.35f, 2.2f};	// 혜성처럼 빛으로 된 부품
 	const FPuzzleFinish CoreFinish{0.85f, 0.42f, 0.03f};
+	const FPuzzleFinish SeedFinish{0.f, 0.65f, 0.08f};
 	const FPuzzleFinish StoneFinish{0.f, 0.85f, 0.03f};
 	const FPuzzleFinish BumpFinish{0.85f, 0.38f, 0.02f};
 	const FPuzzleFinish StepFinish{0.85f, 0.38f, 0.12f};
@@ -171,6 +174,10 @@ AGravityCubeManager::AGravityCubeManager()
 	GlowMaterial = GlowFinder.Object;
 	GateMesh = GateFinder.Object;
 	OutlineMesh = OutlineFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HedgeFinder(TEXT("/Game/Meshes/SM_Hedge.SM_Hedge"));
+	HedgeMesh = HedgeFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SeedFinder(TEXT("/Game/Meshes/SM_Seedling.SM_Seedling"));
+	SeedMesh = SeedFinder.Object;
 	HatchDoorMesh = HatchDoorFinder.Object;
 	PadlockMesh = PadlockFinder.Object;
 	LockBandMesh = LockBandFinder.Object;
@@ -239,7 +246,12 @@ void AGravityCubeManager::BeginPlay()
 		const FVector Location = CellToLocal(FVector(Bump.Cell));
 		const FLinearColor PlainColor = Cube.bStone ? StoneBumpColor : BumpColor;
 		const FLinearColor Color = Key ? GravityColor(Key->Gravity) : PlainColor;
-		if (Key && !bStep)
+		if (Bump.bSeed)
+		{
+			// 물이 닿으면 잎이 무성한 덤불이 된다.
+			BumpMeshes.Add(AddMesh(HedgeMesh, CubeRoot, Location, FVector(CellSize * 0.9f), SeedColor * 0.4f, SeedFinish));
+		}
+		else if (Key && !bStep)
 		{
 			BumpMeshes.Add(AddMesh(GateMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Color, GateFinish));
 		}
@@ -248,8 +260,24 @@ void AGravityCubeManager::BeginPlay()
 			const FTransform Transform(FQuat::Identity, Location, FVector(CellSize * 0.9 / 100));
 			BumpMeshes.Add(PuzzleVisuals::AddMesh(BlockMesh, CubeRoot, Transform, Cube.bStone ? StoneMaterial : MetalMaterial, bStep ? FMath::Lerp(PlainColor, Color, 0.45f) : Color, bStep ? StepFinish : Cube.bStone ? StoneFinish : BumpFinish));
 		}
-		BumpHeights.Add(bStep ? 0.f : 1.f);
-		StepOutlines.Add(bStep ? AddMesh(OutlineMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Color, GateFinish) : nullptr);
+		BumpHeights.Add(bStep || Bump.bSeed ? 0.f : 1.f);
+		StepOutlines.Add(bStep || Bump.bSeed ? AddMesh(OutlineMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Bump.bSeed ? SeedColor : Color, GateFinish) : nullptr);
+		if (Bump.bSeed)
+		{
+			// 자랄 자리에는 새싹을 심어 둔다. 몸통 쪽이 뿌리이다.
+			FVector Out = FVector::UpVector;
+			for (const EPuzzleDir Dir : AllPuzzleDirs)
+			{
+				if (Level.IsCore(Bump.Cell - PuzzleDirToVector(Dir)))
+				{
+					Out = DirVector(Dir);
+				}
+			}
+			const FTransform Transform(FPuzzleOrientation::Align(FVector::UpVector, Out), Out * CellSize * -0.55);
+			UStaticMeshComponent* Seedling = PuzzleVisuals::AddMesh(SeedMesh, StepOutlines.Last(), FTransform::Identity, SurfaceMaterial, SeedColor * 0.6f, SeedFinish);
+			Seedling->SetUsingAbsoluteScale(true);
+			Seedling->SetRelativeLocationAndRotation(Transform.GetLocation() / (CellSize * 0.9 / 100), Transform.GetRotation());
+		}
 	}
 	BuildCore();
 	if (!Level.Springs.IsEmpty())
@@ -258,6 +286,13 @@ void AGravityCubeManager::BeginPlay()
 		Water->SetupAttachment(CubeRoot);
 		Water->RegisterComponent();
 		Water->Build(Level, CellSize);
+		for (int32 Index = 0; Index < Level.Springs.Num(); ++Index)
+		{
+			if (const FPuzzlePart* Key = Level.Parts.FindByPredicate([&](const FPuzzlePart& Part) { return Part.Id == Level.Springs[Index].OpenedBy; }))
+			{
+				Water->AddGate(Index, GravityColor(Key->GetSlotGravity()));
+			}
+		}
 		Water->SetVolume(Volume);
 	}
 
@@ -366,6 +401,8 @@ void AGravityCubeManager::BeginPlay()
 	}
 	JoltTime = -1000;
 	ShownAssembled = State.Assembled;
+	ShownGrown = State.Grown;
+	GrowingSeed = INDEX_NONE;
 	ShownPhase = State.CurrentPhase;
 	CubeRotation = FPuzzleOrientation::Align(DirVector(State.FloorDir), FVector::DownVector);
 	BiasRotation = FPuzzleOrientation::Align(FVector::UpVector, DirVector(State.BiasDir));
@@ -472,6 +509,7 @@ void AGravityCubeManager::UpdateWater(float DeltaSeconds)
 	FPuzzleState State = Session.GetState();
 	State.CurrentPhase = ShownPhase;
 	State.Assembled = ShownAssembled;
+	State.Grown = ShownGrown;
 	for (int32 Index = 0; Index < ShownCells.Num(); ++Index)
 	{
 		const FVector& Cell = ShownCells[Index];
@@ -481,7 +519,8 @@ void AGravityCubeManager::UpdateWater(float DeltaSeconds)
 	// 바닥 면이 아래를 볼 때만 흐르고, 기울이면 잦아든다.
 	const double Tilt = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-CubeRotation.RotateVector(DirVector(State.FloorDir)).Z, -1.0, 1.0)));
 	const bool bFlows = ShownPhase < Session.GetLevel().NumPhases;
-	Water->ShowSpring(ShownPhase, bFlows ? (ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.f, 1.f) : 1.f) : 0.f);
+	const FPuzzleSpring* Spring = Session.GetLevel().FindSpring(ShownPhase);
+	Water->ShowSpring(ShownPhase, bFlows ? (ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.f, 1.f) : 1.f) : 0.f, !Spring || Session.GetLevel().IsOpen(*Spring, ShownAssembled), DeltaSeconds);
 	Water->Flow(bFlows ? FPuzzleSolver::FindWater(Session.GetLevel(), State) : TArray<FIntVector>(), State.FloorDir, 1.0 - FMath::SmoothStep(6.0, 24.0, Tilt), DeltaSeconds);
 	Device->SetWetCells(Water->GetWetCells());
 }
@@ -851,6 +890,8 @@ void AGravityCubeManager::StartRestore()
 	TurnDelta = FPuzzleOrientation::Align(CubeRotation.RotateVector(DirVector(State.FloorDir)).GridSnap(1.0), FVector::DownVector);
 	BiasDelta = FPuzzleOrientation::Align(BiasRotation.GetAxisZ().GridSnap(1.0), DirVector(State.BiasDir));
 	ShownAssembled = State.Assembled;
+	ShownGrown = State.Grown;
+	GrowingSeed = INDEX_NONE;
 	ShownPhase = State.CurrentPhase;
 	UpdateColors();
 	StartTurning(RestoreSeconds);
@@ -880,6 +921,11 @@ void AGravityCubeManager::PlayNextEvents()
 {
 	FallingNow.Reset();
 	StageTime = 0;
+	if (GrowingSeed != INDEX_NONE)
+	{
+		ShownGrown[GrowingSeed] = true;
+		GrowingSeed = INDEX_NONE;
+	}
 	if (NextEvent >= Events.Num())
 	{
 		Stage = EStage::Idle;
@@ -902,6 +948,13 @@ void AGravityCubeManager::PlayNextEvents()
 		StageDuration = Longest / SweepSpeed + 0.5f * SweepStart;
 		return;
 	}
+	if (Events[NextEvent].Type == EPuzzleEventType::SeedGrown)
+	{
+		GrowingSeed = Events[NextEvent++].PartIndex;
+		Stage = EStage::Pausing;
+		StageDuration = SeedPause;
+		return;
+	}
 	if (Events[NextEvent].Type == EPuzzleEventType::PartFell)
 	{
 		// 같은 중력으로 이어지는 낙하는 함께 보여준다.
@@ -921,7 +974,7 @@ void AGravityCubeManager::PlayNextEvents()
 		return;
 	}
 
-	while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type != EPuzzleEventType::PartFell && Events[NextEvent].Type != EPuzzleEventType::PartSwept)
+	while (Events.IsValidIndex(NextEvent) && (Events[NextEvent].Type == EPuzzleEventType::PartAssembled || Events[NextEvent].Type == EPuzzleEventType::PhaseCompleted))
 	{
 		const FPuzzleEvent& Event = Events[NextEvent++];
 		if (Event.Type == EPuzzleEventType::PartAssembled)
@@ -952,8 +1005,8 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	// 물이 부품에 닿아야 떠밀린다.
-	const bool bWaits = Stage == EStage::Falling && bSweeping && FallingNow.ContainsByPredicate([this](const FPuzzleEvent& Event) { return !Water->HasReached(Event.From); });
+	// 물이 닿아야 부품이 떠밀리고 씨앗이 자란다.
+	const bool bWaits = GrowingSeed != INDEX_NONE ? !Water->HasReached(Session.GetLevel().Bumps[GrowingSeed].Cell) : Stage == EStage::Falling && bSweeping && FallingNow.ContainsByPredicate([this](const FPuzzleEvent& Event) { return !Water->HasReached(Event.From); });
 	StageTime = bWaits ? 0.f : StageTime + DeltaSeconds;
 	const bool bDone = StageTime >= StageDuration;
 	switch (Stage)
@@ -1379,7 +1432,7 @@ void AGravityCubeManager::UpdateColors()
 	for (int32 Index = 0; Index < BumpMeshes.Num(); ++Index)
 	{
 		const FPuzzleBump& Bump = Level.Bumps[Index];
-		bool bUp = Level.IsBumpUp(Bump, ShownPhase, ShownAssembled);
+		bool bUp = Level.IsBumpUp(Index, ShownPhase, ShownAssembled, ShownGrown);
 		if (StepOutlines[Index])
 		{
 			// 부품이 서 있는 칸에서는 비켜날 때까지 솟지 않는다.
@@ -1387,7 +1440,7 @@ void AGravityCubeManager::UpdateColors()
 			{
 				bUp &= !Level.IsActive(Part, ShownPhase) || FVector::Dist(ShownCells[Part], FVector(Bump.Cell)) > 0.9;
 			}
-			StepOutlines[Index]->SetVisibility(Bump.Phase == ShownPhase && BumpHeights[Index] < 1.f);
+			StepOutlines[Index]->SetVisibility(Bump.Phase == ShownPhase && BumpHeights[Index] < 1.f, true);
 		}
 		BumpHeights[Index] = FMath::FInterpConstantTo(BumpHeights[Index], bUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 1.f / GateSeconds);
 		BumpMeshes[Index]->SetVisibility(Level.Bumps[Index].Phase == ShownPhase && BumpHeights[Index] > 0);
@@ -1470,9 +1523,12 @@ bool AGravityCubeManager::IsSlotCovered(int32 PartIndex, const FVector& OpeningC
 	{
 		const FVector Point = OpeningCell + Step * Count;
 		const FIntVector Cell(FMath::RoundToInt32(Point.X), FMath::RoundToInt32(Point.Y), FMath::RoundToInt32(Point.Z));
-		if (Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Cell == Cell && Bump.OpenedBy.IsNone() && Level.IsBumpUp(Bump, ShownPhase, ShownAssembled); }))
+		for (int32 Index = 0; Index < Level.Bumps.Num(); ++Index)
 		{
-			return true;
+			if (Level.Bumps[Index].Cell == Cell && Level.Bumps[Index].OpenedBy.IsNone() && Level.IsBumpUp(Index, ShownPhase, ShownAssembled, ShownGrown))
+			{
+				return true;
+			}
 		}
 		for (int32 Other = 0; Other < Level.Parts.Num(); ++Other)
 		{

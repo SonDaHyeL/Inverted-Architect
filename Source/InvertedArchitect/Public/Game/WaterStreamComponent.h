@@ -32,8 +32,10 @@ public:
 	/** 앞머리가 그 칸까지 왔는지. 물길에 없는 칸이면 true. */
 	bool HasReached(const FIntVector& Cell) const;
 
-	/** 지금 단계의 샘만 보여준다. Size는 나타나는 정도이다. */
-	void ShowSpring(int32 Phase, float Size);
+	/** 샘을 수문으로 막는다. 여는 부품과 같은 색이다. */
+	void AddGate(int32 Spring, const FLinearColor& Color);
+	/** 지금 단계의 샘만 보여준다. Size는 나타나는 정도이고, 수문은 bOpen에 맞춰 여닫힌다. */
+	void ShowSpring(int32 Phase, float Size, bool bOpen, float DeltaSeconds);
 	/** 샘과 물이 있는 칸의 가운데. */
 	TArray<FVector> GetWetCells() const;
 	void SetVolume(float NewVolume) { Volume = NewVolume; }
@@ -89,6 +91,11 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Arrows;
 
+	/** 샘마다 하나씩. 늘 열린 샘에서는 비어 있다. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Gates;
+	TArray<float> GateHeights;
+
 	UPROPERTY()
 	TArray<TObjectPtr<USplineMeshComponent>> Pieces;
 
@@ -107,6 +114,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> ArrowMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> GateMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> BallMesh;

@@ -77,6 +77,8 @@ struct FPuzzleBump
 	FName OpenedBy;
 	/** 이 부품을 끼우면 솟아오르는 디딤돌이면 그 부품의 Id. 다른 부품이 그 칸에 있으면 비켜날 때까지 기다린다. */
 	FName RaisedBy;
+	/** 씨앗인지. 처음에는 비어 있는 칸과 같고, 물이 닿으면 자라서 그 Phase 동안 돌기가 된다. 부품이 그 칸에 있으면 비켜난 뒤에 자란다. */
+	bool bSeed = false;
 
 	/** 솟거나 내려가게 하는 부품. 늘 솟아 있으면 비어 있다. */
 	FName GetKey() const { return OpenedBy.IsNone() ? RaisedBy : OpenedBy; }
@@ -89,6 +91,8 @@ struct FPuzzleSpring
 	/** 샘이 붙은 면을 따라가는 방향. 큐브에 새겨져 있어 함께 돈다. */
 	EPuzzleDir Spout = EPuzzleDir::PosX;
 	int32 Phase = 0;
+	/** 이 부품을 끼워야 흐르기 시작하는 수문이면 그 부품의 Id. */
+	FName OpenedBy;
 };
 
 /** 변하지 않는 레벨 정의. */
@@ -124,6 +128,9 @@ struct FPuzzleLevel
 	/** 그 Phase에 흐르는 샘. 없으면 null. */
 	const FPuzzleSpring* FindSpring(int32 Phase) const { return Springs.FindByPredicate([Phase](const FPuzzleSpring& Spring) { return Spring.Phase == Phase; }); }
 
+	/** 수문이 열려 물이 흐르는지. Assembled는 FPuzzleState의 것과 같다. */
+	INVERTEDARCHITECT_API bool IsOpen(const FPuzzleSpring& Spring, const TArray<bool>& Assembled) const;
+
 	/** 그 Phase에 부품이 놓여 있는지. */
 	bool IsActive(int32 PartIndex, int32 Phase) const
 	{
@@ -140,8 +147,8 @@ struct FPuzzleLevel
 	/** 편향 중력을 돌릴 일이 남아 있는지. 구멍에 들어가지 않은 편향 부품이나 곧 편향 부품이 될 것이 있을 때만 그렇다. */
 	INVERTEDARCHITECT_API bool NeedsBias(int32 Phase, const TArray<bool>& Assembled) const;
 
-	/** 그 Phase에 돌기가 솟아 있는지. Assembled는 FPuzzleState의 것과 같다. */
-	INVERTEDARCHITECT_API bool IsBumpUp(const FPuzzleBump& Bump, int32 Phase, const TArray<bool>& Assembled) const;
+	/** 그 Phase에 돌기가 솟아 있는지. Assembled와 Grown은 FPuzzleState의 것과 같다. */
+	INVERTEDARCHITECT_API bool IsBumpUp(int32 BumpIndex, int32 Phase, const TArray<bool>& Assembled, const TArray<bool>& Grown) const;
 
 	/** 기획서 4장의 데모 스테이지. 첫 번째 큐브인 시계이다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeDemo();
@@ -157,6 +164,14 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeCelestialGlobe();
 	/** 일곱 번째 큐브인 정원. 물이 처음 나온다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeGarden();
+	/** 여덟 번째 큐브인 물레방아. 부품이 여는 수문이 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeWatermill();
+	/** 아홉 번째 큐브인 연못. 파란 부품을 둑으로 쓴다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakePond();
+	/** 열 번째 큐브인 큰 나무. 세로로 길고, 물을 먹고 자라는 씨앗이 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeGreatTree();
+	/** 열한 번째 큐브인 폭포섬. 수문과 씨앗이 함께 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeWaterfallIsland();
 
 private:
 	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);
@@ -171,6 +186,8 @@ struct FPuzzleState
 	/** FPuzzleLevel::Parts와 같은 순서. */
 	TArray<FIntVector> PartCells;
 	TArray<bool> Assembled;
+	/** 물을 먹고 자란 씨앗인지. FPuzzleLevel::Bumps와 같은 순서. */
+	TArray<bool> Grown;
 
 	/** NumPhases와 같으면 클리어. */
 	int32 CurrentPhase = 0;
@@ -182,6 +199,7 @@ enum class EPuzzleEventType : uint8
 {
 	PartFell,
 	PartSwept,	// 물에 떠밀렸다.
+	SeedGrown,	// PartIndex는 FPuzzleLevel::Bumps의 번호이다.
 	PartAssembled,
 	PhaseCompleted
 };

@@ -263,6 +263,9 @@ private:
 	TArray<FVector> ShownCells;
 	TArray<FVector> CellsStart;
 	TArray<bool> ShownAssembled;
+	TArray<bool> ShownGrown;
+	/** 물이 닿기를 기다리는 씨앗. 없으면 INDEX_NONE. */
+	int32 GrowingSeed = INDEX_NONE;
 	int32 ShownPhase = 0;
 	float PhaseTime = 0;
 	/** 완성품이 좌우로 천천히 도는 각도. */
@@ -416,6 +419,13 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> OutlineMesh;
+
+	/** 물을 먹고 자란 씨앗. */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HedgeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> SeedMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> HatchDoorMesh;

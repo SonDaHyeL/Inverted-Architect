@@ -20,6 +20,7 @@ namespace
 	constexpr double BendWidth = 0.76;		// 바닥에서 휘어 나갈 때의 폭. 휘는 반지름의 두 배보다 넓으면 안쪽이 접힌다.
 	constexpr double BendRadius = 0.38;		// 바닥에서 휘어 나가는 반지름
 	constexpr double Corner = 0.36;			// 모서리를 넘을 때의 거리
+	constexpr float GateSpeed = 3.f;		// 수문이 1초에 여닫히는 정도
 	constexpr int32 NumDrops = 36;
 	constexpr float DropInterval = 0.022f;
 	constexpr float DropSeconds = 0.42f;
@@ -53,6 +54,7 @@ UWaterStreamComponent::UWaterStreamComponent()
 	WaterMesh = FindMesh(TEXT("/Game/Meshes/SM_Water.SM_Water"));
 	SpringMesh = FindMesh(TEXT("/Game/Meshes/SM_Spring.SM_Spring"));
 	ArrowMesh = FindMesh(TEXT("/Game/Meshes/SM_SpringArrow.SM_SpringArrow"));
+	GateMesh = FindMesh(TEXT("/Game/Meshes/SM_SpringGate.SM_SpringGate"));
 	BallMesh = FindMesh(TEXT("/Game/Meshes/SM_Ball.SM_Ball"));
 	PlaneMesh = FindMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	WaterMaterial = FindMaterial(TEXT("/Game/Materials/M_Water.M_Water"));
@@ -86,6 +88,8 @@ void UWaterStreamComponent::Build(const FPuzzleLevel& Level, double NewCellSize)
 		PuzzleVisuals::AddMesh(SpringMesh, Root, FTransform::Identity, StoneMaterial, SpringColor, FPuzzleFinish{0.f, 0.7f, 0.04f});
 		Arrows.Add(PuzzleVisuals::AddMesh(ArrowMesh, Root, FTransform::Identity, SurfaceMaterial, ArrowColor, FPuzzleFinish{0.f, 0.2f, 0.7f}));
 	}
+	Gates.SetNum(Springs.Num());
+	GateHeights.Init(1, Springs.Num());
 	for (int32 Index = 0; Index < NumDrops; ++Index)
 	{
 		FDrop& Drop = Drops.AddDefaulted_GetRef();
@@ -119,7 +123,12 @@ TArray<FVector> UWaterStreamComponent::GetWetCells() const
 	return Wet;
 }
 
-void UWaterStreamComponent::ShowSpring(int32 Phase, float Size)
+void UWaterStreamComponent::AddGate(int32 Spring, const FLinearColor& Color)
+{
+	Gates[Spring] = PuzzleVisuals::AddMesh(GateMesh, SpringRoots[Spring], FTransform::Identity, SurfaceMaterial, Color, FPuzzleFinish{0.4f, 0.4f, 0.35f});
+}
+
+void UWaterStreamComponent::ShowSpring(int32 Phase, float Size, bool bOpen, float DeltaSeconds)
 {
 	ShownSpring = Size > 0 ? Springs.IndexOfByPredicate([Phase](const FPuzzleSpring& Each) { return Each.Phase == Phase; }) : INDEX_NONE;
 	for (int32 Index = 0; Index < Springs.Num(); ++Index)
@@ -128,6 +137,15 @@ void UWaterStreamComponent::ShowSpring(int32 Phase, float Size)
 		SpringRoots[Index]->SetVisibility(bShown, true);
 		SpringRoots[Index]->SetRelativeScale3D(FVector(FMath::Max(Size, 0.01f)));
 		SetTint(Arrows[Index], ArrowColor * (1.f + 0.4f * FMath::Sin(Clock * 4.0)));
+		if (Gates[Index])
+		{
+			// 수문은 물이 꺾이는 반대쪽으로 미끄러지며 열린다.
+			GateHeights[Index] = FMath::FInterpConstantTo(GateHeights[Index], bOpen ? 0.f : 1.f, DeltaSeconds, GateSpeed);
+			const float Shut = FMath::SmoothStep(0.f, 1.f, GateHeights[Index]);
+			Gates[Index]->SetRelativeLocation(FVector(-5.0 * (1.f - Shut), 0, 0));
+			Gates[Index]->SetRelativeScale3D(FVector(FMath::Max(Shut, 0.01f), 1, 1));
+			SetTint(Arrows[Index], ArrowColor * FMath::Lerp(1.f, 0.12f, Shut));
+		}
 	}
 }
 

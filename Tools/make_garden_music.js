@@ -1,37 +1,11 @@
 // 정원 큐브의 소리를 합성한다: node Tools/make_garden_music.js <출력 폴더>
 // 아침 뜰의 노래이다. 물방울 소리에서 시작해 한 겹씩 피어나고 오카리나의 멜로디가 마지막에 들어온다. 여섯 겹은 길이와 박자가 같다. 박자를 바꾸면 GardenComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 104, BARS = 16, beat = 60 / BPM;
-const { R, hz, tone, click, room, save, track } = require('./sound.js')(process.argv[2], beat, BARS * 4);
-let seed = 61;
-const noise = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x3fffffff - 1; };
-
+const { R, hz, tone, room, save, track, breath, drop, song } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 61);
 // 마디마다 [베이스, 화음]
 const G = [43, [62, 67, 71]], D = [42, [62, 66, 69]], Em = [40, [64, 67, 71]], C = [48, [64, 67, 72]], Am = [45, [64, 69, 72]], Bm = [47, [62, 66, 71]], D7 = [38, [66, 69, 72]];
 const chords = [G, D, Em, C, G, C, Am, D7, Em, Bm, C, G, Am, C, D7, G];
 
-// 숨으로 내는 소리. 오카리나와 바람에 쓴다. at은 박 단위이다.
-function breath(a, at, note, seconds, gain, { overtones = 3, dull = 2.4, attack = 0.05, release = 0.09, vibrato = 0, slide = 0, air = 0 } = {}) {
-	const start = Math.round(at * beat * R), n = Math.round(seconds * R);
-	let phase = 0, low = 0;
-	for (let i = 0; i < n; i++) {
-		const t = i / R;
-		phase += 2 * Math.PI * hz(note + slide * Math.exp(-t * 28) + vibrato * Math.sin(2 * Math.PI * 5 * t) * Math.min(1, t / 0.35)) / R;
-		let s = 0;
-		for (let k = 1; k <= overtones; k++) s += Math.sin(k * phase) / Math.pow(k, dull);
-		low += 0.25 * (noise() - low);
-		a[(start + i) % a.length] += gain * (s + air * low) * Math.min(1, t / attack) * Math.min(1, (n - i) / (release * R));
-	}
-}
-// 톡 떨어지며 음이 튀어 오르는 물방울
-function drop(a, at, note, gain) {
-	const start = Math.round(at * beat * R), n = Math.round(0.22 * R);
-	let phase = 0;
-	for (let i = 0; i < n; i++) {
-		const t = i / R;
-		phase += 2 * Math.PI * hz(note + 7 * (1 - Math.exp(-t * 22)) - 7) / R;
-		a[(start + i) % a.length] += gain * Math.sin(phase) * Math.exp(-t * 20) * Math.min(1, t / 0.003);
-	}
-}
 const wood = [[1, 1, 7], [3.93, 0.32, 16], [9.2, 0.08, 30]];
 const pluck = [[1, 1, 3.4], [2, 0.5, 5], [3, 0.22, 8], [4, 0.1, 12]];
 const thumb = [[1, 1, 3.2], [5.4, 0.12, 12], [2, 0.25, 6]];
@@ -74,16 +48,11 @@ save('S_Garden_Flutter', room(a, 0.45), 0.15);
 
 // 6 해바라기: 오카리나의 노래. [음, 박 수]
 a = track();
-let at = 0;
-for (const [m, len] of [
+song(a, [
 	[71, 1], [74, 1], [79, 2], [78, 1], [76, 0.5], [74, 0.5], [69, 2], [67, 1], [71, 1], [76, 2], [74, 1], [72, 0.5], [71, 0.5], [67, 2],
 	[71, 1], [74, 1], [79, 1], [81, 1], [83, 1.5], [81, 0.5], [79, 2], [76, 1], [79, 1], [81, 1], [79, 0.5], [76, 0.5], [78, 3], [74, 1],
 	[83, 1.5], [81, 0.5], [79, 1], [76, 1], [78, 1.5], [76, 0.5], [74, 2], [76, 1], [79, 1], [84, 2], [83, 1], [81, 0.5], [79, 0.5], [74, 2],
-	[72, 1], [76, 1], [81, 1.5], [79, 0.5], [76, 1], [79, 1], [76, 1], [72, 1], [74, 1], [78, 1], [81, 1], [78, 1], [79, 4]]) {
-	breath(a, at, m, len * beat * 0.95, 1, { slide: len >= 1.5 ? -0.7 : 0.4, vibrato: len >= 1.5 ? 0.2 : 0.04, air: 0.3 });
-	at += len;
-}
-if (at !== BARS * 4) throw new Error('멜로디 길이가 맞지 않습니다: ' + at);
+	[72, 1], [76, 1], [81, 1.5], [79, 0.5], [76, 1], [79, 1], [76, 1], [72, 1], [74, 1], [78, 1], [81, 1], [78, 1], [79, 4]], (a, at, m, len) => breath(a, at, m, len * beat * 0.95, 1, { slide: len >= 1.5 ? -0.7 : 0.4, vibrato: len >= 1.5 ? 0.2 : 0.04, air: 0.3 }));
 save('S_Garden_Song', room(a, 0.5), 0.22);
 
 // 온실이 열릴 때: 위로 피어나는 하프와 넓은 화음, 새소리

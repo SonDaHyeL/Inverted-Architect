@@ -50,3 +50,27 @@ m.save();
 m = new Mesh('SM_SpringArrow').disc(4.8, 0, 1.9, 40);	// 풀에 덮이지 않는 높이이다. 물이 솟는 자리와 흐를 쪽을 가리키는 화살표
 for (const x of [6.4, 8.4]) for (const s of [-1, 1]) m.bar([x, 0], [x - 1.5, s * 1.9], 0.8, 0.8, 0, 1);
 m.save();
+
+// 샘을 막는 수문. 샘과 같은 자리에 놓는다.
+m = new Mesh('SM_SpringGate');
+for (const y of [-3.4, 0, 3.4]) m.prism([[-5, y - 1.45], [5, y - 1.45], [5, y + 1.45], [-5, y + 1.45]], 1.9, 2.7);
+for (const x of [-3, 3]) m.prism([[x - 0.8, -5.2], [x + 0.8, -5.2], [x + 0.8, 5.2], [x - 0.8, 5.2]], 2.7, 3.4);
+m.save();
+
+// 씨앗. 새싹은 실제 크기(cm)이고 자란 덤불은 한 칸을 채우는 100 단위이다.
+const { makeRandom, leaf } = require('./nature.js');
+const { random, between } = makeRandom(31);
+m = new Mesh('SM_Seedling').lathe([[0, 0], [4.4, 0], [3.8, 0.9], [2, 1.7], [0, 2]], 28, 50).tube([[0, 0, 1.6, 0.5], [0.3, 0, 3.4, 0.42], [0, 0, 5, 0.36]], 10);
+for (const deg of [20, 200]) leaf(m, [0, 0, 4.8], deg, 5, 3, t => 2.2 * Math.sin(t * 1.9), { tip: 0.1 });
+m.save();
+m = new Mesh('SM_Hedge');
+{
+	const S = 40;
+	m.prism([[-S, -S], [S, -S], [S, S], [-S, S]], -S, S);
+	for (const face of [p => p, ([x, y, z]) => [x, -y, -z], ([x, y, z]) => [z, x, y], ([x, y, z]) => [-z, -x, y], ([x, y, z]) => [y, z, x], ([x, y, z]) => [-y, z, -x]]) {
+		const from = m.v.length;
+		for (let i = 0; i < 90; i++) leaf(m, [between(-38, 38), between(-38, 38), S - 1], random() * 360, between(13, 20), between(8, 12), (h => t => h * Math.sin(t * 2))(between(6, 12)), { n: 4, tip: 0.1, cup: 0.15 });
+		m.map(from, face);
+	}
+}
+m.save();

@@ -94,6 +94,50 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> WatermillSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(PosY), Cube(PosX), Cube(PosZ), Cube(NegX), Bias(NegX), Bias(NegZ), Bias(PosX)},
+			{Cube(NegY), Cube(PosX), Bias(NegY), Cube(PosZ), Cube(NegX), Cube(PosY)},
+			{Cube(NegZ), Cube(PosX), Cube(NegY), Cube(PosX), Bias(PosX), Bias(PosY), Bias(NegX), Bias(PosZ)},
+			{Cube(NegY), Cube(NegZ), Cube(NegX), Cube(PosZ), Cube(PosY), Bias(PosY), Bias(NegZ), Bias(NegY), Cube(NegZ)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> PondSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegX), Cube(NegY), Cube(NegZ), Cube(PosY), Cube(PosZ), Cube(PosX)},
+			{Cube(PosZ), Cube(PosX), Cube(NegZ), Bias(NegX), Bias(PosY), Bias(NegZ), Bias(PosX), Bias(PosZ), Bias(NegY)},
+			{Cube(PosX), Cube(PosZ), Cube(PosX), Cube(NegZ), Cube(NegX), Cube(PosY)},
+			{Bias(NegZ), Bias(PosY), Bias(PosX), Bias(NegY), Cube(PosZ), Cube(PosX), Cube(NegZ), Cube(NegY), Bias(PosZ), Cube(NegX)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> GreatTreeSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(PosY), Cube(NegZ), Cube(NegY), Cube(PosZ), Cube(PosY)},
+			{Cube(NegX), Cube(NegZ), Cube(NegY), Cube(PosZ), Bias(PosY), Bias(PosZ), Bias(NegX), Bias(NegY), Bias(NegZ)},
+			{Cube(NegX), Cube(PosY), Cube(NegZ), Bias(NegX), Bias(PosZ), Bias(PosX), Bias(NegY), Bias(NegX)},
+			{Cube(PosX), Bias(NegZ), Bias(NegY), Cube(PosY), Bias(PosZ), Cube(NegX), Cube(PosZ), Bias(NegX), Bias(NegZ), Bias(PosX), Cube(NegY)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> IslandSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegY), Cube(PosZ), Cube(PosY), Bias(NegX), Bias(PosZ), Bias(PosX), Bias(NegZ)},
+			{Cube(NegX), Cube(NegY), Cube(NegZ), Bias(NegX), Cube(PosY), Bias(PosZ), Cube(PosZ), Cube(NegY), Cube(PosX)},
+			{Bias(PosX), Bias(PosY), Cube(PosY), Cube(NegX), Bias(NegZ), Bias(NegX), Bias(NegZ), Bias(NegY)},
+			{Cube(NegY), Cube(PosX), Bias(PosX), Bias(PosZ), Bias(NegX), Bias(NegZ), Bias(PosY), Bias(PosZ), Cube(PosY), Cube(NegZ), Cube(NegX)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -106,17 +150,21 @@ namespace PuzzleTests
 		return {{TEXT("Clock"), FPuzzleLevel::MakeDemo(), DemoSolution()}, {TEXT("MusicBox"), FPuzzleLevel::MakeMusicBox(), MusicBoxSolution()},
 			{TEXT("Bird"), FPuzzleLevel::MakeClockworkBird(), BirdSolution()}, {TEXT("Train"), FPuzzleLevel::MakeSteamTrain(), TrainSolution()},
 			{TEXT("Lighthouse"), FPuzzleLevel::MakeLighthouse(), LighthouseSolution()},
-			{TEXT("Globe"), FPuzzleLevel::MakeCelestialGlobe(), GlobeSolution()}, {TEXT("Garden"), FPuzzleLevel::MakeGarden(), GardenSolution()}};
+			{TEXT("Globe"), FPuzzleLevel::MakeCelestialGlobe(), GlobeSolution()}, {TEXT("Garden"), FPuzzleLevel::MakeGarden(), GardenSolution()},
+			{TEXT("Watermill"), FPuzzleLevel::MakeWatermill(), WatermillSolution()},
+			{TEXT("Pond"), FPuzzleLevel::MakePond(), PondSolution()},
+			{TEXT("GreatTree"), FPuzzleLevel::MakeGreatTree(), GreatTreeSolution()},
+			{TEXT("Island"), FPuzzleLevel::MakeWaterfallIsland(), IslandSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
 	{
 		TSet<FIntVector> Cells(Session.GetLevel().Walls);
-		for (const FPuzzleBump& Bump : Session.GetLevel().Bumps)
+		for (int32 Index = 0; Index < Session.GetLevel().Bumps.Num(); ++Index)
 		{
-			if (Session.GetLevel().IsBumpUp(Bump, Session.GetState().CurrentPhase, Session.GetState().Assembled))
+			if (Session.GetLevel().IsBumpUp(Index, Session.GetState().CurrentPhase, Session.GetState().Assembled, Session.GetState().Grown))
 			{
-				Cells.Add(Bump.Cell);
+				Cells.Add(Session.GetLevel().Bumps[Index].Cell);
 			}
 		}
 		for (int32 Index = 0; Index < Session.GetLevel().Parts.Num(); ++Index)
@@ -480,20 +528,53 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 	}
 
 	{
-		// 정원은 단계마다 물이 없으면 풀 수 없거나 더 오래 걸린다.
-		FPuzzleSession Session(FPuzzleLevel::MakeGarden());
-		for (const TArray<FPuzzleMove>& Moves : GardenSolution())
+		// 수문은 짝이 되는 부품을 끼워야 열리고, 씨앗은 물이 닿으면 자라서 물길과 부품을 막는다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Walls = {Unreachable};
+		Level.Springs = {{{1, 0, 3}, PosX, 0, TEXT("Key")}};
+		Level.Bumps = {{.Cell = {3, 0, 0}, .bSeed = true}};
+		Level.Parts = {MakePart(EPuzzleGravity::Biased, {2, 2, 4}), MakePart(EPuzzleGravity::Normal, {1, 0, 0})};
+		Level.Parts[0].Id = TEXT("Key");
+		Level.Parts[0].Slot = FIntVector(2, 2, 3);
+		Level.StartBias = PosX;
+		TArray<FPuzzleEvent> Events;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestTrue(TEXT("The sluice is shut"), FPuzzleSolver::FindWater(Level, State).IsEmpty());
+		TestEqual(TEXT("Nothing moves without water"), State.PartCells[1], FIntVector(1, 0, 0));
+		State.PartCells[0] = FIntVector(2, 2, 4);
+		FPuzzleSolver::ApplyMove(Level, State, Bias(NegZ), &Events);
+		TestTrue(TEXT("The key opens the sluice"), State.Assembled[0]);
+		TestEqual(TEXT("The water sweeps the part over the seed"), State.PartCells[1], FIntVector(4, 0, 0));
+		TestTrue(TEXT("Then the seed grows"), State.Grown[0] && Events.Last().Type == EPuzzleEventType::SeedGrown);
+		TestEqual(TEXT("The grown seed stops the water"), FPuzzleSolver::FindWater(Level, State).Last(), FIntVector(2, 0, 0));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosY));
+		TestTrue(TEXT("It stays grown when the water leaves"), State.Grown[0]);
+	}
+
+	{
+		// 자연 큐브들은 단계마다 물이 없으면 풀 수 없거나 더 오래 걸린다.
+		for (const FStage& Stage : AllStages())
 		{
-			FPuzzleLevel Dry = Session.GetLevel();
-			Dry.Springs.Reset();
-			const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Dry, Session.GetState());
-			TestTrue(TEXT("Every garden phase uses the water"), !Solution || Solution->Num() > Moves.Num());
-			for (const FPuzzleMove& Move : Moves)
+			if (Stage.Level.Springs.IsEmpty())
 			{
-				Session.TryMove(Move);
+				continue;
 			}
+			AddInfo(Stage.Name);
+			FPuzzleSession Session(Stage.Level);
+			for (const TArray<FPuzzleMove>& Moves : Stage.Solution)
+			{
+				FPuzzleLevel Dry = Session.GetLevel();
+				Dry.Springs.Reset();
+				const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Dry, Session.GetState());
+				TestTrue(TEXT("Every phase uses the water"), !Solution || Solution->Num() > Moves.Num());
+				for (const FPuzzleMove& Move : Moves)
+				{
+					Session.TryMove(Move);
+				}
+			}
+			TestTrue(TEXT("Cleared"), Session.IsCleared());
 		}
-		TestTrue(TEXT("Garden cleared"), Session.IsCleared());
 	}
 
 	{
