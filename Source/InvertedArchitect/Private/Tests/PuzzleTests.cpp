@@ -83,6 +83,17 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> GardenSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegY), Cube(PosZ), Cube(PosY)},
+			{Bias(NegY), Bias(PosZ), Bias(NegX), Bias(PosY), Bias(NegZ), Cube(PosZ)},
+			{Bias(NegY), Cube(NegY), Bias(PosZ), Bias(PosX), Bias(PosY), Bias(NegX)},
+			{Cube(NegX), Cube(PosY), Bias(PosY), Bias(PosZ), Bias(NegY), Cube(PosX), Cube(NegZ), Bias(PosX), Cube(NegY)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -95,7 +106,7 @@ namespace PuzzleTests
 		return {{TEXT("Clock"), FPuzzleLevel::MakeDemo(), DemoSolution()}, {TEXT("MusicBox"), FPuzzleLevel::MakeMusicBox(), MusicBoxSolution()},
 			{TEXT("Bird"), FPuzzleLevel::MakeClockworkBird(), BirdSolution()}, {TEXT("Train"), FPuzzleLevel::MakeSteamTrain(), TrainSolution()},
 			{TEXT("Lighthouse"), FPuzzleLevel::MakeLighthouse(), LighthouseSolution()},
-			{TEXT("Globe"), FPuzzleLevel::MakeCelestialGlobe(), GlobeSolution()}};
+			{TEXT("Globe"), FPuzzleLevel::MakeCelestialGlobe(), GlobeSolution()}, {TEXT("Garden"), FPuzzleLevel::MakeGarden(), GardenSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -422,6 +433,67 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		TestEqual(TEXT("The turned part follows the bias"), State.PartCells[1], FIntVector(2, 4, 4));
 		FPuzzleSolver::ApplyMove(Level, State, Cube(NegY));
 		TestEqual(TEXT("The turned part ignores the floor"), State.PartCells[1], FIntVector(2, 4, 4));
+	}
+
+	{
+		// 물은 바닥 쪽으로 떨어지다가 막히면 샘의 방향으로 꺾이고, 옆으로 흐르는 물은 일반 부품만 떠민다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Walls = {Unreachable};
+		Level.Springs = {{{1, 0, 3}, PosX, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {2, 0, 4}), MakePart(EPuzzleGravity::Biased, {0, 4, 0})};
+		TArray<FPuzzleEvent> Events;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level, &Events);
+		const TArray<FIntVector> Corner = {{1, 0, 3}, {1, 0, 2}, {1, 0, 1}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}};
+		TestTrue(TEXT("Water falls and then turns"), FPuzzleSolver::FindWater(Level, State) == Corner);
+		TestEqual(TEXT("Flowing water sweeps the normal part"), State.PartCells[0], FIntVector(4, 0, 0));
+		if (TestEqual(TEXT("Fall, sweep"), Events.Num(), 2))
+		{
+			TestEqual(TEXT("The part falls first"), Events[0].Type, EPuzzleEventType::PartFell);
+			TestEqual(TEXT("Then the water moves it"), Events[1].Type, EPuzzleEventType::PartSwept);
+		}
+
+		// 편향 부품은 물을 건너가고, 멈춘 자리에서 둑이 된다.
+		FPuzzleSolver::ApplyMove(Level, State, Bias(NegY));
+		TestEqual(TEXT("Water does not move the biased part"), State.PartCells[1], FIntVector(0, 0, 0));
+		State.PartCells[1] = FIntVector(1, 0, 1);
+		const TArray<FIntVector> Dammed = {{1, 0, 3}, {1, 0, 2}, {2, 0, 2}, {2, 0, 1}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}};
+		TestTrue(TEXT("A biased part turns the water"), FPuzzleSolver::FindWater(Level, State) == Dammed);
+		State.PartCells[1] = FIntVector(1, 0, 3);
+		TestTrue(TEXT("A biased part on the spring stops it"), FPuzzleSolver::FindWater(Level, State).IsEmpty());
+
+		// 샘의 방향과 바닥이 나란하면 꺾이지 않는다.
+		State.PartCells[1] = FIntVector(0, 4, 0);
+		FPuzzleSolver::ApplyMove(Level, State, Cube(NegX));
+		TestEqual(TEXT("Water never climbs"), FPuzzleSolver::FindWater(Level, State).Last(), FIntVector(0, 0, 3));
+	}
+
+	{
+		// 물에 떠밀리다가 제 구멍 위에 오면 떨어져 들어간다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Springs = {{{1, 2, 4}, PosX, 0}};
+		Level.Bumps = {{{0, 2, 4}, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {1, 2, 4})};
+		Level.Parts[0].Slot = FIntVector(2, 2, 3);
+		TestTrue(TEXT("Water carries the part into its hole"), FPuzzleSolver::IsCleared(Level, FPuzzleSolver::MakeInitialState(Level)));
+	}
+
+	{
+		// 정원은 단계마다 물이 없으면 풀 수 없거나 더 오래 걸린다.
+		FPuzzleSession Session(FPuzzleLevel::MakeGarden());
+		for (const TArray<FPuzzleMove>& Moves : GardenSolution())
+		{
+			FPuzzleLevel Dry = Session.GetLevel();
+			Dry.Springs.Reset();
+			const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Dry, Session.GetState());
+			TestTrue(TEXT("Every garden phase uses the water"), !Solution || Solution->Num() > Moves.Num());
+			for (const FPuzzleMove& Move : Moves)
+			{
+				Session.TryMove(Move);
+			}
+		}
+		TestTrue(TEXT("Garden cleared"), Session.IsCleared());
 	}
 
 	{

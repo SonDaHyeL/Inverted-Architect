@@ -1,8 +1,8 @@
 ﻿# 큐브 하나의 음악과 모델을 다시 만들어 가져온다: Tools\UpdateCube.ps1 Box
-# Common은 모든 큐브가 함께 쓰는 모델이고 음악이 없다.
+# Common은 여러 큐브가 함께 쓰는 모델과 소리이다.
 # 실행하기 전에 언리얼 에디터를 닫는다.
 param(
-	[Parameter(Mandatory)][ValidateSet("Clock", "Box", "Bird", "Train", "Lighthouse", "Globe", "Common")][string]$Cube,
+	[Parameter(Mandatory)][ValidateSet("Clock", "Box", "Bird", "Train", "Lighthouse", "Globe", "Garden", "Common")][string]$Cube,
 	[string]$Engine = "C:\Program Files\Epic Games\UE_5.9\Engine"
 )
 $ErrorActionPreference = "Stop"

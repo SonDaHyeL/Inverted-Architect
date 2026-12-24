@@ -50,6 +50,8 @@ public:
 	void SetFinale(float NewWind, float NewGold);
 	/** 외장이 붙은 정도(UCubeCaseComponent::SetSteps와 같은 값)와, 다 붙은 뒤 열린 정도. */
 	void SetShowcase(double NewCaseSteps, double NewOpen);
+	/** 샘과 물이 있는 칸의 가운데. 큐브 기준이다. */
+	void SetWetCells(const TArray<FVector>& NewWetCells) { WetCells = NewWetCells; }
 	void PlayChime() const;
 
 	double GetBeatSeconds() const { return SecondsPerBeat; }
@@ -100,6 +102,7 @@ protected:
 	float Gold = 0;
 	double CaseSteps = 0;
 	double Open = 0;
+	TArray<FVector> WetCells;
 
 private:
 	void StartMusic();

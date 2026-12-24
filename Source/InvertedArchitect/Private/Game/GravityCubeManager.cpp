@@ -7,6 +7,7 @@
 #include "Game/CubeCaseComponent.h"
 #include "Game/CubeDeviceComponent.h"
 #include "Game/PuzzleCube.h"
+#include "Game/WaterStreamComponent.h"
 #include "Game/WorkshopSet.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -23,6 +24,9 @@ namespace
 	constexpr float RestoreSeconds = 0.45f;
 	constexpr float AssemblePause = 0.25f;
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
+	constexpr float SweepSpeed = 6.f;		// 물에 떠밀리는 빠르기 (칸/초)
+	constexpr float SweepStart = 0.3f;		// 그 빠르기가 될 때까지의 시간
+	constexpr float MossSpeed = 0.25f;		// 이끼가 1초에 번지는 정도
 	constexpr float ClearSwayDegrees = 32.f;	// 완성품이 좌우로 도는 폭
 	constexpr float ClearSwaySpeed = 0.35f;
 	constexpr float AppearSeconds = 0.25f;
@@ -70,12 +74,14 @@ namespace
 	const FLinearColor CageBrass(0.75f, 0.42f, 0.12f);
 	const FLinearColor Steel(0.42f, 0.42f, 0.45f);
 	const FLinearColor BumpColor(0.62f, 0.62f, 0.64f);
+	const FLinearColor StoneBumpColor(0.36f, 0.31f, 0.24f);
 	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 
 	const FPuzzleFinish NormalFinish{0.9f, 0.3f, 0.12f};
 	const FPuzzleFinish BiasedFinish{0.7f, 0.22f, 0.25f};
 	const FPuzzleFinish LightFinish{0.f, 0.35f, 2.2f};	// 혜성처럼 빛으로 된 부품
 	const FPuzzleFinish CoreFinish{0.85f, 0.42f, 0.03f};
+	const FPuzzleFinish StoneFinish{0.f, 0.85f, 0.03f};
 	const FPuzzleFinish BumpFinish{0.85f, 0.38f, 0.02f};
 	const FPuzzleFinish StepFinish{0.85f, 0.38f, 0.12f};
 	const FPuzzleFinish GateFinish{0.6f, 0.35f, 0.35f};
@@ -112,6 +118,12 @@ namespace
 		}
 		const double Step = FMath::Min(Angle * (1.0 - FMath::Exp(-DragFollowSpeed * DeltaSeconds)), FMath::DegreesToRadians(DragMaxDegrees) * DeltaSeconds);
 		return FQuat::Slerp(Current, Goal, Step / Angle);
+	}
+
+	/** 물에 떠밀린 거리. 처음에는 천천히 움직인다. */
+	float SweepDistance(float Time)
+	{
+		return Time < SweepStart ? 0.5f * SweepSpeed * Time * Time / SweepStart : SweepSpeed * (Time - 0.5f * SweepStart);
 	}
 
 	FVector DirVector(EPuzzleDir Dir)
@@ -166,6 +178,8 @@ AGravityCubeManager::AGravityCubeManager()
 	SurfaceMaterial = SurfaceFinder.Object;
 	GlassMaterial = GlassFinder.Object;
 	MetalMaterial = MetalFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> StoneFinder(TEXT("/Game/Materials/M_Stone.M_Stone"));
+	StoneMaterial = StoneFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> TurnFinder(TEXT("/Game/Audio/S_Turn.S_Turn"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> BiasFinder(TEXT("/Game/Audio/S_Bias.S_Bias"));
@@ -223,7 +237,8 @@ void AGravityCubeManager::BeginPlay()
 		const FPuzzlePart* Key = Bump.GetKey().IsNone() ? nullptr : Level.Parts.FindByPredicate([&Bump](const FPuzzlePart& Part) { return Part.Id == Bump.GetKey(); });
 		const bool bStep = !Bump.RaisedBy.IsNone();
 		const FVector Location = CellToLocal(FVector(Bump.Cell));
-		const FLinearColor Color = Key ? GravityColor(Key->Gravity) : BumpColor;
+		const FLinearColor PlainColor = Cube.bStone ? StoneBumpColor : BumpColor;
+		const FLinearColor Color = Key ? GravityColor(Key->Gravity) : PlainColor;
 		if (Key && !bStep)
 		{
 			BumpMeshes.Add(AddMesh(GateMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Color, GateFinish));
@@ -231,12 +246,20 @@ void AGravityCubeManager::BeginPlay()
 		else
 		{
 			const FTransform Transform(FQuat::Identity, Location, FVector(CellSize * 0.9 / 100));
-			BumpMeshes.Add(PuzzleVisuals::AddMesh(BlockMesh, CubeRoot, Transform, MetalMaterial, bStep ? FMath::Lerp(BumpColor, Color, 0.45f) : Color, bStep ? StepFinish : BumpFinish));
+			BumpMeshes.Add(PuzzleVisuals::AddMesh(BlockMesh, CubeRoot, Transform, Cube.bStone ? StoneMaterial : MetalMaterial, bStep ? FMath::Lerp(PlainColor, Color, 0.45f) : Color, bStep ? StepFinish : Cube.bStone ? StoneFinish : BumpFinish));
 		}
 		BumpHeights.Add(bStep ? 0.f : 1.f);
 		StepOutlines.Add(bStep ? AddMesh(OutlineMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Color, GateFinish) : nullptr);
 	}
 	BuildCore();
+	if (!Level.Springs.IsEmpty())
+	{
+		Water = NewObject<UWaterStreamComponent>(this);
+		Water->SetupAttachment(CubeRoot);
+		Water->RegisterComponent();
+		Water->Build(Level, CellSize);
+		Water->SetVolume(Volume);
+	}
 
 	// 바닥 표시는 공방에 고정되고, 편향 표시는 큐브와 함께 돈다.
 	// 크기와 자리는 UpdateMarks가 큐브의 자세에 맞춘다.
@@ -440,6 +463,29 @@ void AGravityCubeManager::UpdateTrails(float DeltaSeconds)
 	}
 }
 
+void AGravityCubeManager::UpdateWater(float DeltaSeconds)
+{
+	if (!Water)
+	{
+		return;
+	}
+	FPuzzleState State = Session.GetState();
+	State.CurrentPhase = ShownPhase;
+	State.Assembled = ShownAssembled;
+	for (int32 Index = 0; Index < ShownCells.Num(); ++Index)
+	{
+		const FVector& Cell = ShownCells[Index];
+		// 움직이는 편향 부품은 물을 그냥 지나가고, 멈춰야 둑이 된다.
+		State.PartCells[Index] = Landed[Index] ? FIntVector(FMath::RoundToInt32(Cell.X), FMath::RoundToInt32(Cell.Y), FMath::RoundToInt32(Cell.Z)) : FIntVector(-1);
+	}
+	// 바닥 면이 아래를 볼 때만 흐르고, 기울이면 잦아든다.
+	const double Tilt = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-CubeRotation.RotateVector(DirVector(State.FloorDir)).Z, -1.0, 1.0)));
+	const bool bFlows = ShownPhase < Session.GetLevel().NumPhases;
+	Water->ShowSpring(ShownPhase, bFlows ? (ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.f, 1.f) : 1.f) : 0.f);
+	Water->Flow(bFlows ? FPuzzleSolver::FindWater(Session.GetLevel(), State) : TArray<FIntVector>(), State.FloorDir, 1.0 - FMath::SmoothStep(6.0, 24.0, Tilt), DeltaSeconds);
+	Device->SetWetCells(Water->GetWetCells());
+}
+
 void AGravityCubeManager::AddHatch(int32 PartIndex)
 {
 	const FPuzzlePart& Part = Session.GetLevel().Parts[PartIndex];
@@ -509,8 +555,8 @@ UStaticMesh* AGravityCubeManager::GetPartMesh(const FPuzzlePart& Part) const
 UStaticMeshComponent* AGravityCubeManager::AddCoreBlock(const FIntVector& Cell)
 {
 	const FTransform Transform(FQuat::Identity, CellToLocal(FVector(Cell)), FVector(CellSize * 0.995 / 100));
-	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(CoreMesh, CubeRoot, Transform, MetalMaterial, GetCube().Color, CoreFinish);
-	// 솔질 결이 옆 칸으로 이어지게 한다.
+	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(CoreMesh, CubeRoot, Transform, GetCube().bStone ? StoneMaterial : MetalMaterial, GetCube().Color, GetCube().bStone ? StoneFinish : CoreFinish);
+	// 솔질 결이나 돌의 무늬가 옆 칸으로 이어지게 한다.
 	CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Cell.X, Cell.Y, Cell.Z));
 	return Block;
 }
@@ -841,6 +887,21 @@ void AGravityCubeManager::PlayNextEvents()
 	}
 
 	const FPuzzleLevel& Level = Session.GetLevel();
+	bSweeping = Events[NextEvent].Type == EPuzzleEventType::PartSwept;
+	if (bSweeping)
+	{
+		float Longest = 0;
+		while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartSwept)
+		{
+			const FPuzzleEvent& Event = Events[NextEvent++];
+			Longest = FMath::Max(Longest, static_cast<float>(FVector(Event.To - Event.From).Size()));
+			FallingNow.Add(Event);
+			Landed[Event.PartIndex] = false;
+		}
+		Stage = EStage::Falling;
+		StageDuration = Longest / SweepSpeed + 0.5f * SweepStart;
+		return;
+	}
 	if (Events[NextEvent].Type == EPuzzleEventType::PartFell)
 	{
 		// 같은 중력으로 이어지는 낙하는 함께 보여준다.
@@ -860,7 +921,7 @@ void AGravityCubeManager::PlayNextEvents()
 		return;
 	}
 
-	while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type != EPuzzleEventType::PartFell)
+	while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type != EPuzzleEventType::PartFell && Events[NextEvent].Type != EPuzzleEventType::PartSwept)
 	{
 		const FPuzzleEvent& Event = Events[NextEvent++];
 		if (Event.Type == EPuzzleEventType::PartAssembled)
@@ -891,7 +952,9 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	StageTime += DeltaSeconds;
+	// 물이 부품에 닿아야 떠밀린다.
+	const bool bWaits = Stage == EStage::Falling && bSweeping && FallingNow.ContainsByPredicate([this](const FPuzzleEvent& Event) { return !Water->HasReached(Event.From); });
+	StageTime = bWaits ? 0.f : StageTime + DeltaSeconds;
 	const bool bDone = StageTime >= StageDuration;
 	switch (Stage)
 	{
@@ -936,7 +999,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 
 	case EStage::Falling:
 	{
-		const float Distance = 0.5f * FallAcceleration * FMath::Square(StageTime);
+		const float Distance = bSweeping ? SweepDistance(StageTime) : 0.5f * FallAcceleration * FMath::Square(StageTime);
 		for (const FPuzzleEvent& Event : FallingNow)
 		{
 			const FVector From(Event.From);
@@ -969,6 +1032,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	UpdateTransforms();
 	UpdateColors();
 	UpdateTrails(DeltaSeconds);
+	UpdateWater(DeltaSeconds);
 
 	if (Stage == EStage::Idle && Pending.IsSet())
 	{
@@ -1171,6 +1235,10 @@ void AGravityCubeManager::SetVolume(float NewVolume)
 	{
 		Device->SetVolume(Volume);
 	}
+	if (Water)
+	{
+		Water->SetVolume(Volume);
+	}
 }
 
 void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Loudness, float Pitch) const
@@ -1245,6 +1313,25 @@ void AGravityCubeManager::UpdateColors()
 	for (UStaticMeshComponent* Mesh : CoreMeshes)
 	{
 		SetColor(Mesh, FMath::Lerp(GetCube().Color, GetCube().ClearedColor, GoldAlpha));
+	}
+	if (GetCube().bStone)
+	{
+		// 부품을 끼울 때마다 이끼가 온몸으로 번진다.
+		int32 NumFilled = 0;
+		for (const int32 Part : SlotParts)
+		{
+			NumFilled += ShownAssembled[Part] ? 1 : 0;
+		}
+		Moss = FMath::FInterpConstantTo(Moss, 0.15f + 0.85f * NumFilled / SlotParts.Num(), GetWorld()->GetDeltaSeconds(), MossSpeed);
+		const auto SetMoss = [this](UStaticMeshComponent* Mesh) { CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetScalarParameterValue(TEXT("Moss"), Moss); };
+		for (UStaticMeshComponent* Mesh : CoreMeshes)
+		{
+			SetMoss(Mesh);
+		}
+		for (const int32 Part : SlotParts)
+		{
+			SetMoss(SlotCovers[Part]);
+		}
 	}
 	Device->SetFinale(ClearTime > 0 ? FMath::Clamp(ClearTime / GetClearFinaleTime(), 0.f, 1.f) : 0.f, GoldAlpha);
 	const EPuzzleGravity ActiveGravity = bBiasPreview ? EPuzzleGravity::Biased : EPuzzleGravity::Normal;

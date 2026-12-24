@@ -64,7 +64,7 @@ protected:
 	const FQuat& GetStanding() const { return LocalStanding; }
 
 	/** From은 날아오기 시작하는 쪽이다. Parent를 비우면 외장에 바로 붙는다. */
-	void AddPiece(int32 Step, const TCHAR* Mesh, const FTransform& Transform, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood = false, USceneComponent* Parent = nullptr);
+	UStaticMeshComponent* AddPiece(int32 Step, const TCHAR* Mesh, const FTransform& Transform, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood = false, USceneComponent* Parent = nullptr);
 	/** 차례와 관계없이 물려받은 쪽에서 직접 움직이는 조각. */
 	UStaticMeshComponent* AddProp(const TCHAR* Mesh, const FLinearColor& Color, const FPuzzleFinish& Finish);
 

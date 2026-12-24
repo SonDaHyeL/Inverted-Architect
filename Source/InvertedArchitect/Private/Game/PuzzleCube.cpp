@@ -6,6 +6,8 @@
 #include "Game/ClockCaseComponent.h"
 #include "Game/ClockworkBirdComponent.h"
 #include "Game/ClockworkComponent.h"
+#include "Game/GardenCaseComponent.h"
+#include "Game/GardenComponent.h"
 #include "Game/LighthouseCaseComponent.h"
 #include "Game/LighthouseComponent.h"
 #include "Game/MusicBoxCaseComponent.h"
@@ -86,6 +88,17 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("GlobeGoal4", "파란 화살을 끼우면 달이 파란 부품으로 바뀌고 디딤돌이 솟습니다. 바뀐 달을 마지막으로 넣으세요")
 			},
 			FLinearColor(0.1f, 0.17f, 0.36f), FLinearColor(0.16f, 0.26f, 0.52f)	// 밤하늘빛 강철
+		},
+		{
+			TEXT("Garden"), LOCTEXT("Garden", "정원"), FPuzzleLevel::MakeGarden(),
+			UGardenComponent::StaticClass(), UGardenCaseComponent::StaticClass(),
+			{
+				LOCTEXT("GardenGoal1", "샘물은 아래로 떨어지다가 막히면 화살표 쪽으로 꺾입니다. 노란 씨앗을 물에 떠밀려 보내 넣으세요"),
+				LOCTEXT("GardenGoal2", "파란 부품은 물에 떠밀리지 않습니다. 튤립으로 차단기를 내리고, 버섯은 물에 맡기세요"),
+				LOCTEXT("GardenGoal3", "고사리가 물을 막고 있습니다. 비켜나면 해바라기가 떠밀려 고사리의 받침이 됩니다"),
+				LOCTEXT("GardenGoal4", "해바라기를 번데기의 받침으로 쓰세요. 번데기를 끼우면 해바라기의 구멍이 열립니다")
+			},
+			FLinearColor(0.12f, 0.1f, 0.078f), FLinearColor(0.2f, 0.17f, 0.12f), true	// 이끼 낀 돌
 		}
 	};
 	return Cubes;

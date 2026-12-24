@@ -82,6 +82,15 @@ struct FPuzzleBump
 	FName GetKey() const { return OpenedBy.IsNone() ? RaisedBy : OpenedBy; }
 };
 
+/** 겉면에 붙어 물을 흘리는 샘. 물은 일반 부품처럼 공방 바닥 쪽으로 떨어지고, 아래가 막히면 Spout 쪽으로 꺾인다. 정해진 Phase 동안에만 흐른다. */
+struct FPuzzleSpring
+{
+	FIntVector Cell = FIntVector::ZeroValue;
+	/** 샘이 붙은 면을 따라가는 방향. 큐브에 새겨져 있어 함께 돈다. */
+	EPuzzleDir Spout = EPuzzleDir::PosX;
+	int32 Phase = 0;
+};
+
 /** 변하지 않는 레벨 정의. */
 struct FPuzzleLevel
 {
@@ -101,6 +110,8 @@ struct FPuzzleLevel
 	/** 항상 막혀 있는 칸. */
 	TArray<FIntVector> Walls;
 	TArray<FPuzzleBump> Bumps;
+	/** Phase마다 하나까지. 여러 물이 만나면 부품이 끝없이 오갈 수 있다. */
+	TArray<FPuzzleSpring> Springs;
 	TArray<FPuzzlePart> Parts;
 
 	bool IsInside(const FIntVector& Cell) const { return Cell.GetMin() >= 0 && (GridSize - Cell).GetMin() > 0; }
@@ -109,6 +120,9 @@ struct FPuzzleLevel
 	{
 		return bSolidCore && Cell.GetMin() > 0 && (GridSize - Cell).GetMin() > 1;
 	}
+
+	/** 그 Phase에 흐르는 샘. 없으면 null. */
+	const FPuzzleSpring* FindSpring(int32 Phase) const { return Springs.FindByPredicate([Phase](const FPuzzleSpring& Spring) { return Spring.Phase == Phase; }); }
 
 	/** 그 Phase에 부품이 놓여 있는지. */
 	bool IsActive(int32 PartIndex, int32 Phase) const
@@ -141,6 +155,8 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeLighthouse();
 	/** 여섯 번째 큐브인 천구의. 중력이 바뀌는 부품이 나온다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeCelestialGlobe();
+	/** 일곱 번째 큐브인 정원. 물이 처음 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeGarden();
 
 private:
 	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);
@@ -165,6 +181,7 @@ struct FPuzzleState
 enum class EPuzzleEventType : uint8
 {
 	PartFell,
+	PartSwept,	// 물에 떠밀렸다.
 	PartAssembled,
 	PhaseCompleted
 };

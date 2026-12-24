@@ -212,3 +212,106 @@ for name, code in LIGHTS.items():
     lib.recompile_material(m)
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made ' + name)
+
+# 여러 핀을 받는 코드 하나로 이루어진 재질을 만든다. sources는 핀 이름별 (노드 종류, 속성)이고, 만든 코드 노드와 재질을 돌려준다.
+NOISE = METAL[:METAL.index('float3 Grain')]
+
+
+def make_coded(name, code, output, sources):
+    m = tools.create_asset(name, '/Game/Materials', U.Material, U.MaterialFactoryNew())
+    pins = []
+    for pin_name in sources:
+        pin = U.CustomInput()
+        pin.set_editor_property('input_name', pin_name)
+        pins.append(pin)
+    shape = lib.create_material_expression(m, U.MaterialExpressionCustom, -500, 0)
+    for key, value in dict(code=code, description=name, output_type=output, inputs=pins).items():
+        shape.set_editor_property(key, value)
+    for pin_name, (kind, values) in sources.items():
+        n = lib.create_material_expression(m, getattr(U, 'MaterialExpression' + kind), -900, 0)
+        for key, value in values.items():
+            n.set_editor_property(key, value)
+        if kind == 'VectorParameter':
+            rgb = lib.create_material_expression(m, U.MaterialExpressionComponentMask, -700, 0)
+            for key, value in dict(r=True, g=True, b=True, a=False).items():
+                rgb.set_editor_property(key, value)
+            lib.connect_material_expressions(n, '', rgb, '')
+            n = rgb
+        if not lib.connect_material_expressions(n, '', shape, pin_name):
+            U.log_error('link failed %s.%s' % (name, pin_name))
+    return m, shape
+
+
+def mask(m, source, **channels):
+    n = lib.create_material_expression(m, U.MaterialExpressionComponentMask, -250, 0)
+    for key in 'rgba':
+        n.set_editor_property(key, channels.get(key, False))
+    lib.connect_material_expressions(source, '', n, '')
+    return n
+
+
+# 흐르는 물(SM_Water). U가 흐르는 방향, V가 폭이다. Along은 토막이 시작하는 거리, Span은 토막의 길이(칸)라서 무늬가 다음 토막으로 이어진다. Fill까지만 보인다.
+WATER = NOISE + '''
+float X = Along + UV.x * Span;
+float A = Noise.At(float3(X * 1.6 - Time * 3.6, UV.y * 9.0, Time * 0.6));
+float B = Noise.At(float3(X * 3.2 - Time * 6.5, UV.y * 26.0, 3.0 + Time));
+float Side = abs(UV.y * 2.0 - 1.0);
+float Edge = smoothstep(0.78, 1.0, Side + (A - 0.5) * 0.16);
+float Streak = smoothstep(0.54, 0.8, A * 0.5 + B * 0.5);
+float Seen = 1.0 - smoothstep(Fill - 0.14, Fill, UV.x + (B - 0.5) * 0.24 * step(Fill, 1.0));
+float Front = step(Fill, 1.0) * smoothstep(Fill - 0.4, Fill, UV.x);
+float Foam = saturate(Streak * 0.75 + Edge * 0.55 + Front * 0.6);
+float3 Light = Color * (0.35 + 0.55 * A) + Foam * float3(0.5, 0.64, 0.66);
+return float4(Light, saturate(0.26 + 0.12 * A + 0.42 * Foam) * Seen * Fade);
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Water'):
+    m, shape = make_coded('M_Water', WATER, U.CustomMaterialOutputType.CMOT_FLOAT4, dict(
+        UV=('TextureCoordinate', {}), Time=('Time', {}),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(.12, .62, .7, 1))),
+        Along=('ScalarParameter', dict(parameter_name='Along', default_value=0)),
+        Span=('ScalarParameter', dict(parameter_name='Span', default_value=1)),
+        Fill=('ScalarParameter', dict(parameter_name='Fill', default_value=2)),
+        Fade=('ScalarParameter', dict(parameter_name='Fade', default_value=1))))
+    m.set_editor_property('blend_mode', U.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property('used_with_spline_meshes', True)
+    lib.connect_material_property(mask(m, shape, r=True, g=True, b=True), '', U.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.connect_material_property(mask(m, shape, a=True), '', U.MaterialProperty.MP_OPACITY)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Water')
+
+# 자연을 담은 큐브의 몸통. M_Metal과 똑같이 쓰는 돌이고, Moss를 0에서 1로 올리면 이끼가 번진다.
+STONE = NOISE + '''
+float3 P = (Position + 50.0 + Offset * 100.0) * 0.01;
+float Spread = Noise.At(P * 1.7 + 3.0) * 0.55 + Noise.At(P * 5.0) * 0.28 + Noise.At(P * 15.0) * 0.17;
+float Green = smoothstep(0.0, 0.1, Spread - lerp(0.78, 0.36, Moss)) * step(0.001, Moss);
+float Tone = 1.0 + 0.55 * (Noise.At(P * 4.0) - 0.5) + 0.4 * (Noise.At(P * 24.0) - 0.5) + 0.3 * (Noise.At(P * 70.0) - 0.5);
+float3 Leaf = MossColor * (0.45 + 1.1 * Noise.At(P * 60.0)) * (0.75 + 0.5 * Noise.At(P * 9.0));
+return float4(lerp(Color * Tone, Leaf, Green), Green);
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Stone'):
+    m, shape = make_coded('M_Stone', STONE, U.CustomMaterialOutputType.CMOT_FLOAT4, dict(
+        Position=('LocalPosition', {}),
+        Offset=('VectorParameter', dict(parameter_name='Offset', default_value=U.LinearColor(0, 0, 0, 0))),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(.3, .27, .22, 1))),
+        MossColor=('VectorParameter', dict(parameter_name='MossColor', default_value=U.LinearColor(.07, .16, .03, 1))),
+        Moss=('ScalarParameter', dict(parameter_name='Moss', default_value=0))))
+    P = U.MaterialProperty
+    base = mask(m, shape, r=True, g=True, b=True)
+    lib.connect_material_property(base, '', P.MP_BASE_COLOR)
+    for name, value, prop in (('Metallic', 0, P.MP_METALLIC), ('Roughness', .85, P.MP_ROUGHNESS), ('Glow', 0, None)):
+        n = lib.create_material_expression(m, U.MaterialExpressionScalarParameter, -400, 400)
+        n.set_editor_property('parameter_name', name)
+        n.set_editor_property('default_value', value)
+        if prop:
+            lib.connect_material_property(n, '', prop)
+        else:
+            glow = lib.create_material_expression(m, U.MaterialExpressionMultiply, -150, 400)
+            lib.connect_material_expressions(base, '', glow, 'A')
+            lib.connect_material_expressions(n, '', glow, 'B')
+            lib.connect_material_property(glow, '', P.MP_EMISSIVE_COLOR)
+    m.set_editor_property('used_with_nanite', True)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Stone')

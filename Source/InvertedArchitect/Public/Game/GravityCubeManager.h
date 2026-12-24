@@ -14,6 +14,7 @@ class UPointLightComponent;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UWaterStreamComponent;
 
 /** 부품이 나온 뒤에야 열리는 구멍의 철문과 자물쇠. */
 USTRUCT()
@@ -213,6 +214,8 @@ private:
 	FLinearColor GetPartColor(int32 PartIndex) const;
 	void AddTrail(int32 PartIndex);
 	void UpdateTrails(float DeltaSeconds);
+	/** 화면에 보이는 자세와 부품에 맞춰 물을 흘린다. */
+	void UpdateWater(float DeltaSeconds);
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color, const FPuzzleFinish& Finish);
 	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
@@ -247,6 +250,8 @@ private:
 	TArray<FPuzzleEvent> Events;
 	int32 NextEvent = 0;
 	TArray<FPuzzleEvent> FallingNow;
+	/** FallingNow가 떨어지는 대신 물에 떠밀리는 중인지. */
+	bool bSweeping = false;
 
 	/** 화면에 보이는 자세와 부품 위치 (칸 단위). */
 	FQuat CubeRotation = FQuat::Identity;
@@ -355,6 +360,13 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> CoreMeshes;
 
+	/** 돌로 된 몸통에 이끼가 번진 정도. */
+	float Moss = 0;
+
+	/** 샘이 없는 큐브에서는 비어 있다. */
+	UPROPERTY()
+	TObjectPtr<UWaterStreamComponent> Water;
+
 	/** FPuzzleLevel::Bumps와 같은 순서. */
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BumpMeshes;
@@ -423,9 +435,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> GlassMaterial;
 
-	/** 몸통의 나무. */
+	/** 몸통의 금속. */
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> MetalMaterial;
+
+	/** 몸통의 돌. 자연을 담은 큐브에 쓴다. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> StoneMaterial;
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> TurnSound;

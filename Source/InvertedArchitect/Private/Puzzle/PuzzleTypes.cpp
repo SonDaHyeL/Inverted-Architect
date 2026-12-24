@@ -195,3 +195,29 @@ FPuzzleLevel FPuzzleLevel::MakeCelestialGlobe()
 	Level.AddPart(TEXT("Archer"), EPuzzleGravity::Biased, {3, 0, 2}, FIntVector(2, 2, 1), 3);
 	return Level;
 }
+
+FPuzzleLevel FPuzzleLevel::MakeGarden()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{2, 0, 4}, 0}, {{3, 0, 0}, 0},
+		{{2, 3, 4}, 1}, {{2, 4, 0}, 1}, {{1, 0, 4}, 1}, {{2, 2, 0}, 1, TEXT("Tulip")},
+		{{0, 1, 4}, 2}, {{4, 3, 2}, 2},
+		{{2, 4, 0}, 3}, {{0, 1, 2}, 3}, {{3, 4, 3}, 3}, {{0, 0, 2}, 3}, {{2, 4, 2}, 3, TEXT("Chrysalis")}
+	};
+	Level.Springs = {
+		{{2, 0, 3}, EPuzzleDir::NegZ, 0},
+		{{2, 3, 0}, EPuzzleDir::NegY, 1},
+		{{2, 1, 0}, EPuzzleDir::NegX, 2},
+		{{2, 4, 1}, EPuzzleDir::PosZ, 3}
+	};
+	Level.AddPart(TEXT("Seed"), EPuzzleGravity::Normal, {2, 4, 0}, FIntVector(2, 1, 2), 0);
+	Level.AddPart(TEXT("Mushroom"), EPuzzleGravity::Normal, {2, 1, 0}, FIntVector(2, 2, 1), 1);
+	Level.AddPart(TEXT("Tulip"), EPuzzleGravity::Biased, {3, 4, 0}, FIntVector(2, 2, 3), 1);
+	Level.AddPart(TEXT("Fern"), EPuzzleGravity::Biased, {0, 1, 0}, FIntVector(3, 2, 2), 2);
+	Level.AddPart(TEXT("Sunflower"), EPuzzleGravity::Normal, {1, 1, 0}, FIntVector(2, 3, 2), 2, 3);	// 3단계의 받침이 4단계의 부품이 된다.
+	Level.AddPart(TEXT("Chrysalis"), EPuzzleGravity::Biased, {0, 3, 0}, FIntVector(1, 2, 2), 3);
+	return Level;
+}

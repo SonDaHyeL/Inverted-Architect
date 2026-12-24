@@ -32,7 +32,7 @@ void UCubeCaseComponent::SetStanding(const FVector& Front, const FVector& Up)
 	LocalStanding = FRotationMatrix::MakeFromXZ(Front, Up).ToQuat();
 }
 
-void UCubeCaseComponent::AddPiece(int32 Step, const TCHAR* Mesh, const FTransform& Transform, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood, USceneComponent* Parent)
+UStaticMeshComponent* UCubeCaseComponent::AddPiece(int32 Step, const TCHAR* Mesh, const FTransform& Transform, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood, USceneComponent* Parent)
 {
 	FTransform Scaled = Transform;
 	Scaled.SetScale3D(FVector(MeshScale));
@@ -42,6 +42,7 @@ void UCubeCaseComponent::AddPiece(int32 Step, const TCHAR* Mesh, const FTransfor
 	Piece.Location = Transform.GetLocation();
 	Piece.From = From;
 	Piece.Step = Step;
+	return Piece.Mesh;
 }
 
 UStaticMeshComponent* UCubeCaseComponent::AddProp(const TCHAR* Mesh, const FLinearColor& Color, const FPuzzleFinish& Finish)
