@@ -6,12 +6,22 @@
 #include "Game/ClockCaseComponent.h"
 #include "Game/ClockworkBirdComponent.h"
 #include "Game/ClockworkComponent.h"
+#include "Game/GardenCaseComponent.h"
+#include "Game/GardenComponent.h"
+#include "Game/GreatTreeCaseComponent.h"
+#include "Game/GreatTreeComponent.h"
 #include "Game/LighthouseCaseComponent.h"
 #include "Game/LighthouseComponent.h"
 #include "Game/MusicBoxCaseComponent.h"
 #include "Game/MusicBoxComponent.h"
+#include "Game/PondCaseComponent.h"
+#include "Game/PondComponent.h"
 #include "Game/SteamTrainCaseComponent.h"
 #include "Game/SteamTrainComponent.h"
+#include "Game/WaterfallIslandCaseComponent.h"
+#include "Game/WaterfallIslandComponent.h"
+#include "Game/WatermillCaseComponent.h"
+#include "Game/WatermillComponent.h"
 
 #define LOCTEXT_NAMESPACE "PuzzleCube"
 
@@ -86,6 +96,61 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("GlobeGoal4", "파란 화살을 끼우면 달이 파란 부품으로 바뀌고 디딤돌이 솟습니다. 바뀐 달을 마지막으로 넣으세요")
 			},
 			FLinearColor(0.1f, 0.17f, 0.36f), FLinearColor(0.16f, 0.26f, 0.52f)	// 밤하늘빛 강철
+		},
+		{
+			TEXT("Garden"), LOCTEXT("Garden", "정원"), FPuzzleLevel::MakeGarden(),
+			UGardenComponent::StaticClass(), UGardenCaseComponent::StaticClass(),
+			{
+				LOCTEXT("GardenGoal1", "샘물은 아래로 떨어지다가 막히면 화살표 쪽으로 꺾입니다. 노란 씨앗을 물에 떠밀려 보내 넣으세요"),
+				LOCTEXT("GardenGoal2", "파란 부품은 물에 떠밀리지 않습니다. 튤립으로 차단기를 내리고, 버섯은 물에 맡기세요"),
+				LOCTEXT("GardenGoal3", "고사리가 물을 막고 있습니다. 비켜나면 해바라기가 떠밀려 고사리의 받침이 됩니다"),
+				LOCTEXT("GardenGoal4", "해바라기를 번데기의 받침으로 쓰세요. 번데기를 끼우면 해바라기의 구멍이 열립니다")
+			},
+			FLinearColor(0.12f, 0.1f, 0.078f), FLinearColor(0.2f, 0.17f, 0.12f), true	// 이끼 낀 돌
+		},
+		{
+			TEXT("Watermill"), LOCTEXT("Watermill", "물레방아"), FPuzzleLevel::MakeWatermill(),
+			UWatermillComponent::StaticClass(), UWatermillCaseComponent::StaticClass(),
+			{
+				LOCTEXT("WatermillGoal1", "샘이 수문으로 막혀 있습니다. 파란 제비를 끼우면 열리고, 노란 개구리가 그 물에 떠밀려 갑니다"),
+				LOCTEXT("WatermillGoal2", "파란 블록은 받침입니다. 오리가 물에 떠밀려 걸릴 자리로 옮겨 두세요"),
+				LOCTEXT("WatermillGoal3", "노란 블록은 물에 떠밀립니다. 물을 이용해 밀 이삭의 받침으로 보내세요"),
+				LOCTEXT("WatermillGoal4", "바람개비를 끼우면 수문과 차단기가 함께 열립니다. 그다음 물레바퀴를 물에 맡기세요")
+			},
+			FLinearColor(0.13f, 0.1f, 0.07f), FLinearColor(0.22f, 0.17f, 0.1f), true	// 누런 돌
+		},
+		{
+			TEXT("Pond"), LOCTEXT("Pond", "연못"), FPuzzleLevel::MakePond(),
+			UPondComponent::StaticClass(), UPondCaseComponent::StaticClass(),
+			{
+				LOCTEXT("PondGoal1", "파란 블록은 물을 막는 둑이 됩니다. 물길을 돌려 연잎을 떠밀어 보내세요"),
+				LOCTEXT("PondGoal2", "부들도 멈춘 자리에서 물을 막습니다. 달팽이와 부들을 같은 색 구멍에 각각 넣으세요"),
+				LOCTEXT("PondGoal3", "파란 블록으로 다시 둑을 쌓아 물길을 꺾으세요. 잉어가 그 물을 탑니다"),
+				LOCTEXT("PondGoal4", "잠자리를 끼우면 차단기가 내려갑니다. 연꽃은 마지막에 물을 타고 갑니다")
+			},
+			FLinearColor(0.07f, 0.095f, 0.095f), FLinearColor(0.12f, 0.17f, 0.165f), true	// 푸른 돌
+		},
+		{
+			TEXT("GreatTree"), LOCTEXT("GreatTree", "큰 나무"), FPuzzleLevel::MakeGreatTree(),
+			UGreatTreeComponent::StaticClass(), UGreatTreeCaseComponent::StaticClass(),
+			{
+				LOCTEXT("GreatTreeGoal1", "새싹은 물이 닿으면 덤불로 자라 부품을 받쳐 줍니다. 도토리가 걸릴 자리에 물을 주세요"),
+				LOCTEXT("GreatTreeGoal2", "덤불은 한번 자라면 물이 떠나도 그대로입니다. 새잎과 무당벌레를 같은 색 구멍에 각각 넣으세요"),
+				LOCTEXT("GreatTreeGoal3", "노란 블록과 덤불이 모두 받침이 됩니다. 딱따구리가 걸릴 자리를 만드세요"),
+				LOCTEXT("GreatTreeGoal4", "새싹이 자라면 물길도 바뀝니다. 꽃망울을 끼우면 열매의 구멍이 열립니다")
+			},
+			FLinearColor(0.12f, 0.085f, 0.055f), FLinearColor(0.2f, 0.14f, 0.085f), true	// 나무껍질 빛의 돌
+		},
+		{
+			TEXT("WaterfallIsland"), LOCTEXT("WaterfallIsland", "폭포섬"), FPuzzleLevel::MakeWaterfallIsland(),
+			UWaterfallIslandComponent::StaticClass(), UWaterfallIslandCaseComponent::StaticClass(),
+			{
+				LOCTEXT("WaterfallIslandGoal1", "소라를 끼워 수문을 여세요. 게가 물에 떠밀려 제 구멍으로 갑니다"),
+				LOCTEXT("WaterfallIslandGoal2", "새싹에 물을 주어 덤불을 키우고, 파란 블록도 받침으로 쓰세요"),
+				LOCTEXT("WaterfallIslandGoal3", "노란 블록을 물에 떠밀려 보내 갈매기의 받침으로 쓰세요"),
+				LOCTEXT("WaterfallIslandGoal4", "히비스커스가 수문을 엽니다. 그 물로 덤불을 키워 야자의 받침을 만드세요")
+			},
+			FLinearColor(0.13f, 0.095f, 0.075f), FLinearColor(0.23f, 0.17f, 0.125f), true	// 붉은 바위
 		}
 	};
 	return Cubes;

@@ -1,7 +1,7 @@
 // 오르골 큐브의 소리를 합성한다: node Tools/make_box_music.js <출력 폴더>
 // 세 박자 왈츠이다. 여섯 겹은 길이와 박자가 같다. 박자를 바꾸면 MusicBoxComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 100, BARS = 16, beat = 60 / BPM;
-const { R, hz, tone, click, room, save, track } = require('./sound.js')(process.argv[2], beat, BARS * 3), N = track().length;
+const { R, hz, tone, click, room, save, track, metronome } = require('./sound.js')(process.argv[2], beat, BARS * 3), N = track().length;
 
 // 마디마다 [베이스, 화음]: G Em C D / G Bm C D / Em Bm C G / Am D7 G D
 const chords = [
@@ -73,3 +73,5 @@ save('S_Box_Melody', room(a, 0.6), 0.29);
 a = new Float64Array(R * 5);
 [67, 71, 74, 79, 83, 86, 91, 95, 98].forEach((m, i) => tone(a, i * 0.13, hz(m), 0.55 + i * 0.05, pluck, 3.2));
 save('S_Box_Chime', a, 0.42);
+
+metronome('S_Box_Metronome', 3);

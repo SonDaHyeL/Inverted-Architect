@@ -14,6 +14,7 @@ namespace
 	constexpr float RevealSeconds = 0.6f;
 	constexpr float FadeInSpeed = 2.5f;
 	constexpr float FadeOutSpeed = 6.f;
+	constexpr float MetronomeLoudness = 0.4f;	// 메트로놈은 귀 기울이면 들릴 만큼만
 }
 
 const FLinearColor UCubeDeviceComponent::Metal(0.6f, 0.33f, 0.1f);
@@ -48,6 +49,7 @@ void UCubeDeviceComponent::LoadAssets(const TCHAR* Prefix, TConstArrayView<FCube
 		Layers.Add(FindSound(Info.Sound));
 	}
 	ChimeSound = FindSound(TEXT("Chime"));
+	MetronomeSound = FindSound(TEXT("Metronome"));
 	Mechanisms.SetNum(Infos.Num());
 }
 
@@ -107,10 +109,28 @@ void UCubeDeviceComponent::SetAwake(int32 Mechanism, bool bAwake)
 	}
 }
 
+void UCubeDeviceComponent::StartClock()
+{
+	ClockStart = FPlatformTime::Seconds();
+	if (!Metronome)
+	{
+		UGameplayStatics::PrimeSound(ChimeSound);
+		Metronome = UGameplayStatics::CreateSound2D(this, MetronomeSound, 1.f, 1.f, 0.f, nullptr, false, false);
+		if (Metronome)
+		{
+			Metronome->SetVolumeMultiplier(0.f);
+		}
+	}
+	if (Metronome)
+	{
+		Metronome->Play();
+	}
+}
+
 void UCubeDeviceComponent::StartMusic()
 {
 	bPlaying = true;
-	MusicStart = FPlatformTime::Seconds();
+	StartClock();	// 같은 프레임에 함께 틀어야 메트로놈과 음악이 어긋나지 않는다.
 	if (Voices.IsEmpty())
 	{
 		for (USoundBase* Layer : Layers)
@@ -144,18 +164,22 @@ void UCubeDeviceComponent::StopMusic()
 void UCubeDeviceComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
 	StopMusic();
+	if (Metronome)
+	{
+		Metronome->Stop();
+	}
 	Super::EndPlay(Reason);
 }
 
 double UCubeDeviceComponent::GetBeat() const
 {
-	return bPlaying ? (FPlatformTime::Seconds() - MusicStart) / SecondsPerBeat : 0;
+	return ClockStart > 0 ? (FPlatformTime::Seconds() - ClockStart) / SecondsPerBeat : 0;
 }
 
-float UCubeDeviceComponent::GetSecondsToBeat(float MinSeconds) const
+float UCubeDeviceComponent::GetSecondsToBeat(float MinSeconds, double Step) const
 {
-	const double Earliest = GetBeat() + MinSeconds / SecondsPerBeat;
-	return MinSeconds + (FMath::CeilToDouble(Earliest) - Earliest) * SecondsPerBeat;
+	const double Earliest = (GetBeat() + MinSeconds / SecondsPerBeat) / Step;
+	return MinSeconds + (FMath::CeilToDouble(Earliest) - Earliest) * Step * SecondsPerBeat;
 }
 
 void UCubeDeviceComponent::SetFinale(float NewWind, float NewGold)
@@ -177,6 +201,11 @@ void UCubeDeviceComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
+	if (ClockStart == 0)
+	{
+		StartClock();
+	}
+	int32 NumAwake = 0;
 	bool bAnyAwake = false;
 	const double Beat = GetBeat();
 	for (int32 Index = 0; Index < Mechanisms.Num(); ++Index)
@@ -187,6 +216,7 @@ void UCubeDeviceComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 			continue;
 		}
 		const float Goal = Mechanism.bAwake ? 1.f : 0.f;
+		NumAwake += Mechanism.bAwake;
 		const bool bWasShown = Mechanism.Reveal > 0;
 		Mechanism.Reveal = FMath::FInterpConstantTo(Mechanism.Reveal, Goal, DeltaTime, 1.f / RevealSeconds);
 		const bool bShown = Mechanism.Reveal > 0;
@@ -214,6 +244,11 @@ void UCubeDeviceComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 		{
 			CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetScalarParameterValue(TEXT("Glow"), MetalFinish.Glow + 0.12f * Gold + 1.5f * Left);
 		}
+	}
+	if (Metronome)
+	{
+		const float Target = bTicking ? MetronomeLoudness * Volume * (1.f - static_cast<float>(NumAwake) / Mechanisms.Num()) : 0.f;
+		Metronome->SetVolumeMultiplier(FMath::FInterpTo(Metronome->VolumeMultiplier, Target, DeltaTime, FadeInSpeed));
 	}
 	if (bPlaying && !bAnyAwake)
 	{

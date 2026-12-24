@@ -7,6 +7,7 @@
 #include "Game/CubeCaseComponent.h"
 #include "Game/CubeDeviceComponent.h"
 #include "Game/PuzzleCube.h"
+#include "Game/WaterStreamComponent.h"
 #include "Game/WorkshopSet.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -22,7 +23,12 @@ namespace
 	constexpr float TurnSeconds = 0.75f;
 	constexpr float RestoreSeconds = 0.45f;
 	constexpr float AssemblePause = 0.25f;
+	constexpr float MinHurry = 0.6f;		// 박자에 맞추느라 서둘러도 원래 시간의 이만큼은 걸린다.
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
+	constexpr float SweepSpeed = 6.f;		// 물에 떠밀리는 빠르기 (칸/초)
+	constexpr float SweepStart = 0.3f;		// 그 빠르기가 될 때까지의 시간
+	constexpr float SeedPause = 0.35f;		// 물이 닿은 씨앗이 자라는 동안 기다리는 시간
+	constexpr float MossSpeed = 0.25f;		// 이끼가 1초에 번지는 정도
 	constexpr float ClearSwayDegrees = 32.f;	// 완성품이 좌우로 도는 폭
 	constexpr float ClearSwaySpeed = 0.35f;
 	constexpr float AppearSeconds = 0.25f;
@@ -70,12 +76,16 @@ namespace
 	const FLinearColor CageBrass(0.75f, 0.42f, 0.12f);
 	const FLinearColor Steel(0.42f, 0.42f, 0.45f);
 	const FLinearColor BumpColor(0.62f, 0.62f, 0.64f);
+	const FLinearColor SeedColor(0.28f, 0.75f, 0.12f);
+	const FLinearColor StoneBumpColor(0.36f, 0.31f, 0.24f);
 	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 
 	const FPuzzleFinish NormalFinish{0.9f, 0.3f, 0.12f};
 	const FPuzzleFinish BiasedFinish{0.7f, 0.22f, 0.25f};
 	const FPuzzleFinish LightFinish{0.f, 0.35f, 2.2f};	// 혜성처럼 빛으로 된 부품
 	const FPuzzleFinish CoreFinish{0.85f, 0.42f, 0.03f};
+	const FPuzzleFinish SeedFinish{0.f, 0.65f, 0.08f};
+	const FPuzzleFinish StoneFinish{0.f, 0.85f, 0.03f};
 	const FPuzzleFinish BumpFinish{0.85f, 0.38f, 0.02f};
 	const FPuzzleFinish StepFinish{0.85f, 0.38f, 0.12f};
 	const FPuzzleFinish GateFinish{0.6f, 0.35f, 0.35f};
@@ -112,6 +122,12 @@ namespace
 		}
 		const double Step = FMath::Min(Angle * (1.0 - FMath::Exp(-DragFollowSpeed * DeltaSeconds)), FMath::DegreesToRadians(DragMaxDegrees) * DeltaSeconds);
 		return FQuat::Slerp(Current, Goal, Step / Angle);
+	}
+
+	/** 물에 떠밀린 거리. 처음에는 천천히 움직인다. */
+	float SweepDistance(float Time)
+	{
+		return Time < SweepStart ? 0.5f * SweepSpeed * Time * Time / SweepStart : SweepSpeed * (Time - 0.5f * SweepStart);
 	}
 
 	FVector DirVector(EPuzzleDir Dir)
@@ -159,6 +175,10 @@ AGravityCubeManager::AGravityCubeManager()
 	GlowMaterial = GlowFinder.Object;
 	GateMesh = GateFinder.Object;
 	OutlineMesh = OutlineFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HedgeFinder(TEXT("/Game/Meshes/SM_Hedge.SM_Hedge"));
+	HedgeMesh = HedgeFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SeedFinder(TEXT("/Game/Meshes/SM_Seedling.SM_Seedling"));
+	SeedMesh = SeedFinder.Object;
 	HatchDoorMesh = HatchDoorFinder.Object;
 	PadlockMesh = PadlockFinder.Object;
 	LockBandMesh = LockBandFinder.Object;
@@ -166,6 +186,8 @@ AGravityCubeManager::AGravityCubeManager()
 	SurfaceMaterial = SurfaceFinder.Object;
 	GlassMaterial = GlassFinder.Object;
 	MetalMaterial = MetalFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> StoneFinder(TEXT("/Game/Materials/M_Stone.M_Stone"));
+	StoneMaterial = StoneFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> TurnFinder(TEXT("/Game/Audio/S_Turn.S_Turn"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> BiasFinder(TEXT("/Game/Audio/S_Bias.S_Bias"));
@@ -194,6 +216,10 @@ void AGravityCubeManager::BeginPlay()
 	Device->SetupAttachment(CubeRoot);
 	Device->RegisterComponent();
 	Device->SetVolume(Volume);
+	for (USoundBase* Sound : {TurnSound, BiasSound, LandSound, LockSound, NoteSound})
+	{
+		UGameplayStatics::PrimeSound(Sound);	// 처음 날 때 읽어 오느라 박자에 늦지 않게 한다.
+	}
 	Case = NewObject<UCubeCaseComponent>(this, Cube.Case);
 	Case->SetupAttachment(CubeRoot);
 	Case->RegisterComponent();
@@ -223,20 +249,57 @@ void AGravityCubeManager::BeginPlay()
 		const FPuzzlePart* Key = Bump.GetKey().IsNone() ? nullptr : Level.Parts.FindByPredicate([&Bump](const FPuzzlePart& Part) { return Part.Id == Bump.GetKey(); });
 		const bool bStep = !Bump.RaisedBy.IsNone();
 		const FVector Location = CellToLocal(FVector(Bump.Cell));
-		const FLinearColor Color = Key ? GravityColor(Key->Gravity) : BumpColor;
-		if (Key && !bStep)
+		const FLinearColor PlainColor = Cube.bStone ? StoneBumpColor : BumpColor;
+		const FLinearColor Color = Key ? GravityColor(Key->Gravity) : PlainColor;
+		if (Bump.bSeed)
+		{
+			// 물이 닿으면 잎이 무성한 덤불이 된다.
+			BumpMeshes.Add(AddMesh(HedgeMesh, CubeRoot, Location, FVector(CellSize * 0.9f), SeedColor * 0.4f, SeedFinish));
+		}
+		else if (Key && !bStep)
 		{
 			BumpMeshes.Add(AddMesh(GateMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Color, GateFinish));
 		}
 		else
 		{
 			const FTransform Transform(FQuat::Identity, Location, FVector(CellSize * 0.9 / 100));
-			BumpMeshes.Add(PuzzleVisuals::AddMesh(BlockMesh, CubeRoot, Transform, MetalMaterial, bStep ? FMath::Lerp(BumpColor, Color, 0.45f) : Color, bStep ? StepFinish : BumpFinish));
+			BumpMeshes.Add(PuzzleVisuals::AddMesh(BlockMesh, CubeRoot, Transform, Cube.bStone ? StoneMaterial : MetalMaterial, bStep ? FMath::Lerp(PlainColor, Color, 0.45f) : Color, bStep ? StepFinish : Cube.bStone ? StoneFinish : BumpFinish));
 		}
-		BumpHeights.Add(bStep ? 0.f : 1.f);
-		StepOutlines.Add(bStep ? AddMesh(OutlineMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Color, GateFinish) : nullptr);
+		BumpHeights.Add(bStep || Bump.bSeed ? 0.f : 1.f);
+		StepOutlines.Add(bStep || Bump.bSeed ? AddMesh(OutlineMesh, CubeRoot, Location, FVector(CellSize * 0.9f), Bump.bSeed ? SeedColor : Color, GateFinish) : nullptr);
+		if (Bump.bSeed)
+		{
+			// 자랄 자리에는 새싹을 심어 둔다. 몸통 쪽이 뿌리이다.
+			FVector Out = FVector::UpVector;
+			for (const EPuzzleDir Dir : AllPuzzleDirs)
+			{
+				if (Level.IsCore(Bump.Cell - PuzzleDirToVector(Dir)))
+				{
+					Out = DirVector(Dir);
+				}
+			}
+			const FTransform Transform(FPuzzleOrientation::Align(FVector::UpVector, Out), Out * CellSize * -0.55);
+			UStaticMeshComponent* Seedling = PuzzleVisuals::AddMesh(SeedMesh, StepOutlines.Last(), FTransform::Identity, SurfaceMaterial, SeedColor * 0.6f, SeedFinish);
+			Seedling->SetUsingAbsoluteScale(true);
+			Seedling->SetRelativeLocationAndRotation(Transform.GetLocation() / (CellSize * 0.9 / 100), Transform.GetRotation());
+		}
 	}
 	BuildCore();
+	if (!Level.Springs.IsEmpty())
+	{
+		Water = NewObject<UWaterStreamComponent>(this);
+		Water->SetupAttachment(CubeRoot);
+		Water->RegisterComponent();
+		Water->Build(Level, CellSize);
+		for (int32 Index = 0; Index < Level.Springs.Num(); ++Index)
+		{
+			if (const FPuzzlePart* Key = Level.Parts.FindByPredicate([&](const FPuzzlePart& Part) { return Part.Id == Level.Springs[Index].OpenedBy; }))
+			{
+				Water->AddGate(Index, GravityColor(Key->GetSlotGravity()));
+			}
+		}
+		Water->SetVolume(Volume);
+	}
 
 	// 바닥 표시는 공방에 고정되고, 편향 표시는 큐브와 함께 돈다.
 	// 크기와 자리는 UpdateMarks가 큐브의 자세에 맞춘다.
@@ -343,6 +406,8 @@ void AGravityCubeManager::BeginPlay()
 	}
 	JoltTime = -1000;
 	ShownAssembled = State.Assembled;
+	ShownGrown = State.Grown;
+	GrowingSeed = INDEX_NONE;
 	ShownPhase = State.CurrentPhase;
 	CubeRotation = FPuzzleOrientation::Align(DirVector(State.FloorDir), FVector::DownVector);
 	BiasRotation = FPuzzleOrientation::Align(FVector::UpVector, DirVector(State.BiasDir));
@@ -440,6 +505,31 @@ void AGravityCubeManager::UpdateTrails(float DeltaSeconds)
 	}
 }
 
+void AGravityCubeManager::UpdateWater(float DeltaSeconds)
+{
+	if (!Water)
+	{
+		return;
+	}
+	FPuzzleState State = Session.GetState();
+	State.CurrentPhase = ShownPhase;
+	State.Assembled = ShownAssembled;
+	State.Grown = ShownGrown;
+	for (int32 Index = 0; Index < ShownCells.Num(); ++Index)
+	{
+		const FVector& Cell = ShownCells[Index];
+		// 움직이는 편향 부품은 물을 그냥 지나가고, 멈춰야 둑이 된다.
+		State.PartCells[Index] = Landed[Index] ? FIntVector(FMath::RoundToInt32(Cell.X), FMath::RoundToInt32(Cell.Y), FMath::RoundToInt32(Cell.Z)) : FIntVector(-1);
+	}
+	// 바닥 면이 아래를 볼 때만 흐르고, 기울이면 잦아든다.
+	const double Tilt = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-CubeRotation.RotateVector(DirVector(State.FloorDir)).Z, -1.0, 1.0)));
+	const bool bFlows = ShownPhase < Session.GetLevel().NumPhases;
+	const FPuzzleSpring* Spring = Session.GetLevel().FindSpring(ShownPhase);
+	Water->ShowSpring(ShownPhase, bFlows ? (ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.f, 1.f) : 1.f) : 0.f, !Spring || Session.GetLevel().IsOpen(*Spring, ShownAssembled), DeltaSeconds);
+	Water->Flow(bFlows ? FPuzzleSolver::FindWater(Session.GetLevel(), State) : TArray<FIntVector>(), State.FloorDir, 1.0 - FMath::SmoothStep(6.0, 24.0, Tilt), DeltaSeconds);
+	Device->SetWetCells(Water->GetWetCells());
+}
+
 void AGravityCubeManager::AddHatch(int32 PartIndex)
 {
 	const FPuzzlePart& Part = Session.GetLevel().Parts[PartIndex];
@@ -509,8 +599,8 @@ UStaticMesh* AGravityCubeManager::GetPartMesh(const FPuzzlePart& Part) const
 UStaticMeshComponent* AGravityCubeManager::AddCoreBlock(const FIntVector& Cell)
 {
 	const FTransform Transform(FQuat::Identity, CellToLocal(FVector(Cell)), FVector(CellSize * 0.995 / 100));
-	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(CoreMesh, CubeRoot, Transform, MetalMaterial, GetCube().Color, CoreFinish);
-	// 솔질 결이 옆 칸으로 이어지게 한다.
+	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(CoreMesh, CubeRoot, Transform, GetCube().bStone ? StoneMaterial : MetalMaterial, GetCube().Color, GetCube().bStone ? StoneFinish : CoreFinish);
+	// 솔질 결이나 돌의 무늬가 옆 칸으로 이어지게 한다.
 	CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Cell.X, Cell.Y, Cell.Z));
 	return Block;
 }
@@ -628,7 +718,7 @@ void AGravityCubeManager::EndDrag()
 		if (Stage == EStage::Turning)
 		{
 			TurnProgress = FMath::Min(Shown / UE_DOUBLE_HALF_PI, 1.0);
-			StageDuration = TurnSeconds * FMath::Lerp(1.f, 0.5f, TurnProgress);
+			StageDuration = FitTurnToBeat(TurnSeconds * FMath::Lerp(1.f, 0.5f, TurnProgress));
 			// 놓는 순간의 빠르기를 이어받아 멈칫하지 않게 한다.
 			TurnLaunch = FMath::Clamp(DragSpeed * StageDuration * LatchPoint / FMath::Max(UE_DOUBLE_HALF_PI - Shown, 0.01), 0.0, 3.0);
 		}
@@ -805,6 +895,8 @@ void AGravityCubeManager::StartRestore()
 	TurnDelta = FPuzzleOrientation::Align(CubeRotation.RotateVector(DirVector(State.FloorDir)).GridSnap(1.0), FVector::DownVector);
 	BiasDelta = FPuzzleOrientation::Align(BiasRotation.GetAxisZ().GridSnap(1.0), DirVector(State.BiasDir));
 	ShownAssembled = State.Assembled;
+	ShownGrown = State.Grown;
+	GrowingSeed = INDEX_NONE;
 	ShownPhase = State.CurrentPhase;
 	UpdateColors();
 	StartTurning(RestoreSeconds);
@@ -814,13 +906,49 @@ void AGravityCubeManager::StartTurning(float Duration)
 {
 	Stage = EStage::Turning;
 	bLatched = false;
+	bStageTimed = true;
 	StageTime = 0;
-	StageDuration = Duration;
+	StageDuration = FitTurnToBeat(Duration);
 	TurnProgress = 0;
 	TurnLaunch = 0;
 	TurnStart = CubeRotation;
 	BiasStart = BiasRotation;
 	CellsStart = ShownCells;
+}
+
+float AGravityCubeManager::FitToBeat(float Natural, double Step) const
+{
+	return Device->GetSecondsToBeat(FMath::Max(Natural - 0.5f * Step * Device->GetBeatSeconds(), Natural * MinHurry), Step);
+}
+
+float AGravityCubeManager::FitTurnToBeat(float Duration) const
+{
+	return FitToBeat(Duration * LatchPoint) / LatchPoint;
+}
+
+float AGravityCubeManager::GetMoveSeconds(const FPuzzleEvent& Move) const
+{
+	const float Distance = FVector(Move.To - Move.From).Size();
+	return bSweeping ? Distance / SweepSpeed + 0.5f * SweepStart : FMath::Sqrt(2.f * Distance / FallAcceleration);
+}
+
+void AGravityCubeManager::TimeStage()
+{
+	bStageTimed = true;
+	if (Stage == EStage::Pausing)
+	{
+		StageDuration = GrowingSeed != INDEX_NONE ? FitToBeat(SeedPause) : AssemblePause;
+		return;
+	}
+	// 첫 부품은 온 박자에 끼워서, 그때 시작하는 음악이 메트로놈을 그대로 이어받게 한다.
+	const bool bStartsMusic = !Device->IsMusicPlaying() && Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartAssembled;
+	StageDuration = 0;
+	for (const FPuzzleEvent& Event : FallingNow)
+	{
+		// 멀리 가는 부품이 먼저 멈추는 일은 없어서, 같은 줄의 부품끼리 겹치지 않는다.
+		FallSeconds.Add(FitToBeat(GetMoveSeconds(Event), bStartsMusic ? 1.0 : 0.5));
+		StageDuration = FMath::Max(StageDuration, FallSeconds.Last());
+	}
 }
 
 void AGravityCubeManager::FinishTurning()
@@ -833,7 +961,14 @@ void AGravityCubeManager::FinishTurning()
 void AGravityCubeManager::PlayNextEvents()
 {
 	FallingNow.Reset();
+	FallSeconds.Reset();
+	bStageTimed = false;
 	StageTime = 0;
+	if (GrowingSeed != INDEX_NONE)
+	{
+		ShownGrown[GrowingSeed] = true;
+		GrowingSeed = INDEX_NONE;
+	}
 	if (NextEvent >= Events.Num())
 	{
 		Stage = EStage::Idle;
@@ -841,26 +976,40 @@ void AGravityCubeManager::PlayNextEvents()
 	}
 
 	const FPuzzleLevel& Level = Session.GetLevel();
-	if (Events[NextEvent].Type == EPuzzleEventType::PartFell)
+	bSweeping = Events[NextEvent].Type == EPuzzleEventType::PartSwept;
+	if (bSweeping)
 	{
-		// 같은 중력으로 이어지는 낙하는 함께 보여준다.
-		const EPuzzleGravity Gravity = Level.GetGravity(Events[NextEvent].PartIndex, ShownAssembled);
-		int32 Longest = 0;
-		while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartFell
-			&& Level.GetGravity(Events[NextEvent].PartIndex, ShownAssembled) == Gravity)
+		while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartSwept)
 		{
 			const FPuzzleEvent& Event = Events[NextEvent++];
-			const FIntVector Delta = Event.To - Event.From;
-			Longest = FMath::Max(Longest, FMath::Abs(Delta.X) + FMath::Abs(Delta.Y) + FMath::Abs(Delta.Z));
 			FallingNow.Add(Event);
 			Landed[Event.PartIndex] = false;
 		}
 		Stage = EStage::Falling;
-		StageDuration = FMath::Sqrt(2.f * Longest / FallAcceleration);
+		return;
+	}
+	if (Events[NextEvent].Type == EPuzzleEventType::SeedGrown)
+	{
+		GrowingSeed = Events[NextEvent++].PartIndex;
+		Stage = EStage::Pausing;
+		return;
+	}
+	if (Events[NextEvent].Type == EPuzzleEventType::PartFell)
+	{
+		// 같은 중력으로 이어지는 낙하는 함께 보여준다.
+		const EPuzzleGravity Gravity = Level.GetGravity(Events[NextEvent].PartIndex, ShownAssembled);
+		while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartFell
+			&& Level.GetGravity(Events[NextEvent].PartIndex, ShownAssembled) == Gravity)
+		{
+			const FPuzzleEvent& Event = Events[NextEvent++];
+			FallingNow.Add(Event);
+			Landed[Event.PartIndex] = false;
+		}
+		Stage = EStage::Falling;
 		return;
 	}
 
-	while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type != EPuzzleEventType::PartFell)
+	while (Events.IsValidIndex(NextEvent) && (Events[NextEvent].Type == EPuzzleEventType::PartAssembled || Events[NextEvent].Type == EPuzzleEventType::PhaseCompleted))
 	{
 		const FPuzzleEvent& Event = Events[NextEvent++];
 		if (Event.Type == EPuzzleEventType::PartAssembled)
@@ -884,15 +1033,27 @@ void AGravityCubeManager::PlayNextEvents()
 	}
 	UpdateColors();
 	Stage = EStage::Pausing;
-	StageDuration = AssemblePause;
 }
 
 void AGravityCubeManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	StageTime += DeltaSeconds;
-	const bool bDone = StageTime >= StageDuration;
+	if ((Stage == EStage::Falling || Stage == EStage::Pausing) && !bStageTimed)
+	{
+		// 물이 닿아야 부품이 떠밀리고 씨앗이 자란다.
+		const bool bWaits = GrowingSeed != INDEX_NONE ? !Water->HasReached(Session.GetLevel().Bumps[GrowingSeed].Cell)
+			: bSweeping && FallingNow.ContainsByPredicate([this](const FPuzzleEvent& Event) { return !Water->HasReached(Event.From); });
+		if (!bWaits)
+		{
+			TimeStage();
+		}
+	}
+	else
+	{
+		StageTime += DeltaSeconds;
+	}
+	const bool bDone = bStageTimed && StageTime >= StageDuration;
 	switch (Stage)
 	{
 	case EStage::Idle:
@@ -936,13 +1097,15 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 
 	case EStage::Falling:
 	{
-		const float Distance = 0.5f * FallAcceleration * FMath::Square(StageTime);
-		for (const FPuzzleEvent& Event : FallingNow)
+		for (int32 Index = 0; Index < FallSeconds.Num(); ++Index)
 		{
+			const FPuzzleEvent& Event = FallingNow[Index];
+			const float Share = FMath::Min(StageTime / FallSeconds[Index], 1.f);
 			const FVector From(Event.From);
 			const FVector To(Event.To);
-			ShownCells[Event.PartIndex] = bDone ? To : From + (To - From).GetClampedToMaxSize(Distance);
-			if (!Landed[Event.PartIndex] && (bDone || Distance >= FVector::Dist(From, To)))
+			const double Moved = bSweeping ? SweepDistance(Share * GetMoveSeconds(Event)) / FVector::Dist(From, To) : FMath::Square(Share);
+			ShownCells[Event.PartIndex] = Share < 1.f ? FMath::Lerp(From, To, Moved) : To;
+			if (!Landed[Event.PartIndex] && Share >= 1.f)
 			{
 				Landed[Event.PartIndex] = true;
 				LandPart(Event);
@@ -969,6 +1132,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	UpdateTransforms();
 	UpdateColors();
 	UpdateTrails(DeltaSeconds);
+	UpdateWater(DeltaSeconds);
 
 	if (Stage == EStage::Idle && Pending.IsSet())
 	{
@@ -1171,6 +1335,15 @@ void AGravityCubeManager::SetVolume(float NewVolume)
 	{
 		Device->SetVolume(Volume);
 	}
+	if (Water)
+	{
+		Water->SetVolume(Volume);
+	}
+}
+
+void AGravityCubeManager::SetTicking(bool bTicking) const
+{
+	Device->SetTicking(bTicking);
 }
 
 void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Loudness, float Pitch) const
@@ -1246,6 +1419,25 @@ void AGravityCubeManager::UpdateColors()
 	{
 		SetColor(Mesh, FMath::Lerp(GetCube().Color, GetCube().ClearedColor, GoldAlpha));
 	}
+	if (GetCube().bStone)
+	{
+		// 부품을 끼울 때마다 이끼가 온몸으로 번진다.
+		int32 NumFilled = 0;
+		for (const int32 Part : SlotParts)
+		{
+			NumFilled += ShownAssembled[Part] ? 1 : 0;
+		}
+		Moss = FMath::FInterpConstantTo(Moss, 0.15f + 0.85f * NumFilled / SlotParts.Num(), GetWorld()->GetDeltaSeconds(), MossSpeed);
+		const auto SetMoss = [this](UStaticMeshComponent* Mesh) { CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetScalarParameterValue(TEXT("Moss"), Moss); };
+		for (UStaticMeshComponent* Mesh : CoreMeshes)
+		{
+			SetMoss(Mesh);
+		}
+		for (const int32 Part : SlotParts)
+		{
+			SetMoss(SlotCovers[Part]);
+		}
+	}
 	Device->SetFinale(ClearTime > 0 ? FMath::Clamp(ClearTime / GetClearFinaleTime(), 0.f, 1.f) : 0.f, GoldAlpha);
 	const EPuzzleGravity ActiveGravity = bBiasPreview ? EPuzzleGravity::Biased : EPuzzleGravity::Normal;
 	const float Pulse = 1.f + 0.35f * FMath::Sin(GetWorld()->GetTimeSeconds() * 5.0);
@@ -1292,7 +1484,7 @@ void AGravityCubeManager::UpdateColors()
 	for (int32 Index = 0; Index < BumpMeshes.Num(); ++Index)
 	{
 		const FPuzzleBump& Bump = Level.Bumps[Index];
-		bool bUp = Level.IsBumpUp(Bump, ShownPhase, ShownAssembled);
+		bool bUp = Level.IsBumpUp(Index, ShownPhase, ShownAssembled, ShownGrown);
 		if (StepOutlines[Index])
 		{
 			// 부품이 서 있는 칸에서는 비켜날 때까지 솟지 않는다.
@@ -1300,7 +1492,7 @@ void AGravityCubeManager::UpdateColors()
 			{
 				bUp &= !Level.IsActive(Part, ShownPhase) || FVector::Dist(ShownCells[Part], FVector(Bump.Cell)) > 0.9;
 			}
-			StepOutlines[Index]->SetVisibility(Bump.Phase == ShownPhase && BumpHeights[Index] < 1.f);
+			StepOutlines[Index]->SetVisibility(Bump.Phase == ShownPhase && BumpHeights[Index] < 1.f, true);
 		}
 		BumpHeights[Index] = FMath::FInterpConstantTo(BumpHeights[Index], bUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 1.f / GateSeconds);
 		BumpMeshes[Index]->SetVisibility(Level.Bumps[Index].Phase == ShownPhase && BumpHeights[Index] > 0);
@@ -1383,9 +1575,12 @@ bool AGravityCubeManager::IsSlotCovered(int32 PartIndex, const FVector& OpeningC
 	{
 		const FVector Point = OpeningCell + Step * Count;
 		const FIntVector Cell(FMath::RoundToInt32(Point.X), FMath::RoundToInt32(Point.Y), FMath::RoundToInt32(Point.Z));
-		if (Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Cell == Cell && Bump.OpenedBy.IsNone() && Level.IsBumpUp(Bump, ShownPhase, ShownAssembled); }))
+		for (int32 Index = 0; Index < Level.Bumps.Num(); ++Index)
 		{
-			return true;
+			if (Level.Bumps[Index].Cell == Cell && Level.Bumps[Index].OpenedBy.IsNone() && Level.IsBumpUp(Index, ShownPhase, ShownAssembled, ShownGrown))
+			{
+				return true;
+			}
 		}
 		for (int32 Other = 0; Other < Level.Parts.Num(); ++Other)
 		{

@@ -18,9 +18,11 @@ struct FPuzzleCube
 	TSubclassOf<UCubeCaseComponent> Case;
 	/** 단계마다 보여주는 안내. */
 	TArray<FText> Goals;
-	/** 몸통 금속의 색. 완성하면 ClearedColor로 밝아진다. */
+	/** 몸통의 색. 완성하면 ClearedColor로 밝아진다. */
 	FLinearColor Color;
 	FLinearColor ClearedColor;
+	/** 몸통이 금속 대신 이끼가 번지는 돌인지. */
+	bool bStone = false;
 };
 
 INVERTEDARCHITECT_API const TArray<FPuzzleCube>& GetPuzzleCubes();

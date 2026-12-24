@@ -14,6 +14,7 @@ class UPointLightComponent;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UWaterStreamComponent;
 
 /** 부품이 나온 뒤에야 열리는 구멍의 철문과 자물쇠. */
 USTRUCT()
@@ -117,6 +118,8 @@ public:
 	double GetPlayDistance() const;
 
 	void SetVolume(float NewVolume);
+	/** 음악이 비어 있는 동안 메트로놈을 들려줄지. */
+	void SetTicking(bool bTicking) const;
 	/** 바꾼 소리 크기를 들려준다. */
 	void PlayVolumeSample() const { PlayEffect(LockSound); }
 
@@ -164,6 +167,13 @@ private:
 	/** 지금 시범으로 기울어진 만큼의 월드 회전. */
 	FQuat GetDemoTurn() const;
 	void StartTurning(float Duration);
+	/** 보통 Natural초가 걸리는 움직임이 가장 가까운 박자에 끝나도록 고친 시간. Step은 박자의 간격이다. */
+	float FitToBeat(float Natural, double Step = 0.5) const;
+	/** 딱 걸리는 소리가 박자에 맞도록 고친 회전 시간. */
+	float FitTurnToBeat(float Duration) const;
+	/** 떨어지거나 자라거나 쉬는 시간을 정한다. 물을 기다렸다면 물이 닿은 뒤에 부른다. */
+	void TimeStage();
+	float GetMoveSeconds(const FPuzzleEvent& Move) const;
 	void PlayNextEvents();
 	void FinishTurning();
 
@@ -213,6 +223,8 @@ private:
 	FLinearColor GetPartColor(int32 PartIndex) const;
 	void AddTrail(int32 PartIndex);
 	void UpdateTrails(float DeltaSeconds);
+	/** 화면에 보이는 자세와 부품에 맞춰 물을 흘린다. */
+	void UpdateWater(float DeltaSeconds);
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color, const FPuzzleFinish& Finish);
 	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
@@ -247,6 +259,12 @@ private:
 	TArray<FPuzzleEvent> Events;
 	int32 NextEvent = 0;
 	TArray<FPuzzleEvent> FallingNow;
+	/** FallingNow의 부품마다 멈출 때까지 걸리는 시간. */
+	TArray<float> FallSeconds;
+	/** 지금 연출의 시간이 정해졌는지. 물을 기다리는 동안에는 아니다. */
+	bool bStageTimed = false;
+	/** FallingNow가 떨어지는 대신 물에 떠밀리는 중인지. */
+	bool bSweeping = false;
 
 	/** 화면에 보이는 자세와 부품 위치 (칸 단위). */
 	FQuat CubeRotation = FQuat::Identity;
@@ -258,6 +276,9 @@ private:
 	TArray<FVector> ShownCells;
 	TArray<FVector> CellsStart;
 	TArray<bool> ShownAssembled;
+	TArray<bool> ShownGrown;
+	/** 물이 닿기를 기다리는 씨앗. 없으면 INDEX_NONE. */
+	int32 GrowingSeed = INDEX_NONE;
 	int32 ShownPhase = 0;
 	float PhaseTime = 0;
 	/** 완성품이 좌우로 천천히 도는 각도. */
@@ -355,6 +376,13 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> CoreMeshes;
 
+	/** 돌로 된 몸통에 이끼가 번진 정도. */
+	float Moss = 0;
+
+	/** 샘이 없는 큐브에서는 비어 있다. */
+	UPROPERTY()
+	TObjectPtr<UWaterStreamComponent> Water;
+
 	/** FPuzzleLevel::Bumps와 같은 순서. */
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BumpMeshes;
@@ -405,6 +433,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> OutlineMesh;
 
+	/** 물을 먹고 자란 씨앗. */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HedgeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> SeedMesh;
+
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> HatchDoorMesh;
 
@@ -423,9 +458,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> GlassMaterial;
 
-	/** 몸통의 나무. */
+	/** 몸통의 금속. */
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> MetalMaterial;
+
+	/** 몸통의 돌. 자연을 담은 큐브에 쓴다. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> StoneMaterial;
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> TurnSound;

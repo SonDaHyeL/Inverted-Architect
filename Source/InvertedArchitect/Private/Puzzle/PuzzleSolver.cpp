@@ -7,6 +7,18 @@ namespace
 		return A.X * B.X + A.Y * B.Y + A.Z * B.Z;
 	}
 
+	bool HasBump(const FPuzzleLevel& Level, const FPuzzleState& State, const FIntVector& Cell)
+	{
+		for (int32 Index = 0; Index < Level.Bumps.Num(); ++Index)
+		{
+			if (Level.Bumps[Index].Cell == Cell && Level.IsBumpUp(Index, State.CurrentPhase, State.Assembled, State.Grown))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& Cell)
 	{
 		const FPuzzlePart& Moving = Level.Parts[MovingPart];
@@ -23,10 +35,27 @@ namespace
 		}
 		return !Level.IsInside(Cell)
 			|| Level.Walls.Contains(Cell)
-			|| Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Cell == Cell && Level.IsBumpUp(Bump, State.CurrentPhase, State.Assembled); });
+			|| HasBump(Level, State, Cell);
 	}
 
-	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 6개까지 겹치지 않는다. */
+	/** 물이 들어가지 못하는 칸. */
+	bool IsDry(const FPuzzleLevel& Level, const FPuzzleState& State, const FIntVector& Cell)
+	{
+		if (!Level.IsInside(Cell) || Level.IsCore(Cell) || Level.Walls.Contains(Cell) || HasBump(Level, State, Cell))
+		{
+			return true;
+		}
+		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
+		{
+			if (Level.IsActive(Index, State.CurrentPhase) && State.PartCells[Index] == Cell && Level.GetGravity(Index, State.Assembled) == EPuzzleGravity::Biased)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 6개와 씨앗 3개까지 겹치지 않는다. */
 	uint64 MakeKey(const FPuzzleLevel& Level, const FPuzzleState& State)
 	{
 		const FIntVector Size = Level.GridSize;
@@ -44,8 +73,16 @@ namespace
 			Key = Key * NumCells + (Cell.X * Size.Y + Cell.Y) * Size.Z + Cell.Z;
 			Key = Key * 2 + (State.Assembled[Index] ? 1 : 0);
 		}
+		for (int32 Index = 0; Index < Level.Bumps.Num(); ++Index)
+		{
+			if (Level.Bumps[Index].bSeed && Level.Bumps[Index].Phase == State.CurrentPhase)
+			{
+				Key = Key * 2 + (State.Grown[Index] ? 1 : 0);
+			}
+		}
 		return Key;
 	}
+
 	/** 한 종류의 부품을 모두 끝까지 떨어뜨린다. 하나라도 움직이면 true. */
 	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPuzzleGravity Gravity, TArray<FPuzzleEvent>* OutEvents)
 	{
@@ -87,9 +124,80 @@ namespace
 		return bAnyMoved;
 	}
 
+	/** 옆으로 흐르는 물에 잠긴 일반 부품을 물길을 따라 민다. 아래로 떨어질 수 있는 자리에 오면 거기서 놓아 준다. 하나라도 움직이면 true. */
+	bool SweepParts(const FPuzzleLevel& Level, FPuzzleState& State, TArray<FPuzzleEvent>* OutEvents)
+	{
+		const TArray<FIntVector> Water = FPuzzleSolver::FindWater(Level, State);
+		if (Water.IsEmpty() || !ArePerpendicular(Level.FindSpring(State.CurrentPhase)->Spout, State.FloorDir))
+		{
+			return false;
+		}
+		const FIntVector Down = PuzzleDirToVector(State.FloorDir);
+		const FIntVector Dir = PuzzleDirToVector(Level.FindSpring(State.CurrentPhase)->Spout);
+
+		bool bAnyMoved = false;
+		// 물길의 끝에서부터 밀어야 뒤따르는 부품이 앞의 빈자리까지 간다.
+		for (int32 Step = Water.Num() - 1; Step >= 0; --Step)
+		{
+			int32 Index = 0;
+			while (Index < Level.Parts.Num() && (State.PartCells[Index] != Water[Step] || !Level.IsActive(Index, State.CurrentPhase)))
+			{
+				++Index;
+			}
+			if (Index == Level.Parts.Num())
+			{
+				continue;
+			}
+			const FIntVector From = Water[Step];
+			FIntVector To = From;
+			while (Water.Contains(To) && IsDry(Level, State, To + Down) && IsBlocked(Level, State, Index, To + Down) && !IsBlocked(Level, State, Index, To + Dir))
+			{
+				To += Dir;
+			}
+			if (To != From)
+			{
+				State.PartCells[Index] = To;
+				bAnyMoved = true;
+				if (OutEvents)
+				{
+					OutEvents->Add({EPuzzleEventType::PartSwept, Index, From, To});
+				}
+			}
+		}
+		return bAnyMoved;
+	}
+
+	/** 물이 가장 먼저 닿는 씨앗 하나를 키운다. 자라면 물길이 바뀌므로 하나씩만 키운다. */
+	bool GrowSeed(const FPuzzleLevel& Level, FPuzzleState& State, TArray<FPuzzleEvent>* OutEvents)
+	{
+		for (const FIntVector& Cell : FPuzzleSolver::FindWater(Level, State))
+		{
+			const int32 Seed = Level.Bumps.IndexOfByPredicate([&](const FPuzzleBump& Bump) { return Bump.bSeed && Bump.Phase == State.CurrentPhase && Bump.Cell == Cell; });
+			if (Seed == INDEX_NONE || State.Grown[Seed])
+			{
+				continue;
+			}
+			bool bCovered = false;
+			for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
+			{
+				bCovered |= Level.IsActive(Index, State.CurrentPhase) && State.PartCells[Index] == Cell;
+			}
+			if (!bCovered)
+			{
+				State.Grown[Seed] = true;
+				if (OutEvents)
+				{
+					OutEvents->Add({EPuzzleEventType::SeedGrown, Seed, Cell, Cell});
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * 모든 부품이 멈출 때까지 떨어뜨린 뒤 조립하고, Phase가 끝나면 다음 부품을 풀어 반복한다.
-	 * 부품은 서로 밀지 않고 자기 중력 방향으로만 움직이므로 반드시 끝난다.
+	 * 부품은 서로 밀지 않고, 자기 중력 방향과 물이 꺾이는 방향으로만 움직이므로 반드시 끝난다.
 	 */
 	void Settle(const FPuzzleLevel& Level, FPuzzleState& State, TArray<FPuzzleEvent>* OutEvents)
 	{
@@ -100,6 +208,10 @@ namespace
 			{
 				bMoved = DropParts(Level, State, EPuzzleGravity::Normal, OutEvents);
 				bMoved |= DropParts(Level, State, EPuzzleGravity::Biased, OutEvents);
+				if (!bMoved)
+				{
+					bMoved = SweepParts(Level, State, OutEvents) || GrowSeed(Level, State, OutEvents);	// 물길은 떨어지던 부품이 모두 멈춘 뒤에 정해진다.
+				}
 			}
 			while (bMoved);
 
@@ -147,6 +259,35 @@ namespace
 	}
 }
 
+TArray<FIntVector> FPuzzleSolver::FindWater(const FPuzzleLevel& Level, const FPuzzleState& State)
+{
+	TArray<FIntVector> Water;
+	const FPuzzleSpring* Spring = Level.FindSpring(State.CurrentPhase);
+	if (!Spring || !Level.IsOpen(*Spring, State.Assembled) || IsDry(Level, State, Spring->Cell))
+	{
+		return Water;
+	}
+	const FIntVector Down = PuzzleDirToVector(State.FloorDir);
+	const FIntVector Side = PuzzleDirToVector(Spring->Spout);
+	FIntVector Cell = Spring->Cell;
+	while (true)
+	{
+		Water.Add(Cell);
+		if (!IsDry(Level, State, Cell + Down))
+		{
+			Cell += Down;
+		}
+		else if (ArePerpendicular(Spring->Spout, State.FloorDir) && !IsDry(Level, State, Cell + Side))
+		{
+			Cell += Side;
+		}
+		else
+		{
+			return Water;
+		}
+	}
+}
+
 FPuzzleState FPuzzleSolver::MakeInitialState(const FPuzzleLevel& Level, TArray<FPuzzleEvent>* OutEvents)
 {
 	FPuzzleState State;
@@ -157,6 +298,7 @@ FPuzzleState FPuzzleSolver::MakeInitialState(const FPuzzleLevel& Level, TArray<F
 		State.PartCells.Add(Part.Start);
 	}
 	State.Assembled.Init(false, Level.Parts.Num());
+	State.Grown.Init(false, Level.Bumps.Num());
 	Settle(Level, State, OutEvents);
 	return State;
 }

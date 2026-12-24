@@ -50,6 +50,15 @@ module.exports = (out, beat, beats) => {
 		fs.writeFileSync(`${out}/${name}.wav`, b);
 		console.log(name, (a.length / R).toFixed(2) + 's');
 	}
+	// 음악이 없을 때 깔리는 작은 나무 소리. 네 마디이고, 마디의 첫 박만 조금 높다. bar는 한 마디의 박 수이다.
+	function metronome(name, bar) {
+		const a = new Float64Array(Math.round(bar * 4 * beat * R));
+		for (let i = 0; i < bar * 4; i++) {
+			const first = i % bar === 0, f = first ? 1080 : 860;
+			tone(a, i, f, first ? 1 : 0.75, [[1, 1, 75], [0.5, 0.45, 50], [2.71, 0.16, 160]], 0.16, 0.0015);
+		}
+		save(name, a, 0.5);
+	}
 	const track = () => new Float64Array(Math.round(beats * beat * R));
-	return { R, hz, tone, click, room, save, track };
+	return { R, hz, tone, click, room, save, track, metronome };
 };

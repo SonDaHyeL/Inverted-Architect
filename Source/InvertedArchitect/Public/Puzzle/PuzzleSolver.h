@@ -16,6 +16,12 @@ struct INVERTEDARCHITECT_API FPuzzleSolver
 	/** 현재 Phase를 끝내는 가장 짧은 조작. 풀 수 없으면 비어 있다. */
 	static TOptional<TArray<FPuzzleMove>> FindSolution(const FPuzzleLevel& Level, const FPuzzleState& Start);
 
+	/**
+	 * 샘에서 시작해 물이 지나가는 칸들. 흐르는 순서이고, 이웃한 칸끼리 이어진다. 물이 없으면 비어 있다.
+	 * 일반 부품은 물에 떠밀리므로 물을 막지 못하고, 편향 부품은 떠밀리지 않는 대신 둑이 된다.
+	 */
+	static TArray<FIntVector> FindWater(const FPuzzleLevel& Level, const FPuzzleState& State);
+
 	static bool IsCleared(const FPuzzleLevel& Level, const FPuzzleState& State)
 	{
 		return State.CurrentPhase >= Level.NumPhases;

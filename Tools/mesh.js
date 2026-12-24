@@ -88,7 +88,7 @@ class Mesh {
 		const f = a => a.map(x => x.toFixed(4)).join(' ');
 		let s = 'o ' + this.name + '\n';
 		for (const [p] of this.v) s += 'v ' + f(p) + '\n';
-		for (const [p] of this.v) s += 'vt ' + f([(p[0] + 50) / 100, (p[1] + 50) / 100]) + '\n';
+		for (const [p] of this.v) s += 'vt ' + f((this.v.uv ?? (q => [(q[0] + 50) / 100, (q[1] + 50) / 100]))(p)) + '\n';
 		for (const [, n] of this.v) s += 'vn ' + f(n) + '\n';
 		for (let i = 1; i < this.v.length; i += 3) s += `f ${i}/${i}/${i} ${i + 1}/${i + 1}/${i + 1} ${i + 2}/${i + 2}/${i + 2}\n`;
 		fs.writeFileSync(`${Mesh.out}/${this.name}.obj`, s);

@@ -1,7 +1,7 @@
 // 증기 기관차 큐브의 소리를 합성한다: node Tools/make_train_music.js <출력 폴더>
 // 들판을 달리는 기차 노래이다. 여섯 겹은 길이와 박자가 같다. 박자를 바꾸면 SteamTrainComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 126, BARS = 16, beat = 60 / BPM;
-const { R, hz, tone, click, room, save, track } = require('./sound.js')(process.argv[2], beat, BARS * 4), N = track().length;
+const { R, hz, tone, click, room, save, track, metronome } = require('./sound.js')(process.argv[2], beat, BARS * 4), N = track().length;
 let seed = 23;
 const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x3fffffff - 1; };
 
@@ -96,3 +96,5 @@ for (const [from, seconds, gain] of [[0, 0.35, 0.8], [0.55, 1.7, 1]]) {
 }
 for (let k = 0, t = 1.9, gap = 0.5; t < 4.6; k++, t += gap, gap = Math.max(gap * 0.88, beat / 2)) steam(a, t, 0.3, 0.9, 0.5);
 save('S_Train_Chime', a, 0.4);
+
+metronome('S_Train_Metronome', 4);
