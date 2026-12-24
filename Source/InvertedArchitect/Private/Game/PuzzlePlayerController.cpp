@@ -137,6 +137,7 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	}
 	Showcase = FMath::FInterpTo(Showcase, Cube->GetShowcaseAlpha(), static_cast<double>(DeltaTime), ShowcaseSpeed);
 	CameraPawn->SetShowcase(Showcase, Cube->GetShowcaseDistance(), Cube->GetShowcaseHeight());
+	Cube->SetTicking(Screen != EPuzzleScreen::Title);
 	if (Cube->IsFinaleDone() && !IsCubeDone(Cube->GetCubeIndex()))
 	{
 		MarkCubeDone();

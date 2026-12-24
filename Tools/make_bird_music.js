@@ -1,7 +1,7 @@
 // 태엽 새 큐브의 소리를 합성한다: node Tools/make_bird_music.js <출력 폴더>
 // 아침 숲의 네 박자 노래이다. 여섯 겹은 길이와 박자가 같다. 박자를 바꾸면 ClockworkBirdComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 108, BARS = 16, beat = 60 / BPM;
-const { R, hz, tone, click, room, save, track } = require('./sound.js')(process.argv[2], beat, BARS * 4), N = track().length;
+const { R, hz, tone, click, room, save, track, metronome } = require('./sound.js')(process.argv[2], beat, BARS * 4), N = track().length;
 let seed = 11;
 const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x3fffffff - 1; };
 
@@ -94,3 +94,5 @@ a = new Float64Array(R * 5);
 for (let k = 0; k < 10; k++) whistle(a, 1.6 + k * 0.2, 93 + [0, 3, 0, 3, 5, 3, 5, 8, 5, 8][k], 0.1, 0.45, { glide: [[0, 3], [1, -1]], attack: 0.008, breath: 0 });
 whistle(a, 3.8, 101, 0.5, 0.4, { glide: [[0, -5], [0.3, 0], [1, 0]], vibrato: 0.4, breath: 0, release: 0.2 });
 save('S_Bird_Chime', a, 0.4);
+
+metronome('S_Bird_Metronome', 4);

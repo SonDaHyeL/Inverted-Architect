@@ -46,6 +46,9 @@ public:
 	/** 깨우거나 다시 재운다. 첫 장치가 깨어날 때 음악이 처음부터 시작한다. */
 	void SetAwake(int32 Mechanism, bool bAwake);
 	void SetVolume(float NewVolume) { Volume = NewVolume; }
+	/** 메트로놈을 켜거나 끈다. 깨어난 장치가 많을수록 작아지고, 다 깨어나면 들리지 않는다. */
+	void SetTicking(bool bNewTicking) { bTicking = bNewTicking; }
+	bool IsMusicPlaying() const { return bPlaying; }
 	/** 완성했을 때 둘 다 0에서 1로 올린다. Wind는 마지막 종까지의 진행이고, Gold면 장치가 황금빛으로 빛난다. */
 	void SetFinale(float NewWind, float NewGold);
 	/** 외장이 붙은 정도(UCubeCaseComponent::SetSteps와 같은 값)와, 다 붙은 뒤 열린 정도. */
@@ -55,10 +58,10 @@ public:
 	void PlayChime() const;
 
 	double GetBeatSeconds() const { return SecondsPerBeat; }
-	/** 음악이 시작된 뒤 흐른 박자 수. */
+	/** 음악이 시작된 뒤 흐른 박자 수. 음악이 없으면 메트로놈의 박자이다. */
 	double GetBeat() const;
-	/** 지금부터 최소 MinSeconds가 지난 뒤 처음 오는 박자까지 남은 시간. */
-	float GetSecondsToBeat(float MinSeconds) const;
+	/** 지금부터 최소 MinSeconds가 지난 뒤 처음 오는 박자까지 남은 시간. Step이 0.5면 반 박자마다 센다. */
+	float GetSecondsToBeat(float MinSeconds, double Step = 1.0) const;
 	/** 구멍에 들어간 부품이 장치와 함께 도는 각도. */
 	double GetPartSpinDegrees(int32 Mechanism) const { return Mechanisms[Mechanism].bAwake ? GetSpinDegrees(Mechanism, GetBeat()) : 0; }
 
@@ -105,6 +108,8 @@ protected:
 	TArray<FVector> WetCells;
 
 private:
+	/** 박자를 처음부터 다시 세면서 메트로놈을 튼다. */
+	void StartClock();
 	void StartMusic();
 	void StopMusic();
 
@@ -112,8 +117,9 @@ private:
 	TArray<FMechanism> Mechanisms;
 	double SecondsPerBeat = 1;
 	/** 소리와 어긋나지 않도록 게임 시간이 아닌 실제 시간으로 잰다. */
-	double MusicStart = 0;
+	double ClockStart = 0;
 	bool bPlaying = false;
+	bool bTicking = false;
 	float Volume = 1.f;
 
 	UPROPERTY()
@@ -134,4 +140,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> ChimeSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> MetronomeSound;
+
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> Metronome;
 };

@@ -1,7 +1,7 @@
 // 정원 큐브의 소리를 합성한다: node Tools/make_garden_music.js <출력 폴더>
 // 아침 뜰의 노래이다. 물방울 소리에서 시작해 한 겹씩 피어나고 오카리나의 멜로디가 마지막에 들어온다. 여섯 겹은 길이와 박자가 같다. 박자를 바꾸면 GardenComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 104, BARS = 16, beat = 60 / BPM;
-const { R, hz, tone, room, save, track, breath, drop, song } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 61);
+const { R, hz, tone, room, save, track, metronome, breath, drop, song } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 61);
 // 마디마다 [베이스, 화음]
 const G = [43, [62, 67, 71]], D = [42, [62, 66, 69]], Em = [40, [64, 67, 71]], C = [48, [64, 67, 72]], Am = [45, [64, 69, 72]], Bm = [47, [62, 66, 71]], D7 = [38, [66, 69, 72]];
 const chords = [G, D, Em, C, G, C, Am, D7, Em, Bm, C, G, Am, C, D7, G];
@@ -61,3 +61,5 @@ a = new Float64Array(R * 6);
 for (const [m, g] of [[43, 1], [55, 0.6], [62, 0.5], [67, 0.45], [71, 0.4]]) breath(a, 0.6 / beat, m, 4.8, 0.3 * g, { overtones: 5, dull: 1.8, attack: 0.7, release: 2.4 });
 for (const [t, m] of [[1.5, 98], [1.66, 101], [1.82, 98], [2.7, 103], [2.82, 100], [2.94, 103], [3.06, 100]]) breath(a, t / beat, m, 0.11, 0.16, { overtones: 1, attack: 0.02, release: 0.05, slide: -5 });
 save('S_Garden_Chime', a, 0.42);
+
+metronome('S_Garden_Metronome', 4);

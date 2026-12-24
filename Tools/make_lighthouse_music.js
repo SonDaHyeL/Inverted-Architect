@@ -1,7 +1,7 @@
 // 등대 큐브의 소리를 합성한다: node Tools/make_lighthouse_music.js <출력 폴더>
 // 바닷가의 왈츠이다. 파도에서 시작해 한 겹씩 커지고 피리의 멜로디가 마지막에 들어온다. 여섯 겹은 길이와 박자가 같다. 박자를 바꾸면 LighthouseComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 132, BARS = 24, beat = 60 / BPM;
-const { R, hz, tone, room, save, track } = require('./sound.js')(process.argv[2], beat, BARS * 3), N = track().length;
+const { R, hz, tone, room, save, track, metronome } = require('./sound.js')(process.argv[2], beat, BARS * 3), N = track().length;
 let seed = 41;
 const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x3fffffff - 1; };
 
@@ -97,3 +97,5 @@ for (const [from, seconds] of [[0, 1.3], [1.7, 2.2]]) {
 surf(a, 0.6 / beat, 5, 0.9);
 for (const [t, m] of [[0, 86], [0.45, 81], [0.9, 78]]) tone(a, t / beat, hz(m), 0.25, bell, 2.5, 0.002);
 save('S_Lighthouse_Chime', a, 0.42);
+
+metronome('S_Lighthouse_Metronome', 3);

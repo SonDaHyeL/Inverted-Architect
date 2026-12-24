@@ -23,6 +23,7 @@ namespace
 	constexpr float TurnSeconds = 0.75f;
 	constexpr float RestoreSeconds = 0.45f;
 	constexpr float AssemblePause = 0.25f;
+	constexpr float MinHurry = 0.6f;		// 박자에 맞추느라 서둘러도 원래 시간의 이만큼은 걸린다.
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
 	constexpr float SweepSpeed = 6.f;		// 물에 떠밀리는 빠르기 (칸/초)
 	constexpr float SweepStart = 0.3f;		// 그 빠르기가 될 때까지의 시간
@@ -215,6 +216,10 @@ void AGravityCubeManager::BeginPlay()
 	Device->SetupAttachment(CubeRoot);
 	Device->RegisterComponent();
 	Device->SetVolume(Volume);
+	for (USoundBase* Sound : {TurnSound, BiasSound, LandSound, LockSound, NoteSound})
+	{
+		UGameplayStatics::PrimeSound(Sound);	// 처음 날 때 읽어 오느라 박자에 늦지 않게 한다.
+	}
 	Case = NewObject<UCubeCaseComponent>(this, Cube.Case);
 	Case->SetupAttachment(CubeRoot);
 	Case->RegisterComponent();
@@ -713,7 +718,7 @@ void AGravityCubeManager::EndDrag()
 		if (Stage == EStage::Turning)
 		{
 			TurnProgress = FMath::Min(Shown / UE_DOUBLE_HALF_PI, 1.0);
-			StageDuration = TurnSeconds * FMath::Lerp(1.f, 0.5f, TurnProgress);
+			StageDuration = FitTurnToBeat(TurnSeconds * FMath::Lerp(1.f, 0.5f, TurnProgress));
 			// 놓는 순간의 빠르기를 이어받아 멈칫하지 않게 한다.
 			TurnLaunch = FMath::Clamp(DragSpeed * StageDuration * LatchPoint / FMath::Max(UE_DOUBLE_HALF_PI - Shown, 0.01), 0.0, 3.0);
 		}
@@ -901,13 +906,49 @@ void AGravityCubeManager::StartTurning(float Duration)
 {
 	Stage = EStage::Turning;
 	bLatched = false;
+	bStageTimed = true;
 	StageTime = 0;
-	StageDuration = Duration;
+	StageDuration = FitTurnToBeat(Duration);
 	TurnProgress = 0;
 	TurnLaunch = 0;
 	TurnStart = CubeRotation;
 	BiasStart = BiasRotation;
 	CellsStart = ShownCells;
+}
+
+float AGravityCubeManager::FitToBeat(float Natural, double Step) const
+{
+	return Device->GetSecondsToBeat(FMath::Max(Natural - 0.5f * Step * Device->GetBeatSeconds(), Natural * MinHurry), Step);
+}
+
+float AGravityCubeManager::FitTurnToBeat(float Duration) const
+{
+	return FitToBeat(Duration * LatchPoint) / LatchPoint;
+}
+
+float AGravityCubeManager::GetMoveSeconds(const FPuzzleEvent& Move) const
+{
+	const float Distance = FVector(Move.To - Move.From).Size();
+	return bSweeping ? Distance / SweepSpeed + 0.5f * SweepStart : FMath::Sqrt(2.f * Distance / FallAcceleration);
+}
+
+void AGravityCubeManager::TimeStage()
+{
+	bStageTimed = true;
+	if (Stage == EStage::Pausing)
+	{
+		StageDuration = GrowingSeed != INDEX_NONE ? FitToBeat(SeedPause) : AssemblePause;
+		return;
+	}
+	// 첫 부품은 온 박자에 끼워서, 그때 시작하는 음악이 메트로놈을 그대로 이어받게 한다.
+	const bool bStartsMusic = !Device->IsMusicPlaying() && Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartAssembled;
+	StageDuration = 0;
+	for (const FPuzzleEvent& Event : FallingNow)
+	{
+		// 멀리 가는 부품이 먼저 멈추는 일은 없어서, 같은 줄의 부품끼리 겹치지 않는다.
+		FallSeconds.Add(FitToBeat(GetMoveSeconds(Event), bStartsMusic ? 1.0 : 0.5));
+		StageDuration = FMath::Max(StageDuration, FallSeconds.Last());
+	}
 }
 
 void AGravityCubeManager::FinishTurning()
@@ -920,6 +961,8 @@ void AGravityCubeManager::FinishTurning()
 void AGravityCubeManager::PlayNextEvents()
 {
 	FallingNow.Reset();
+	FallSeconds.Reset();
+	bStageTimed = false;
 	StageTime = 0;
 	if (GrowingSeed != INDEX_NONE)
 	{
@@ -936,41 +979,33 @@ void AGravityCubeManager::PlayNextEvents()
 	bSweeping = Events[NextEvent].Type == EPuzzleEventType::PartSwept;
 	if (bSweeping)
 	{
-		float Longest = 0;
 		while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartSwept)
 		{
 			const FPuzzleEvent& Event = Events[NextEvent++];
-			Longest = FMath::Max(Longest, static_cast<float>(FVector(Event.To - Event.From).Size()));
 			FallingNow.Add(Event);
 			Landed[Event.PartIndex] = false;
 		}
 		Stage = EStage::Falling;
-		StageDuration = Longest / SweepSpeed + 0.5f * SweepStart;
 		return;
 	}
 	if (Events[NextEvent].Type == EPuzzleEventType::SeedGrown)
 	{
 		GrowingSeed = Events[NextEvent++].PartIndex;
 		Stage = EStage::Pausing;
-		StageDuration = SeedPause;
 		return;
 	}
 	if (Events[NextEvent].Type == EPuzzleEventType::PartFell)
 	{
 		// 같은 중력으로 이어지는 낙하는 함께 보여준다.
 		const EPuzzleGravity Gravity = Level.GetGravity(Events[NextEvent].PartIndex, ShownAssembled);
-		int32 Longest = 0;
 		while (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartFell
 			&& Level.GetGravity(Events[NextEvent].PartIndex, ShownAssembled) == Gravity)
 		{
 			const FPuzzleEvent& Event = Events[NextEvent++];
-			const FIntVector Delta = Event.To - Event.From;
-			Longest = FMath::Max(Longest, FMath::Abs(Delta.X) + FMath::Abs(Delta.Y) + FMath::Abs(Delta.Z));
 			FallingNow.Add(Event);
 			Landed[Event.PartIndex] = false;
 		}
 		Stage = EStage::Falling;
-		StageDuration = FMath::Sqrt(2.f * Longest / FallAcceleration);
 		return;
 	}
 
@@ -998,17 +1033,27 @@ void AGravityCubeManager::PlayNextEvents()
 	}
 	UpdateColors();
 	Stage = EStage::Pausing;
-	StageDuration = AssemblePause;
 }
 
 void AGravityCubeManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	// 물이 닿아야 부품이 떠밀리고 씨앗이 자란다.
-	const bool bWaits = GrowingSeed != INDEX_NONE ? !Water->HasReached(Session.GetLevel().Bumps[GrowingSeed].Cell) : Stage == EStage::Falling && bSweeping && FallingNow.ContainsByPredicate([this](const FPuzzleEvent& Event) { return !Water->HasReached(Event.From); });
-	StageTime = bWaits ? 0.f : StageTime + DeltaSeconds;
-	const bool bDone = StageTime >= StageDuration;
+	if ((Stage == EStage::Falling || Stage == EStage::Pausing) && !bStageTimed)
+	{
+		// 물이 닿아야 부품이 떠밀리고 씨앗이 자란다.
+		const bool bWaits = GrowingSeed != INDEX_NONE ? !Water->HasReached(Session.GetLevel().Bumps[GrowingSeed].Cell)
+			: bSweeping && FallingNow.ContainsByPredicate([this](const FPuzzleEvent& Event) { return !Water->HasReached(Event.From); });
+		if (!bWaits)
+		{
+			TimeStage();
+		}
+	}
+	else
+	{
+		StageTime += DeltaSeconds;
+	}
+	const bool bDone = bStageTimed && StageTime >= StageDuration;
 	switch (Stage)
 	{
 	case EStage::Idle:
@@ -1052,13 +1097,15 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 
 	case EStage::Falling:
 	{
-		const float Distance = bSweeping ? SweepDistance(StageTime) : 0.5f * FallAcceleration * FMath::Square(StageTime);
-		for (const FPuzzleEvent& Event : FallingNow)
+		for (int32 Index = 0; Index < FallSeconds.Num(); ++Index)
 		{
+			const FPuzzleEvent& Event = FallingNow[Index];
+			const float Share = FMath::Min(StageTime / FallSeconds[Index], 1.f);
 			const FVector From(Event.From);
 			const FVector To(Event.To);
-			ShownCells[Event.PartIndex] = bDone ? To : From + (To - From).GetClampedToMaxSize(Distance);
-			if (!Landed[Event.PartIndex] && (bDone || Distance >= FVector::Dist(From, To)))
+			const double Moved = bSweeping ? SweepDistance(Share * GetMoveSeconds(Event)) / FVector::Dist(From, To) : FMath::Square(Share);
+			ShownCells[Event.PartIndex] = Share < 1.f ? FMath::Lerp(From, To, Moved) : To;
+			if (!Landed[Event.PartIndex] && Share >= 1.f)
 			{
 				Landed[Event.PartIndex] = true;
 				LandPart(Event);
@@ -1292,6 +1339,11 @@ void AGravityCubeManager::SetVolume(float NewVolume)
 	{
 		Water->SetVolume(Volume);
 	}
+}
+
+void AGravityCubeManager::SetTicking(bool bTicking) const
+{
+	Device->SetTicking(bTicking);
 }
 
 void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Loudness, float Pitch) const

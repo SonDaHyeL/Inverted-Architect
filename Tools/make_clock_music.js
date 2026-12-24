@@ -1,7 +1,7 @@
 // 시계 큐브의 소리를 합성한다: node Tools/make_clock_music.js <출력 폴더>
 // 여섯 겹은 길이와 박자가 같아서 함께 틀면 한 곡이 된다. 박자를 바꾸면 ClockworkComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 96, BARS = 8, beat = 60 / BPM;
-const { R, hz, tone, click, room, save, track } = require('./sound.js')(process.argv[2], beat, BARS * 4), N = track().length;
+const { R, hz, tone, click, room, save, track, metronome } = require('./sound.js')(process.argv[2], beat, BARS * 4), N = track().length;
 
 // 마디마다 [베이스, 화음 네 음]: Cmaj7 Am7 Fmaj7 G Em7 Am7 Dm7 G
 const chords = [
@@ -65,3 +65,5 @@ save('S_Clock_Melody', room(a, 0.6), 0.34);
 a = new Float64Array(R * 5);
 tone(a, 0, hz(60), 1, [[0.5, 0.5, 0.8], [1, 1, 0.9], [1.19, 0.3, 1.4], [1.5, 0.3, 1.8], [2, 0.5, 1.7], [2.51, 0.15, 3], [3.01, 0.12, 4], [5.4, 0.08, 9]], 4.98);
 save('S_Clock_Chime', a, 0.55);
+
+metronome('S_Clock_Metronome', 4);

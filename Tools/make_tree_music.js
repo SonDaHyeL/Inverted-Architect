@@ -1,7 +1,7 @@
 // 큰 나무 큐브의 소리를 합성한다: node Tools/make_tree_music.js <출력 폴더>
 // 숲의 옛이야기이다. 첼레스타의 작은 물음에서 시작해 낮은 현의 멜로디가 마지막에 들어온다. 박자를 바꾸면 GreatTreeComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 88, BARS = 16, beat = 60 / BPM;
-const { R, hz, tone, room, save, track, breath, brush, song } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 41);
+const { R, hz, tone, room, save, track, metronome, breath, brush, song } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 41);
 
 // 마디마다 [베이스, 화음]
 const F = [41, [60, 65, 69]], C = [40, [60, 64, 67]], Dm = [38, [62, 65, 69]], Bb = [46, [62, 65, 70]], Gm = [43, [62, 67, 70]], Am = [45, [60, 64, 69]], C7 = [48, [64, 67, 70]];
@@ -56,3 +56,5 @@ a = new Float64Array(R * 6);
 for (const m of [29, 41, 53, 57, 60, 65]) breath(a, 0.4 / beat, m, 5, 0.2, { overtones: 7, dull: 1.5, attack: 1, release: 2.4 });
 for (const [t, m] of [[1.8, 96], [1.95, 99], [2.1, 96], [3, 101], [3.12, 98], [3.24, 101]]) breath(a, t / beat, m, 0.1, 0.14, { overtones: 1, attack: 0.02, release: 0.05, slide: -5 });
 save('S_Tree_Chime', a, 0.42);
+
+metronome('S_Tree_Metronome', 4);

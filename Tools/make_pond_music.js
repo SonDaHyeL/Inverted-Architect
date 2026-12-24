@@ -1,7 +1,7 @@
 // 연못 큐브의 소리를 합성한다: node Tools/make_pond_music.js <출력 폴더>
 // 해 질 녘의 연못이다. 다섯 음만 쓰는 느린 곡이고, 대나무 피리의 멜로디가 마지막에 들어온다. 박자를 바꾸면 PondComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 76, BARS = 12, beat = 60 / BPM;
-const { R, hz, tone, room, save, track, breath, drop, brush, song } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 23);
+const { R, hz, tone, room, save, track, metronome, breath, drop, brush, song } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 23);
 
 // 마디마다 [베이스, 세 음]. 라 단조의 다섯 음(라 도 레 미 솔)만 쓴다.
 const Am = [45, [64, 69, 72]], C = [48, [64, 67, 72]], D = [50, [62, 69, 74]], Em = [40, [64, 67, 71]], F = [41, [65, 69, 72]], G = [43, [62, 67, 74]];
@@ -57,3 +57,5 @@ a = new Float64Array(R * 6);
 for (const m of [45, 57, 64, 69, 72]) breath(a, 0.8 / beat, m, 4.8, 0.2, { overtones: 5, dull: 1.8, attack: 0.9, release: 2.4 });
 for (const [t, m] of [[1.4, 88], [1.9, 91], [2.5, 96], [3.2, 93]]) tone(a, t / beat, hz(m), 0.26, glass, 2.6, 0.004);
 save('S_Pond_Chime', a, 0.42);
+
+metronome('S_Pond_Metronome', 4);

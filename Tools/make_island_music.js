@@ -1,7 +1,7 @@
 // 폭포섬 큐브의 소리를 합성한다: node Tools/make_island_music.js <출력 폴더>
 // 한낮의 섬 노래이다. 두드리는 쇠북에서 시작해 휘파람의 멜로디가 마지막에 들어온다. 박자를 바꾸면 WaterfallIslandComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 112, BARS = 16, beat = 60 / BPM;
-const { R, hz, tone, room, save, track, breath, brush, song, strum } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 57);
+const { R, hz, tone, room, save, track, metronome, breath, brush, song, strum } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 57);
 
 // 마디마다 [베이스, 화음]
 const C = [48, [64, 67, 72]], F = [41, [65, 69, 72]], G = [43, [62, 67, 71]], Am = [45, [64, 69, 72]], Dm = [50, [62, 65, 69]], G7 = [43, [65, 67, 71]], Em = [40, [64, 67, 71]];
@@ -56,3 +56,5 @@ for (const m of [36, 48, 55, 60, 64, 67]) breath(a, 0.7 / beat, m, 4.6, 0.18, { 
 brush(a, 0.2 / beat, 0.24, 0.8, 0.25, 1);
 for (const [t, m] of [[1.3, 84], [1.55, 88], [1.8, 91], [2.05, 96]]) tone(a, t / beat, hz(m), 0.3, glass, 2.4, 0.003);
 save('S_Island_Chime', a, 0.42);
+
+metronome('S_Island_Metronome', 4);

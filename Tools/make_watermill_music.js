@@ -1,7 +1,7 @@
 // 물레방아 큐브의 소리를 합성한다: node Tools/make_watermill_music.js <출력 폴더>
 // 방앗간의 춤곡이다. 풀피리의 짧은 가락에서 시작해 손풍금의 멜로디가 마지막에 들어온다. 박자를 바꾸면 WatermillComponent.cpp의 BeatSeconds도 바꾼다.
 const BPM = 100, BARS = 16, beat = 60 / BPM;
-const { R, hz, tone, click, room, save, track, breath, drop, brush, song, strum } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 17);
+const { R, hz, tone, click, room, save, track, metronome, breath, drop, brush, song, strum } = require('./nature_sound.js')(process.argv[2], beat, BARS * 4, 17);
 
 // 마디마다 [베이스, 화음]
 const D = [38, [62, 66, 69]], G = [43, [62, 67, 71]], A = [45, [61, 64, 69]], Bm = [47, [62, 66, 71]], Em = [40, [64, 67, 71]], Fm = [42, [61, 66, 69]];
@@ -61,3 +61,5 @@ for (const m of [38, 50, 57, 62, 66, 69]) breath(a, 0.9 / beat, m, 4.4, 0.17, { 
 brush(a, 0.3 / beat, 0.16, 0.9, 0.3, 1.2);
 for (const [t, m] of [[1.2, 74], [1.5, 78], [1.8, 81], [2.1, 86]]) tone(a, t / beat, hz(m + 12), 0.3, box, 2);
 save('S_Watermill_Chime', a, 0.42);
+
+metronome('S_Watermill_Metronome', 4);

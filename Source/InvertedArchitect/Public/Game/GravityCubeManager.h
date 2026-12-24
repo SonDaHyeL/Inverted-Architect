@@ -118,6 +118,8 @@ public:
 	double GetPlayDistance() const;
 
 	void SetVolume(float NewVolume);
+	/** 음악이 비어 있는 동안 메트로놈을 들려줄지. */
+	void SetTicking(bool bTicking) const;
 	/** 바꾼 소리 크기를 들려준다. */
 	void PlayVolumeSample() const { PlayEffect(LockSound); }
 
@@ -165,6 +167,13 @@ private:
 	/** 지금 시범으로 기울어진 만큼의 월드 회전. */
 	FQuat GetDemoTurn() const;
 	void StartTurning(float Duration);
+	/** 보통 Natural초가 걸리는 움직임이 가장 가까운 박자에 끝나도록 고친 시간. Step은 박자의 간격이다. */
+	float FitToBeat(float Natural, double Step = 0.5) const;
+	/** 딱 걸리는 소리가 박자에 맞도록 고친 회전 시간. */
+	float FitTurnToBeat(float Duration) const;
+	/** 떨어지거나 자라거나 쉬는 시간을 정한다. 물을 기다렸다면 물이 닿은 뒤에 부른다. */
+	void TimeStage();
+	float GetMoveSeconds(const FPuzzleEvent& Move) const;
 	void PlayNextEvents();
 	void FinishTurning();
 
@@ -250,6 +259,10 @@ private:
 	TArray<FPuzzleEvent> Events;
 	int32 NextEvent = 0;
 	TArray<FPuzzleEvent> FallingNow;
+	/** FallingNow의 부품마다 멈출 때까지 걸리는 시간. */
+	TArray<float> FallSeconds;
+	/** 지금 연출의 시간이 정해졌는지. 물을 기다리는 동안에는 아니다. */
+	bool bStageTimed = false;
 	/** FallingNow가 떨어지는 대신 물에 떠밀리는 중인지. */
 	bool bSweeping = false;
 
