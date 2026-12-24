@@ -17,8 +17,10 @@ namespace
 	constexpr float WallDistance = 620.f;
 	constexpr float WallHeight = 700.f;
 	constexpr float SkyIntensity = 0.25f;
+	const FVector TableSize(440, 440, 130);
 	constexpr float LampIntensity = 3500.f;
 	constexpr float BulbGlow = 12.f;
+	constexpr double TableDrop = 420.0;
 
 	const FLinearColor Brass(0.8f, 0.42f, 0.12f);
 	const FPuzzleFinish BrassFinish{1.f, 0.35f, 0.f};
@@ -67,7 +69,6 @@ void AWorkshopSet::BeginPlay()
 {
 	Super::BeginPlay();
 
-	const FVector TableSize(440, 440, 130);
 	Table = PuzzleVisuals::AddMesh(TableMesh, RootComponent, Place(FVector(0, 0, TableTop - 0.06 * TableSize.Z), TableSize), MakeWood(FVector::YAxisVector, FVector::XAxisVector, 44, 1.3f));
 	Table->SetCastShadow(false);
 	PuzzleVisuals::AddMesh(CubeMesh, RootComponent, Place(FVector(0, 0, FloorHeight - 5), FVector(WallDistance * 2, WallDistance * 2, 10)), MakeWood(FVector::XAxisVector, FVector::YAxisVector, 30, 0.6f));
@@ -105,6 +106,17 @@ void AWorkshopSet::SetDim(double NewDim)
 	{
 		CastChecked<UMaterialInstanceDynamic>(Bulb->GetMaterial(0))->SetScalarParameterValue(TEXT("Glow"), BulbGlow * Left);
 	}
+}
+
+void AWorkshopSet::SetAway(double NewAway)
+{
+	if (Away == NewAway)
+	{
+		return;
+	}
+	Away = NewAway;
+	Table->SetRelativeLocation(FVector(0, 0, TableTop - 0.06 * TableSize.Z - TableDrop * Away * Away));
+	SetActorHiddenInGame(Away >= 1.0);
 }
 
 void AWorkshopSet::BuildWall(int32 Side)

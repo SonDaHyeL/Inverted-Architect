@@ -30,6 +30,9 @@ public:
 		SLATE_ARGUMENT(bool, CanChangeWindow)
 		/** 시작 화면에 늘어놓는 큐브. 뒤의 함수와 이벤트에는 이 순서의 번호를 넘긴다. */
 		SLATE_ARGUMENT(TArray<FText>, CubeNames)
+		/** 큐브마다 들어가는 묶음의 번호와, 묶음의 이름. */
+		SLATE_ARGUMENT(TArray<int32>, CubeGroups)
+		SLATE_ARGUMENT(TArray<FText>, GroupNames)
 		SLATE_ARGUMENT(TFunction<bool(int32)>, IsCubeDone)
 		SLATE_ATTRIBUTE(bool, HasNextCube)
 		SLATE_EVENT(TDelegate<void(int32)>, OnPickCube)
@@ -62,4 +65,6 @@ private:
 	TSharedRef<SWidget> MakeMenuLayer(const FArguments& Args);
 
 	TAttribute<EPuzzleScreen> Screen;
+	/** 시작 화면에서 펼친 묶음. */
+	int32 Group = 0;
 };

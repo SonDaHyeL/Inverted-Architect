@@ -177,14 +177,39 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 			.Padding(FMargin(0, 0, 0, 10))
 			.Visibility(ShowWhen([IsTitle, bTitle] { return IsTitle() == bTitle; }))[Content];
 	};
-	const TSharedRef<SVerticalBox> Cubes = SNew(SVerticalBox);
+	// 묶음마다 이름표를 하나씩 두고, 고른 묶음의 큐브만 펼친다.
+	const TSharedRef<SHorizontalBox> Tabs = SNew(SHorizontalBox);
+	const TSharedRef<SOverlay> Lists = SNew(SOverlay);
+	TArray<TSharedRef<SVerticalBox>> Cubes;
+	for (int32 Index = 0; Index < Args._GroupNames.Num(); ++Index)
+	{
+		const auto IsOpen = [this, Index] { return Group == Index; };
+		Tabs->AddSlot().FillWidth(1).Padding(Index > 0 ? 8 : 0, 0, 0, 0)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				MakeButton(Args._GroupNames[Index], 16, FSimpleDelegate::CreateLambda([this, Index] { Group = Index; }))
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
+				.BorderBackgroundColor_Lambda([IsOpen] { return IsOpen() ? Brass : FLinearColor::Transparent; })
+				.Padding(FMargin(0, 3, 0, 0))
+			]
+		];
+		Cubes.Add(SNew(SVerticalBox).Visibility(ShowWhen(IsOpen)));
+		Lists->AddSlot()[Cubes.Last()];
+	}
 	for (int32 Index = 0; Index < Args._CubeNames.Num(); ++Index)
 	{
+		const TSharedRef<SVerticalBox>& List = Cubes[Args._CubeGroups[Index]];
 		const TAttribute<FText> Name = TAttribute<FText>::CreateLambda([Name = Args._CubeNames[Index], IsDone = Args._IsCubeDone, Index]
 		{
 			return IsDone(Index) ? FText::Format(LOCTEXT("DoneCube", "{0}  (완성)"), Name) : Name;
 		});
-		Cubes->AddSlot().AutoHeight().Padding(0, Index > 0 ? 10 : 0, 0, 0)
+		List->AddSlot().AutoHeight().Padding(0, List->NumSlots() > 0 ? 10 : 0, 0, 0)
 		[
 			MakeButton(Name, 20, FSimpleDelegate::CreateLambda([OnPick = Args._OnPickCube, Index] { OnPick.ExecuteIfBound(Index); }))
 		];
@@ -216,7 +241,13 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 				.WidthOverride(280)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(true, Cubes)]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						OnlyWhen(true, SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()[Tabs]
+							// 묶음을 바꿔도 아래의 버튼이 움직이지 않게 여섯 개만큼 자리를 둔다.
+							+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 0)[SNew(SBox).MinDesiredHeight(362)[Lists]])
+					]
 					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("Resume", "계속하기"), 20, Args._OnPlay))]
 					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("Restart", "1단계부터 다시"), 20, Args._OnRestart))]
 					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("OtherCube", "다른 큐브 고르기"), 20, Args._OnTitle))]

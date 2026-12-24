@@ -33,14 +33,14 @@ USceneComponent* UNatureCaseComponent::AddPivot(const FVector& Location, const F
 	return Pivot;
 }
 
-UStaticMeshComponent* UNatureCaseComponent::AddBody(int32 Step, const TCHAR* Mesh, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish)
+UStaticMeshComponent* UNatureCaseComponent::AddBody(int32 Step, const TCHAR* Mesh, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood)
 {
-	return AddPiece(Step, Mesh, FTransform(GetStanding()), GetStanding().RotateVector(From), Color, Finish);
+	return AddPiece(Step, Mesh, FTransform(GetStanding()), GetStanding().RotateVector(From), Color, Finish, bWood);
 }
 
-UStaticMeshComponent* UNatureCaseComponent::AddPart(int32 Step, const TCHAR* Mesh, USceneComponent* Pivot, const FLinearColor& Color, const FPuzzleFinish& Finish, const FTransform& Transform)
+UStaticMeshComponent* UNatureCaseComponent::AddPart(int32 Step, const TCHAR* Mesh, USceneComponent* Pivot, const FLinearColor& Color, const FPuzzleFinish& Finish, const FTransform& Transform, bool bWood)
 {
-	return AddPiece(Step, Mesh, Transform, FVector::ZeroVector, Color, Finish, false, Pivot);
+	return AddPiece(Step, Mesh, Transform, FVector::ZeroVector, Color, Finish, bWood, Pivot);
 }
 
 void UNatureCaseComponent::MakeWater(UStaticMeshComponent* Piece, float Span) const

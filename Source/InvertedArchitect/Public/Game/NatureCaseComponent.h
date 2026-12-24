@@ -20,9 +20,9 @@ protected:
 	/** 모델의 좌표(+X가 앞, +Z가 위)로 움직이는 축을 만든다. */
 	USceneComponent* AddPivot(const FVector& Location, const FRotator& Rotation = FRotator::ZeroRotator, USceneComponent* Parent = nullptr);
 	/** 큐브의 가운데가 원점인 조각을 붙인다. */
-	UStaticMeshComponent* AddBody(int32 Step, const TCHAR* Mesh, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish);
+	UStaticMeshComponent* AddBody(int32 Step, const TCHAR* Mesh, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood = false);
 	/** 축과 함께 움직이는 조각을 붙인다. */
-	UStaticMeshComponent* AddPart(int32 Step, const TCHAR* Mesh, USceneComponent* Pivot, const FLinearColor& Color, const FPuzzleFinish& Finish, const FTransform& Transform = FTransform::Identity);
+	UStaticMeshComponent* AddPart(int32 Step, const TCHAR* Mesh, USceneComponent* Pivot, const FLinearColor& Color, const FPuzzleFinish& Finish, const FTransform& Transform = FTransform::Identity, bool bWood = false);
 	/** 조각에 흐르는 물의 재질을 입힌다. Span은 물길의 길이(칸)이다. */
 	void MakeWater(UStaticMeshComponent* Piece, float Span) const;
 	/** 물이 앞에서부터 어디까지 흘렀는지. 1이면 끝까지이다. */

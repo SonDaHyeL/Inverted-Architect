@@ -34,6 +34,9 @@ public:
 	/** 완성품이 돋보이도록 공방의 불을 줄이는 정도. 0이면 그대로이고 1이면 캄캄하다. */
 	virtual double GetRoomDim(double Open) const { return 0; }
 
+	/** 공방이 통째로 사라져 다른 곳이 되는 정도. 0보다 크면 탁자가 어둠 속으로 내려가고, 1이면 공방이 보이지 않는다. */
+	virtual double GetRoomAway(double Open) const { return 0; }
+
 	/** 완성품 전체가 보이도록 카메라가 물러나는 거리. */
 	virtual double GetViewDistance() const { return 85.0; }
 	/** 완성품을 정면에서 이만큼 비껴 보여준다. */

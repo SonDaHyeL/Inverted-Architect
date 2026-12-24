@@ -79,6 +79,12 @@ struct FPuzzleBump
 	FName RaisedBy;
 	/** 씨앗인지. 처음에는 비어 있는 칸과 같고, 물이 닿으면 자라서 그 Phase 동안 돌기가 된다. 부품이 그 칸에 있으면 비켜난 뒤에 자란다. */
 	bool bSeed = false;
+	/** 성게인지. 돌기처럼 막지만, 떠오르다 닿은 부품의 방울을 터뜨린다. */
+	bool bUrchin = false;
+	/** 해치인지. 한 수마다 솟았다 들어가기를 되풀이한다. 솟을 칸에 부품이 있으면 비켜날 때까지 기다린다. */
+	bool bHatch = false;
+	/** 해치가 그 Phase를 시작할 때 들어가 있는지. */
+	bool bSunk = false;
 
 	/** 솟거나 내려가게 하는 부품. 늘 솟아 있으면 비어 있다. */
 	FName GetKey() const { return OpenedBy.IsNone() ? RaisedBy : OpenedBy; }
@@ -93,6 +99,13 @@ struct FPuzzleSpring
 	int32 Phase = 0;
 	/** 이 부품을 끼워야 흐르기 시작하는 수문이면 그 부품의 Id. */
 	FName OpenedBy;
+};
+
+/** 겉면에 붙어 공기방울을 내는 구멍. 지나가던 일반 부품을 방울로 감싸 그 자리에 붙든다. 감싸인 부품은 다음 조작부터 위로 떠오른다. 정해진 Phase 동안에만 있다. */
+struct FPuzzleVent
+{
+	FIntVector Cell = FIntVector::ZeroValue;
+	int32 Phase = 0;
 };
 
 /** 변하지 않는 레벨 정의. */
@@ -116,6 +129,8 @@ struct FPuzzleLevel
 	TArray<FPuzzleBump> Bumps;
 	/** Phase마다 하나까지. 여러 물이 만나면 부품이 끝없이 오갈 수 있다. */
 	TArray<FPuzzleSpring> Springs;
+	/** 공기방울 구멍이 있는 Phase에는 샘을 두지 않는다. 물에 떠밀리면서 떠오르면 끝없이 오갈 수 있다. */
+	TArray<FPuzzleVent> Vents;
 	TArray<FPuzzlePart> Parts;
 
 	bool IsInside(const FIntVector& Cell) const { return Cell.GetMin() >= 0 && (GridSize - Cell).GetMin() > 0; }
@@ -127,6 +142,12 @@ struct FPuzzleLevel
 
 	/** 그 Phase에 흐르는 샘. 없으면 null. */
 	const FPuzzleSpring* FindSpring(int32 Phase) const { return Springs.FindByPredicate([Phase](const FPuzzleSpring& Spring) { return Spring.Phase == Phase; }); }
+
+	/** 그 Phase에 이 칸에서 공기방울이 나오는지. */
+	bool HasVent(const FIntVector& Cell, int32 Phase) const { return Vents.ContainsByPredicate([&](const FPuzzleVent& Vent) { return Vent.Cell == Cell && Vent.Phase == Phase; }); }
+
+	/** 그 Phase에 해치가 있는지. */
+	bool HasHatch(int32 Phase) const { return Bumps.ContainsByPredicate([Phase](const FPuzzleBump& Bump) { return Bump.bHatch && Bump.Phase == Phase; }); }
 
 	/** 수문이 열려 물이 흐르는지. Assembled는 FPuzzleState의 것과 같다. */
 	INVERTEDARCHITECT_API bool IsOpen(const FPuzzleSpring& Spring, const TArray<bool>& Assembled) const;
@@ -147,8 +168,8 @@ struct FPuzzleLevel
 	/** 편향 중력을 돌릴 일이 남아 있는지. 구멍에 들어가지 않은 편향 부품이나 곧 편향 부품이 될 것이 있을 때만 그렇다. */
 	INVERTEDARCHITECT_API bool NeedsBias(int32 Phase, const TArray<bool>& Assembled) const;
 
-	/** 그 Phase에 돌기가 솟아 있는지. Assembled와 Grown은 FPuzzleState의 것과 같다. */
-	INVERTEDARCHITECT_API bool IsBumpUp(int32 BumpIndex, int32 Phase, const TArray<bool>& Assembled, const TArray<bool>& Grown) const;
+	/** 그 Phase에 돌기가 솟아 있는지. Assembled, Grown, bHatchesTurned는 FPuzzleState의 것과 같다. */
+	INVERTEDARCHITECT_API bool IsBumpUp(int32 BumpIndex, int32 Phase, const TArray<bool>& Assembled, const TArray<bool>& Grown, bool bHatchesTurned) const;
 
 	/** 기획서 4장의 데모 스테이지. 첫 번째 큐브인 시계이다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeDemo();
@@ -172,6 +193,16 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeGreatTree();
 	/** 열한 번째 큐브인 폭포섬. 수문과 씨앗이 함께 나온다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeWaterfallIsland();
+	/** 열두 번째 큐브인 산호초. 공기방울이 처음 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeCoralReef();
+	/** 열세 번째 큐브인 진주조개. 떠오르는 부품을 파란 부품으로 막아 세운다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakePearlClam();
+	/** 열네 번째 큐브인 난파선. 방울을 터뜨리는 성게가 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeShipwreck();
+	/** 열다섯 번째 큐브인 잠수함. 한 수마다 솟았다 들어가는 해치가 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeSubmarine();
+	/** 열여섯 번째 큐브인 고래. 옆으로 길고, 바다의 규칙이 모두 섞인다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeWhale();
 
 private:
 	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);
@@ -188,6 +219,10 @@ struct FPuzzleState
 	TArray<bool> Assembled;
 	/** 물을 먹고 자란 씨앗인지. FPuzzleLevel::Bumps와 같은 순서. */
 	TArray<bool> Grown;
+	/** 공기방울에 싸여 위로 떠오르는 부품인지. FPuzzleLevel::Parts와 같은 순서. 구멍에 끼우거나 성게에 닿으면 터진다. */
+	TArray<bool> Wrapped;
+	/** 해치가 단계를 시작할 때와 반대로 되어 있는지. 해치가 없는 단계에서는 늘 false이다. */
+	bool bHatchesTurned = false;
 
 	/** NumPhases와 같으면 클리어. */
 	int32 CurrentPhase = 0;
@@ -199,6 +234,9 @@ enum class EPuzzleEventType : uint8
 {
 	PartFell,
 	PartSwept,	// 물에 떠밀렸다.
+	PartFloated,	// 방울에 싸여 떠올랐다.
+	PartWrapped,	// 방울에 싸였다.
+	PartPopped,	// 성게에 닿아 방울이 터졌다. To는 성게의 칸이다.
 	SeedGrown,	// PartIndex는 FPuzzleLevel::Bumps의 번호이다.
 	PartAssembled,
 	PhaseCompleted

@@ -74,3 +74,25 @@ m = new Mesh('SM_Hedge');
 	}
 }
 m.save();
+
+// 공기방울 구멍. 샘처럼 면에 붙고 실제 크기(cm)이다. 매끈하게 깎은 돌 고리이다.
+m = new Mesh('SM_BubbleVent').lathe([[4.3, 0], [7.6, 0], [7.4, 0.9], [6.7, 1.6], [5.8, 1.8], [4.9, 1.5], [4.4, 0.7], [4.3, 0]], 64, 50);
+m.save();
+m = new Mesh('SM_BubbleCore').disc(4.4, 0, 0.7, 40);
+for (const [x, y, r] of [[0, 0, 1.5], [2.3, 1, 0.8], [-1.6, 2, 0.9], [-1.4, -2, 0.7], [1.5, -2.2, 0.95]]) m.ball([x, y, 0.8], r, 14);
+m.save();
+
+// 바다 큐브의 성게와 해치. 한 칸을 채우는 100 단위이고 z가 바깥이다.
+const { put, rod } = require('./sea.js');
+m = new Mesh('SM_Urchin').ball([0, 0, 0], 28, 40);
+for (let i = 0; i < 60; i++) { const z = 1 - 2 * (i + 0.5) / 60, a = i * 2.39996, s = Math.sqrt(1 - z * z); put(m, m => m.lathe([[4.4, 22], [3, 34], [0, 44 + 4 * Math.sin(i * 5)]], 9, 60), [0, 0, 0], [s * Math.cos(a), s * Math.sin(a), z]); }
+m.save();
+// 해치의 테두리는 겉면(z = -50)에 붙고, 솟는 덮개는 그 안에서 오르내린다. 등 넷이 다음 수에 할 일을 알려 준다.
+m = new Mesh('SM_SeaHatchBase').ring(39.5, 49, -50, -43, 72);
+for (let i = 0; i < 8; i++) { const [x, y] = [44.3 * Math.cos((i + 0.5) * Math.PI / 4), 44.3 * Math.sin((i + 0.5) * Math.PI / 4)]; m.ball([x, y, -43], 2.6, 12); }
+m.save();
+m = new Mesh('SM_SeaHatchLamps'); for (let i = 0; i < 4; i++) m.ball([44.3 * Math.cos(i * Math.PI / 2), 44.3 * Math.sin(i * Math.PI / 2), -42.5], 5.2, 18); m.save();
+m = new Mesh('SM_SeaHatchDome').lathe([[36, -50], [36, -6], [38.6, -4], [38.6, 6], [36.4, 9], [30, 16], [18, 22], [0, 24.5]], 72, 35);
+for (const z of [-40, -22]) m.lathe([[36, z - 3], [37.6, z - 2], [37.6, z + 2], [36, z + 3]], 72, 35);
+m.ring(17, 23, 32, 38, 48).lathe([[5, 20], [5, 36], [0, 39]], 20, 40); for (let i = 0; i < 4; i++) { const c = Math.cos(i * Math.PI / 2 + 0.78), s = Math.sin(i * Math.PI / 2 + 0.78); rod(m, [0, 0, 35], [20 * c, 20 * s, 35], 2.6); rod(m, [20 * c, 20 * s, 34], [22 * c, 22 * s, 20], 2); }
+m.save();
