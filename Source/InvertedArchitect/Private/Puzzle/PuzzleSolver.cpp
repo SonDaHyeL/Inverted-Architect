@@ -11,7 +11,7 @@ namespace
 	{
 		for (int32 Index = 0; Index < Level.Bumps.Num(); ++Index)
 		{
-			if (Level.Bumps[Index].Cell == Cell && Level.IsBumpUp(Index, State.CurrentPhase, State.Assembled, State.Grown))
+			if (Level.Bumps[Index].Cell == Cell && Level.IsBumpUp(Index, State.CurrentPhase, State.Assembled, State.Grown, State.bHatchesTurned))
 			{
 				return true;
 			}
@@ -38,6 +38,11 @@ namespace
 			|| HasBump(Level, State, Cell);
 	}
 
+	bool HasUrchin(const FPuzzleLevel& Level, const FPuzzleState& State, const FIntVector& Cell)
+	{
+		return Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.bUrchin && Bump.Phase == State.CurrentPhase && Bump.Cell == Cell; });
+	}
+
 	/** 물이 들어가지 못하는 칸. */
 	bool IsDry(const FPuzzleLevel& Level, const FPuzzleState& State, const FIntVector& Cell)
 	{
@@ -55,13 +60,13 @@ namespace
 		return false;
 	}
 
-	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 6개와 씨앗 3개까지 겹치지 않는다. */
+	/** 같은 Phase 안의 상태를 정수 하나로 줄인다. 앞 단계의 부품은 이미 조립되어 움직이지 않으므로 뺀다. 한 단계에 부품 6개와 씨앗 2개까지 겹치지 않는다. */
 	uint64 MakeKey(const FPuzzleLevel& Level, const FPuzzleState& State)
 	{
 		const FIntVector Size = Level.GridSize;
 		const uint64 NumCells = Size.X * Size.Y * Size.Z;
 		check(NumCells <= 175);
-		uint64 Key = static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir);
+		uint64 Key = (static_cast<uint64>(State.FloorDir) * 6 + static_cast<uint64>(State.BiasDir)) * 2 + (State.bHatchesTurned ? 1 : 0);
 		for (int32 Index = 0; Index < State.PartCells.Num(); ++Index)
 		{
 			const FPuzzlePart& Part = Level.Parts[Index];
@@ -72,6 +77,10 @@ namespace
 			const FIntVector Cell = State.PartCells[Index];
 			Key = Key * NumCells + (Cell.X * Size.Y + Cell.Y) * Size.Z + Cell.Z;
 			Key = Key * 2 + (State.Assembled[Index] ? 1 : 0);
+			if (!Level.Vents.IsEmpty())
+			{
+				Key = Key * 2 + (State.Wrapped[Index] ? 1 : 0);
+			}
 		}
 		for (int32 Index = 0; Index < Level.Bumps.Num(); ++Index)
 		{
@@ -83,15 +92,20 @@ namespace
 		return Key;
 	}
 
-	/** 한 종류의 부품을 모두 끝까지 떨어뜨린다. 하나라도 움직이면 true. */
-	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPuzzleGravity Gravity, TArray<FPuzzleEvent>* OutEvents)
+	/** 부품이 움직이는 까닭. */
+	enum class EPull : uint8 { Floor, Bias, Bubble };
+
+	/** 까닭이 같은 부품을 모두 끝까지 떨어뜨리거나 띄운다. Held는 이번 조작에서 방울에 막 싸여 멈춘 부품이다. 하나라도 움직이면 true. */
+	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPull Pull, TArray<bool>& Held, TArray<FPuzzleEvent>* OutEvents)
 	{
-		const FIntVector Dir = PuzzleDirToVector(Gravity == EPuzzleGravity::Normal ? State.FloorDir : State.BiasDir);
+		const EPuzzleGravity Gravity = Pull == EPull::Bias ? EPuzzleGravity::Biased : EPuzzleGravity::Normal;
+		const bool bFloats = Pull == EPull::Bubble;
+		const FIntVector Dir = PuzzleDirToVector(Pull == EPull::Bias ? State.BiasDir : State.FloorDir) * (bFloats ? -1 : 1);
 
 		TArray<int32, TInlineAllocator<8>> Order;
 		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 		{
-			if (Level.GetGravity(Index, State.Assembled) == Gravity && Level.IsActive(Index, State.CurrentPhase) && !State.Assembled[Index])
+			if (Level.GetGravity(Index, State.Assembled) == Gravity && Level.IsActive(Index, State.CurrentPhase) && !State.Assembled[Index] && State.Wrapped[Index] == bFloats && !Held[Index])
 			{
 				Order.Add(Index);
 			}
@@ -103,13 +117,28 @@ namespace
 		});
 
 		bool bAnyMoved = false;
+		TArray<int32, TInlineAllocator<8>> Caught;
+		TArray<int32, TInlineAllocator<8>> Popped;
 		for (const int32 Index : Order)
 		{
 			const FIntVector From = State.PartCells[Index];
 			FIntVector To = From;
-			while (!IsBlocked(Level, State, Index, To + Dir))
+			bool bCaught = false;
+			while (!bCaught && !IsBlocked(Level, State, Index, To + Dir))
 			{
 				To += Dir;
+				bCaught = Pull == EPull::Floor && Level.HasVent(To, State.CurrentPhase);
+			}
+			if (bCaught)
+			{
+				Caught.Add(Index);
+			}
+			const bool bPopped = bFloats && HasUrchin(Level, State, To + Dir);
+			if (bPopped)
+			{
+				State.Wrapped[Index] = false;
+				Popped.Add(Index);
+				bAnyMoved = true;	// 방울이 터졌으니 다시 떨어져야 한다.
 			}
 			if (To != From)
 			{
@@ -117,8 +146,24 @@ namespace
 				bAnyMoved = true;
 				if (OutEvents)
 				{
-					OutEvents->Add({EPuzzleEventType::PartFell, Index, From, To});
+					OutEvents->Add({bFloats ? EPuzzleEventType::PartFloated : EPuzzleEventType::PartFell, Index, From, To});
 				}
+			}
+		}
+		for (const int32 Index : Caught)
+		{
+			State.Wrapped[Index] = true;
+			Held[Index] = true;
+			if (OutEvents)
+			{
+				OutEvents->Add({EPuzzleEventType::PartWrapped, Index, State.PartCells[Index], State.PartCells[Index]});
+			}
+		}
+		if (OutEvents)
+		{
+			for (const int32 Index : Popped)
+			{
+				OutEvents->Add({EPuzzleEventType::PartPopped, Index, State.PartCells[Index], State.PartCells[Index] + Dir});
 			}
 		}
 		return bAnyMoved;
@@ -197,17 +242,20 @@ namespace
 
 	/**
 	 * 모든 부품이 멈출 때까지 떨어뜨린 뒤 조립하고, Phase가 끝나면 다음 부품을 풀어 반복한다.
-	 * 부품은 서로 밀지 않고, 자기 중력 방향과 물이 꺾이는 방향으로만 움직이므로 반드시 끝난다.
+	 * 부품은 서로 밀지 않고, 자기 중력 방향과 물이 꺾이는 방향으로만 움직이므로 반드시 끝난다. 방울에 싸인 부품은 떠오르기만 하고, 성게에 닿아 터지면 다시 가라앉는다. 한 조작에서 두 번 떠오르지는 않는다.
 	 */
 	void Settle(const FPuzzleLevel& Level, FPuzzleState& State, TArray<FPuzzleEvent>* OutEvents)
 	{
+		TArray<bool> Held;
+		Held.Init(false, Level.Parts.Num());
 		while (!FPuzzleSolver::IsCleared(Level, State))
 		{
 			bool bMoved;
 			do
 			{
-				bMoved = DropParts(Level, State, EPuzzleGravity::Normal, OutEvents);
-				bMoved |= DropParts(Level, State, EPuzzleGravity::Biased, OutEvents);
+				bMoved = DropParts(Level, State, EPull::Floor, Held, OutEvents);
+				bMoved |= DropParts(Level, State, EPull::Bubble, Held, OutEvents);
+				bMoved |= DropParts(Level, State, EPull::Bias, Held, OutEvents);
 				if (!bMoved)
 				{
 					bMoved = SweepParts(Level, State, OutEvents) || GrowSeed(Level, State, OutEvents);	// 물길은 떨어지던 부품이 모두 멈춘 뒤에 정해진다.
@@ -228,6 +276,7 @@ namespace
 				if (Cell == Part.Slot.GetValue())
 				{
 					State.Assembled[Index] = true;
+					State.Wrapped[Index] = false;
 					bAssembled = true;
 					if (OutEvents)
 					{
@@ -255,6 +304,7 @@ namespace
 				Event.Phase = State.CurrentPhase;
 			}
 			++State.CurrentPhase;
+			State.bHatchesTurned = false;
 		}
 	}
 }
@@ -299,6 +349,7 @@ FPuzzleState FPuzzleSolver::MakeInitialState(const FPuzzleLevel& Level, TArray<F
 	}
 	State.Assembled.Init(false, Level.Parts.Num());
 	State.Grown.Init(false, Level.Bumps.Num());
+	State.Wrapped.Init(false, Level.Parts.Num());
 	Settle(Level, State, OutEvents);
 	return State;
 }
@@ -313,6 +364,10 @@ bool FPuzzleSolver::CanApplyMove(const FPuzzleLevel& Level, const FPuzzleState& 
 	{
 		return ArePerpendicular(State.FloorDir, Move.NewDir);
 	}
+	if (Level.HasHatch(State.CurrentPhase) && !Level.NeedsBias(State.CurrentPhase, State.Assembled))
+	{
+		return false;	// 움직일 파란 부품도 없이 해치만 여닫을 수는 없다.
+	}
 	return State.CurrentPhase >= Level.BiasUnlockPhase && ArePerpendicular(State.BiasDir, Move.NewDir);
 }
 
@@ -323,6 +378,7 @@ bool FPuzzleSolver::ApplyMove(const FPuzzleLevel& Level, FPuzzleState& State, co
 		return false;
 	}
 	(Move.Kind == EPuzzleMoveKind::RotateCube ? State.FloorDir : State.BiasDir) = Move.NewDir;
+	State.bHatchesTurned = Level.HasHatch(State.CurrentPhase) && !State.bHatchesTurned;
 	Settle(Level, State, OutEvents);
 	return true;
 }

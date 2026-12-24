@@ -138,6 +138,61 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> ReefSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegX), Cube(PosY), Cube(PosZ)},
+			{Cube(PosX), Cube(PosZ), Cube(NegY), Cube(PosX), Bias(NegY), Bias(PosZ), Bias(PosY)},
+			{Cube(NegZ), Cube(PosY), Cube(NegX), Cube(NegY), Cube(NegZ), Cube(PosY)},
+			{Bias(NegX), Bias(NegZ), Bias(NegY), Cube(NegZ), Cube(PosX), Cube(NegY), Cube(NegX), Bias(PosX), Cube(NegZ)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> PearlSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegX), Cube(NegY), Cube(NegZ), Cube(PosY), Cube(PosZ)},
+			{Cube(NegY), Cube(NegZ), Cube(NegX), Cube(NegY), Cube(PosX), Bias(PosY), Bias(NegX), Bias(NegY)},
+			{Cube(NegZ), Bias(NegX), Cube(NegX), Cube(PosY), Bias(NegY), Bias(PosX), Bias(PosY), Bias(PosZ)},
+			{Cube(PosZ), Cube(NegY), Bias(NegY), Bias(PosZ), Bias(PosY), Bias(NegZ), Cube(NegZ), Cube(PosY), Cube(NegX), Bias(NegY), Bias(PosX), Bias(PosY)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> WreckSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(PosX), Cube(NegY), Cube(PosZ), Cube(NegX), Cube(NegY), Cube(PosX)},
+			{Cube(PosZ), Cube(PosY), Cube(PosX), Cube(NegZ), Cube(PosY), Cube(PosZ), Cube(NegY), Bias(NegY), Bias(PosZ)},
+			{Cube(NegX), Cube(PosY), Cube(PosZ), Cube(PosY), Cube(PosX), Cube(NegZ), Cube(PosY), Cube(PosZ)},
+			{Cube(PosY), Bias(NegX), Bias(NegZ), Cube(NegZ), Cube(NegX), Cube(NegY), Cube(NegZ), Bias(NegY), Cube(NegX)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> SubmarineSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(PosY), Cube(NegX), Cube(PosY), Cube(PosX), Cube(NegY), Cube(NegZ)},
+			{Cube(PosY), Bias(NegY), Bias(PosZ), Cube(NegZ), Bias(NegY), Bias(NegZ), Bias(PosY), Cube(NegY)},
+			{Cube(PosZ), Cube(NegX), Bias(NegX), Cube(NegZ), Cube(PosY), Bias(PosY), Cube(NegX)},
+			{Cube(PosZ), Cube(PosX), Cube(NegZ), Cube(PosY), Cube(PosZ), Cube(PosX), Bias(PosX), Bias(PosY), Bias(NegX), Cube(NegZ)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> WhaleSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(PosX), Cube(PosZ), Cube(NegX), Cube(PosY), Cube(NegX), Cube(NegZ), Cube(PosX), Cube(PosZ)},
+			{Bias(NegX), Bias(PosY), Cube(NegX), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(PosY), Cube(NegZ), Bias(NegZ), Bias(NegY)},
+			{Cube(NegY), Cube(NegX), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(PosX), Bias(PosX), Cube(NegZ), Cube(NegX)},
+			{Cube(PosZ), Cube(PosX), Cube(NegZ), Cube(PosY), Cube(PosX), Cube(NegY), Cube(NegX), Cube(NegZ), Cube(PosX), Bias(PosZ), Cube(NegY), Bias(PosX), Bias(NegZ), Bias(NegX)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -154,7 +209,10 @@ namespace PuzzleTests
 			{TEXT("Watermill"), FPuzzleLevel::MakeWatermill(), WatermillSolution()},
 			{TEXT("Pond"), FPuzzleLevel::MakePond(), PondSolution()},
 			{TEXT("GreatTree"), FPuzzleLevel::MakeGreatTree(), GreatTreeSolution()},
-			{TEXT("Island"), FPuzzleLevel::MakeWaterfallIsland(), IslandSolution()}};
+			{TEXT("Island"), FPuzzleLevel::MakeWaterfallIsland(), IslandSolution()},
+			{TEXT("Reef"), FPuzzleLevel::MakeCoralReef(), ReefSolution()}, {TEXT("Pearl"), FPuzzleLevel::MakePearlClam(), PearlSolution()},
+			{TEXT("Wreck"), FPuzzleLevel::MakeShipwreck(), WreckSolution()}, {TEXT("Submarine"), FPuzzleLevel::MakeSubmarine(), SubmarineSolution()},
+			{TEXT("Whale"), FPuzzleLevel::MakeWhale(), WhaleSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -162,7 +220,8 @@ namespace PuzzleTests
 		TSet<FIntVector> Cells(Session.GetLevel().Walls);
 		for (int32 Index = 0; Index < Session.GetLevel().Bumps.Num(); ++Index)
 		{
-			if (Session.GetLevel().IsBumpUp(Index, Session.GetState().CurrentPhase, Session.GetState().Assembled, Session.GetState().Grown))
+			// 해치는 솟을 칸에 부품이 서 있으면 기다린다.
+			if (!Session.GetLevel().Bumps[Index].bHatch && Session.GetLevel().IsBumpUp(Index, Session.GetState().CurrentPhase, Session.GetState().Assembled, Session.GetState().Grown, Session.GetState().bHatchesTurned))
 			{
 				Cells.Add(Session.GetLevel().Bumps[Index].Cell);
 			}
@@ -550,6 +609,165 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		TestEqual(TEXT("The grown seed stops the water"), FPuzzleSolver::FindWater(Level, State).Last(), FIntVector(2, 0, 0));
 		FPuzzleSolver::ApplyMove(Level, State, Cube(PosY));
 		TestTrue(TEXT("It stays grown when the water leaves"), State.Grown[0]);
+	}
+
+	{
+		// 노란 부품은 방울에 싸여 멈췄다가 다음 조작부터 떠오른다. 파란 부품은 그냥 지나가고, 떠오르는 부품을 막는다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Vents = {{{2, 0, 0}, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 0, 0}), MakePart(EPuzzleGravity::Biased, {4, 4, 0})};
+		Level.Walls = {Unreachable};
+		Level.StartBias = NegY;
+		TArray<FPuzzleEvent> Events;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestFalse(TEXT("Nothing is wrapped at first"), State.Wrapped[0]);
+		TestEqual(TEXT("The biased part falls aside"), State.PartCells[1], FIntVector(4, 0, 0));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX), &Events);
+		TestEqual(TEXT("The bubble holds the part"), State.PartCells[0], FIntVector(2, 0, 0));
+		TestTrue(TEXT("The part is wrapped"), State.Wrapped[0] && Events.ContainsByPredicate([](const FPuzzleEvent& Event) { return Event.Type == EPuzzleEventType::PartWrapped && Event.PartIndex == 0; }));
+		FPuzzleSolver::ApplyMove(Level, State, Bias(NegX));
+		TestEqual(TEXT("It floats up on the next move"), State.PartCells[0], FIntVector(0, 0, 0));
+		TestEqual(TEXT("The bubble does not touch the biased part"), State.PartCells[1], FIntVector(1, 0, 0));
+		TestFalse(TEXT("The biased part is never wrapped"), State.Wrapped[1]);
+		FPuzzleSolver::ApplyMove(Level, State, Cube(NegZ));
+		TestEqual(TEXT("Up follows the cube"), State.PartCells[0], FIntVector(0, 0, 4));
+		TestTrue(TEXT("The bubble stays on"), State.Wrapped[0]);
+	}
+
+	{
+		// 떠오르는 부품은 바닥을 보는 구멍에 들어가고, 끼우면 방울이 터진다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.StartFloor = NegX;
+		Level.Vents = {{{2, 2, 4}, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 2, 4})};
+		Level.Parts[0].Slot = FIntVector(2, 2, 3);
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		State.PartCells[0] = FIntVector(4, 2, 4);
+		FPuzzleSolver::ApplyMove(Level, State, Bias(PosY));
+		TestTrue(TEXT("Wrapped on the way down"), State.Wrapped[0] && State.PartCells[0] == FIntVector(2, 2, 4));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosZ));
+		TestTrue(TEXT("It rises into the hole and the bubble bursts"), FPuzzleSolver::IsCleared(Level, State) && !State.Wrapped[0]);
+	}
+
+	{
+		// 바다 큐브들은 단계마다 공기방울이 없으면 풀 수 없거나 더 오래 걸린다.
+		for (const FStage& Stage : AllStages())
+		{
+			if (Stage.Level.Vents.IsEmpty())
+			{
+				continue;
+			}
+			AddInfo(Stage.Name);
+			FPuzzleSession Session(Stage.Level);
+			for (const TArray<FPuzzleMove>& Moves : Stage.Solution)
+			{
+				if (!Session.GetLevel().Vents.ContainsByPredicate([&Session](const FPuzzleVent& Vent) { return Vent.Phase == Session.GetState().CurrentPhase; }))
+				{
+					for (const FPuzzleMove& Move : Moves)
+					{
+						Session.TryMove(Move);
+					}
+					continue;	// 해치만 나오는 단계
+				}
+				FPuzzleLevel Still = Session.GetLevel();
+				Still.Vents.Reset();
+				const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Still, Session.GetState());
+				TestTrue(TEXT("Every phase uses the bubble"), !Solution || Solution->Num() > Moves.Num());
+				for (const FPuzzleMove& Move : Moves)
+				{
+					Session.TryMove(Move);
+				}
+			}
+			TestTrue(TEXT("Cleared"), Session.IsCleared());
+		}
+	}
+
+	{
+		// 진주조개의 첫 단계는 파란 블록이 천장이 되어 주지 않으면 풀 수 없다.
+		FPuzzleLevel Level = FPuzzleLevel::MakePearlClam();
+		Level.Parts.RemoveAt(Level.Parts.IndexOfByPredicate([](const FPuzzlePart& Part) { return Part.Phase == 0 && Part.Gravity == EPuzzleGravity::Biased; }));
+		TestFalse(TEXT("The blue block is the ceiling"), FPuzzleSolver::FindSolution(Level, FPuzzleSolver::MakeInitialState(Level)).IsSet());
+	}
+
+	{
+		// 떠오르다 성게에 닿으면 방울이 터져 그 자리에서 다시 떨어진다. 떨어지다 닿은 성게는 돌기와 같다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Walls = {Unreachable};
+		Level.Vents = {{{2, 0, 0}, 0}};
+		Level.Bumps = {{.Cell = {2, 0, 3}, .bUrchin = true}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 0, 0})};
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
+		TestTrue(TEXT("Wrapped below the urchin"), State.Wrapped[0]);
+		TArray<FPuzzleEvent> Events;
+		FPuzzleSolver::ApplyMove(Level, State, Cube(NegZ), &Events);
+		if (TestTrue(TEXT("Float, pop, fall"), Events.Num() >= 3))
+		{
+			TestTrue(TEXT("It floats to the urchin"), Events[0].Type == EPuzzleEventType::PartFloated && Events[0].To == FIntVector(2, 0, 2));
+			TestTrue(TEXT("The urchin pops the bubble"), Events[1].Type == EPuzzleEventType::PartPopped && Events[1].To == FIntVector(2, 0, 3));
+			TestTrue(TEXT("Then it falls"), Events[2].Type == EPuzzleEventType::PartFell && Events[2].To == FIntVector(2, 0, 0));
+		}
+	}
+
+	{
+		// 해치는 한 수마다 솟았다 들어간다. 솟을 칸에 부품이 있으면 가두지 않고 비켜나기를 기다린다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Walls = {Unreachable};
+		Level.Bumps = {{.Cell = {2, 0, 0}, .bHatch = true}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 0, 0})};
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestFalse(TEXT("No blue part, no bias move"), FPuzzleSolver::CanApplyMove(Level, State, Bias(PosX)));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
+		TestEqual(TEXT("The hatch opens with the move"), State.PartCells[0], FIntVector(4, 0, 0));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(NegZ));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(NegY));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(NegX));
+		TestEqual(TEXT("It is shut on every other move"), State.PartCells[0], FIntVector(3, 0, 0));
+		State.PartCells[0] = FIntVector(2, 0, 0);
+		FPuzzleSolver::ApplyMove(Level, State, Cube(NegY));
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
+		TestEqual(TEXT("A part is never trapped"), State.PartCells[0], FIntVector(4, 0, 0));
+	}
+
+	{
+		// 성게와 해치는 나오는 단계마다 꼭 필요하다. 성게를 돌기로, 해치를 돌기나 빈칸으로 바꾸면 풀 수 없거나 더 오래 걸린다.
+		for (const FStage& Stage : AllStages())
+		{
+			FPuzzleSession Session(Stage.Level);
+			for (const TArray<FPuzzleMove>& Moves : Stage.Solution)
+			{
+				for (int32 Index = 0; Index < Stage.Level.Bumps.Num(); ++Index)
+				{
+					const FPuzzleBump& Bump = Stage.Level.Bumps[Index];
+					if (Bump.Phase != Session.GetState().CurrentPhase || (!Bump.bUrchin && !Bump.bHatch))
+					{
+						continue;
+					}
+					AddInfo(Stage.Name);
+					const auto TestNeeded = [&](const FPuzzleLevel& Changed)
+					{
+						const TOptional<TArray<FPuzzleMove>> Solution = FPuzzleSolver::FindSolution(Changed, Session.GetState());
+						TestTrue(TEXT("The urchin or hatch is needed"), !Solution || Solution->Num() > Moves.Num());
+					};
+					FPuzzleLevel Plain = Stage.Level;
+					Plain.Bumps[Index] = {Bump.Cell, Bump.Phase};
+					TestNeeded(Plain);
+					if (Bump.bHatch)
+					{
+						Plain.Bumps.RemoveAt(Index);
+						TestNeeded(Plain);
+					}
+				}
+				for (const FPuzzleMove& Move : Moves)
+				{
+					Session.TryMove(Move);
+				}
+			}
+		}
 	}
 
 	{

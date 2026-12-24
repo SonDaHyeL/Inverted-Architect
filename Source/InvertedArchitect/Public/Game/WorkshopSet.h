@@ -24,6 +24,8 @@ public:
 
 	/** 공방의 불을 줄인다. 0이면 그대로이고 1이면 캄캄하다. */
 	void SetDim(double NewDim);
+	/** 탁자를 어둠 속으로 내린다. 1이면 공방 전체를 숨긴다. */
+	void SetAway(double NewAway);
 
 protected:
 	virtual void BeginPlay() override;
@@ -43,6 +45,7 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> LampBulbs;
 
 	double Dim = 0;
+	double Away = 0;
 
 	void BuildWall(int32 Side);
 	void FillShelf(USceneComponent* Wall, float Height, FRandomStream& Random);

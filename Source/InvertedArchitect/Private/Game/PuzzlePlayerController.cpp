@@ -56,6 +56,7 @@ void APuzzlePlayerController::BeginPlay()
 	SetVolume(Volume);
 
 	TArray<FText> CubeNames;
+	TArray<int32> CubeGroups;
 	for (const FPuzzleCube& Each : GetPuzzleCubes())
 	{
 		bool bDone = false;
@@ -65,6 +66,7 @@ void APuzzlePlayerController::BeginPlay()
 			DoneCubes.Add(CubeNames.Num());
 		}
 		CubeNames.Add(Each.Name);
+		CubeGroups.Add(static_cast<int32>(Each.Theme));
 	}
 
 	const auto SessionState = [this](bool (FPuzzleSession::*Query)() const)
@@ -84,6 +86,8 @@ void APuzzlePlayerController::BeginPlay()
 		.CanChangeWindow(!GIsEditor)
 		.OnToggleFullscreen_UObject(this, &APuzzlePlayerController::ToggleFullscreen)
 		.CubeNames(CubeNames)
+		.CubeGroups(CubeGroups)
+		.GroupNames({LOCTEXT("Workshop", "공방"), LOCTEXT("Nature", "자연"), LOCTEXT("Sea", "바다")})
 		.IsCubeDone([this](int32 Index) { return IsCubeDone(Index); })
 		.HasNextCube_UObject(this, &APuzzlePlayerController::HasNextCube)
 		.OnPickCube_UObject(this, &APuzzlePlayerController::PlayCube)

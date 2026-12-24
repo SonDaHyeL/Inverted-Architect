@@ -20,3 +20,13 @@ for (let i = 0; i < N; i++) {
 	a[i] = (hiss[i] * Math.sqrt(w) + (i < FADE ? hiss[N + i] * Math.sqrt(1 - w) : 0)) * (1 + 0.1 * Math.sin(turn * 3) + 0.07 * Math.sin(turn * 5 + 1));
 }
 save('S_Water', a, 0.24);
+
+// 공기방울이 부품을 감싸는 소리. 물속에서 둥글게 한 번만 울린다.
+const b = new Float64Array(Math.round(R * 0.5));
+let phase = 0;
+for (let i = 0; i < b.length; i++) {
+	const t = i / R;
+	phase += 2 * Math.PI * (210 + 330 * (1 - Math.exp(-t * 16))) / R;
+	b[i] = (Math.sin(phase) + 0.18 * Math.sin(2 * phase)) * Math.min(1, t / 0.012) * Math.exp(-t * 11);
+}
+save('S_Bubble', b, 0.4);

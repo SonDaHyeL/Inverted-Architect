@@ -6,9 +6,12 @@
 #include "Puzzle/PuzzleSession.h"
 #include "GravityCubeManager.generated.h"
 
+class UBubbleComponent;
+class USeaSceneComponent;
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
 struct FPuzzleCube;
+struct FSeaBody;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USoundBase;
@@ -225,6 +228,16 @@ private:
 	void UpdateTrails(float DeltaSeconds);
 	/** 화면에 보이는 자세와 부품에 맞춰 물을 흘린다. */
 	void UpdateWater(float DeltaSeconds);
+	void UpdateBubbles(float DeltaSeconds);
+	void UpdateSeaScene(float DeltaSeconds);
+	/** 몸통과 돌기의 재질. 큐브의 묶음에 맞춘다. */
+	UMaterialInterface* GetCoreMaterial() const;
+	/** 바다 묶음의 큐브가 아니면 null. */
+	const FSeaBody* GetSeaBody() const;
+	/** 구멍이나 겉면의 칸에서 바깥을 보는 방향. */
+	FVector GetSurfaceOut(const FIntVector& Cell) const;
+	/** 해치는 한 수마다 뒤집힌다. */
+	void TurnHatches();
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color, const FPuzzleFinish& Finish);
 	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
@@ -263,8 +276,8 @@ private:
 	TArray<float> FallSeconds;
 	/** 지금 연출의 시간이 정해졌는지. 물을 기다리는 동안에는 아니다. */
 	bool bStageTimed = false;
-	/** FallingNow가 떨어지는 대신 물에 떠밀리는 중인지. */
-	bool bSweeping = false;
+	/** FallingNow가 떨어지는 대신 물에 떠밀리거나 방울에 싸여 떠오르는 중인지. */
+	bool bGliding = false;
 
 	/** 화면에 보이는 자세와 부품 위치 (칸 단위). */
 	FQuat CubeRotation = FQuat::Identity;
@@ -277,6 +290,8 @@ private:
 	TArray<FVector> CellsStart;
 	TArray<bool> ShownAssembled;
 	TArray<bool> ShownGrown;
+	TArray<bool> ShownWrapped;
+	bool bShownHatchesTurned = false;
 	/** 물이 닿기를 기다리는 씨앗. 없으면 INDEX_NONE. */
 	int32 GrowingSeed = INDEX_NONE;
 	int32 ShownPhase = 0;
@@ -375,6 +390,8 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> CoreMeshes;
+	/** CoreMeshes와 같은 순서. */
+	TArray<FLinearColor> CoreColors;
 
 	/** 돌로 된 몸통에 이끼가 번진 정도. */
 	float Moss = 0;
@@ -383,6 +400,14 @@ private:
 	UPROPERTY()
 	TObjectPtr<UWaterStreamComponent> Water;
 
+	/** 공기방울 구멍이 없는 큐브에서는 비어 있다. */
+	UPROPERTY()
+	TObjectPtr<UBubbleComponent> Bubbles;
+
+	/** 바다 묶음의 큐브에만 있다. */
+	UPROPERTY()
+	TObjectPtr<USeaSceneComponent> SeaScene;
+
 	/** FPuzzleLevel::Bumps와 같은 순서. */
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BumpMeshes;
@@ -390,6 +415,16 @@ private:
 	/** 디딤돌이 솟을 자리의 테두리. 디딤돌이 아니면 비어 있다. */
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> StepOutlines;
+
+	/** 해치의 테두리와 등. 해치가 아니면 비어 있다. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> HatchBases;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> HatchLamps;
+
+	/** 성게가 방울을 터뜨린 시각. BumpMeshes와 같은 순서. */
+	TArray<double> PopTimes;
 
 	/** 돌기마다 솟은 정도. 차단기는 짝이 되는 부품을 끼우면 0으로 줄어든다. */
 	TArray<float> BumpHeights;
@@ -466,6 +501,25 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> StoneMaterial;
 
+	/** 바다 묶음의 몸통에 쓰는 모델과 재질. */
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UStaticMesh>> SeaMeshes;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UMaterialInterface>> SeaMaterials;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> UrchinMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HatchBaseMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HatchDomeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HatchLampsMesh;
+
 	UPROPERTY()
 	TObjectPtr<USoundBase> TurnSound;
 
@@ -480,4 +534,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> NoteSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> BubbleSound;
 };

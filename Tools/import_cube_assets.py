@@ -22,11 +22,16 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
     mesh = U.load_asset('/Game/Meshes/' + name)
     box = mesh.get_bounding_box()
     U.log('mesh %s %s %s' % (name, box.min, box.max))
+    if name.startswith(('SM_Whale_Mother', 'SM_Whale_Sea')):
+        # 정점을 굽이치게 하거나 방보다 커서 나나이트를 쓰지 않는다.
+        nanite = mesh.get_editor_property('nanite_settings')
+        nanite.set_editor_property('enabled', False)
+        mesh.set_editor_property('nanite_settings', nanite)
     U.EditorAssetLibrary.save_loaded_asset(mesh)
 
 for name in import_all('Audio/*.wav', '/Game/Audio'):
     wave = U.load_asset('/Game/Audio/' + name)
-    if not name.endswith('_Chime'):
+    if not name.endswith(('_Chime', '_Bubble')):
         # 아직 안 들리는 겹도 같은 자리에서 계속 돌아야 박자가 맞는다.
         wave.set_editor_property('looping', True)
         wave.set_editor_property('virtualization_mode', U.VirtualizationMode.PLAY_WHEN_SILENT)
@@ -315,3 +320,211 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Stone'):
     lib.recompile_material(m)
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_Stone')
+
+# 공기방울과 어항의 유리. 가장자리로 갈수록 짙고 무지갯빛이 흐르며, 가운데는 거의 비친다. Film은 무지갯빛의 세기이다.
+BUBBLE = '''
+float F = 1.0 - saturate(dot(Normal, View));
+float Rim = F * F * F;
+float3 Hue = 0.5 + 0.5 * cos(6.283 * (F * 1.5 + float3(0.0, 0.33, 0.67)) + Time * 0.7 + Normal.z * 2.5 + Normal.x * 1.5);
+float Shine = pow(saturate(dot(Normal, normalize(float3(-0.35, -0.45, 0.8)))), 60.0) + 0.4 * pow(saturate(dot(Normal, normalize(float3(0.5, 0.4, -0.7)))), 30.0);
+float3 Light = Color * lerp(float3(1, 1, 1), Hue * 1.7, Film) * (0.25 + 1.1 * Rim) + Shine;
+return float4(Light, saturate(0.05 + 0.8 * Rim + 0.7 * Shine) * Fade);
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Bubble'):
+    m, shape = make_coded('M_Bubble', BUBBLE, U.CustomMaterialOutputType.CMOT_FLOAT4, dict(
+        Normal=('PixelNormalWS', {}), View=('CameraVectorWS', {}), Time=('Time', {}),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(.6, .95, 1, 1))),
+        Film=('ScalarParameter', dict(parameter_name='Film', default_value=.5)),
+        Fade=('ScalarParameter', dict(parameter_name='Fade', default_value=1))))
+    m.set_editor_property('blend_mode', U.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT)
+    lib.connect_material_property(mask(m, shape, r=True, g=True, b=True), '', U.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.connect_material_property(mask(m, shape, a=True), '', U.MaterialProperty.MP_OPACITY)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Bubble')
+
+# 바닷속 큐브의 몸통. M_Stone과 똑같이 쓰는 젖은 바위이고, Moss를 올리면 초록 해조가 번진다. Nacre가 1이면 해조 대신 무지갯빛 자개가 드러난다. 물결을 지난 햇빛이 월드 위쪽에서 어른거린다.
+SEASTONE = NOISE + '''
+float3 L = abs(Position) * 0.02;
+float Edge = max(min(L.x, L.y), max(min(max(L.x, L.y), L.z), 0.0));
+float3 P = (Position + 50.0 + Offset * 100.0) * 0.01;
+float Ridge = 1.0 - abs(2.0 * Noise.At(P * 1.15 + 9.0) - 1.0);
+float Crack = smoothstep(0.955, 0.985, Ridge) * smoothstep(0.38, 0.5, Noise.At(P * 0.9 + 21.0));
+float Joint = smoothstep(0.93, 0.985, Edge);
+float Worn = smoothstep(0.74, 0.88, Edge + 0.1 * (Noise.At(P * 7.0) - 0.5)) * (1.0 - Joint);
+float Tone = 1.0 + 0.7 * (Noise.At(P * 2.2) - 0.5) + 0.22 * (Noise.At(P * 9.0) - 0.5) + 0.12 * (Noise.At(P * 40.0) - 0.5);
+float3 Rock = Color * Tone * (1.0 + 0.28 * Worn) * (1.0 - 0.6 * Crack) * (1.0 - 0.55 * Joint);
+float Spread = Noise.At(P * 1.9 + 3.0) * 0.66 + Noise.At(P * 6.0) * 0.26 + Noise.At(P * 18.0) * 0.08 + 0.1 * smoothstep(0.6, 1.0, Edge);
+float Green = smoothstep(0.0, 0.05, Spread - lerp(0.7, 0.56, Moss)) * step(0.001, Moss);
+float3 Leaf = MossColor * (0.6 + 0.8 * Noise.At(P * 26.0));
+float Layer = Noise.At(P * 0.9 + 5.0) * 1.3 + 0.7 * dot(Normal, View);
+Leaf = lerp(Leaf, MossColor * (0.82 + 0.26 * cos(6.283 * (Layer + float3(0.0, 0.33, 0.67)))), Nacre);
+Green = lerp(Green, 0.75 * smoothstep(0.0, 0.16, Spread - lerp(0.7, 0.56, Moss)) * step(0.001, Moss), Nacre);
+float3 W = World * 0.055;
+float2 Flat = W.xy + W.z * float2(0.55, -0.4);
+float A = 1.0 - abs(2.0 * Noise.At(float3(Flat, Time * 0.3)) - 1.0);
+float B = 1.0 - abs(2.0 * Noise.At(float3(Flat * 1.7 + 11.0, Time * 0.38 + 5.0)) - 1.0);
+float Ripple = pow(saturate(A * 0.6 + B * 0.42), 6.0) * (0.25 + 0.75 * saturate(Normal.z * 0.7 + 0.45));
+return float4(lerp(Rock, Leaf, Green), Ripple);
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_SeaStone'):
+    m, shape = make_coded('M_SeaStone', SEASTONE, U.CustomMaterialOutputType.CMOT_FLOAT4, dict(
+        Position=('LocalPosition', {}), World=('WorldPosition', {}), Normal=('PixelNormalWS', {}), View=('CameraVectorWS', {}), Time=('Time', {}),
+        Nacre=('ScalarParameter', dict(parameter_name='Nacre', default_value=0)),
+        Offset=('VectorParameter', dict(parameter_name='Offset', default_value=U.LinearColor(0, 0, 0, 0))),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(.1, .14, .16, 1))),
+        MossColor=('VectorParameter', dict(parameter_name='MossColor', default_value=U.LinearColor(.1, .2, .035, 1))),
+        Moss=('ScalarParameter', dict(parameter_name='Moss', default_value=0))))
+    P = U.MaterialProperty
+
+    def sea(kind, **values):
+        n = lib.create_material_expression(m, getattr(U, 'MaterialExpression' + kind), -250, 500)
+        for key, value in values.items():
+            n.set_editor_property(key, value)
+        return n
+
+    def pair_up(kind, a, b):
+        n = sea(kind)
+        lib.connect_material_expressions(a, '', n, 'A')
+        lib.connect_material_expressions(b, '', n, 'B')
+        return n
+
+    base = mask(m, shape, r=True, g=True, b=True)
+    lib.connect_material_property(base, '', P.MP_BASE_COLOR)
+    lib.connect_material_property(sea('ScalarParameter', parameter_name='Metallic', default_value=0), '', P.MP_METALLIC)
+    lib.connect_material_property(sea('ScalarParameter', parameter_name='Roughness', default_value=.6), '', P.MP_ROUGHNESS)
+    glow = pair_up('Multiply', base, sea('ScalarParameter', parameter_name='Glow', default_value=0))
+    light = pair_up('Multiply', mask(m, shape, a=True), sea('Constant3Vector', constant=U.LinearColor(.035, .13, .14, 1)))
+    lib.connect_material_property(pair_up('Add', glow, light), '', P.MP_EMISSIVE_COLOR)
+    m.set_editor_property('used_with_nanite', True)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_SeaStone')
+
+# 자개와 진주. M_Surface처럼 쓰고, 보는 각도와 자리에 따라 분홍, 초록, 보랏빛이 옅게 어른거린다.
+NACRE = NOISE + '''
+float Face = saturate(dot(Normal, View));
+float Layer = Noise.At(Position * 0.018 + 4.0) * 1.5 + Noise.At(Position * 0.05) * 0.35 + 1.1 * Face;
+float3 Hue = 0.5 + 0.5 * cos(6.283 * (Layer + float3(0.0, 0.33, 0.67)));
+float Rim = pow(1.0 - Face, 3.0);
+return lerp(Color, Color * (0.5 + 0.9 * Hue), 0.4) + Hue * Rim * 0.12;
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Nacre'):
+    m, shape = make_coded('M_Nacre', NACRE, U.CustomMaterialOutputType.CMOT_FLOAT3, dict(
+        Position=('LocalPosition', {}), Normal=('PixelNormalWS', {}), View=('CameraVectorWS', {}),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(.9, .84, .82, 1)))))
+    P = U.MaterialProperty
+    lib.connect_material_property(shape, '', P.MP_BASE_COLOR)
+    for name, value, prop in (('Metallic', 0, P.MP_METALLIC), ('Roughness', .18, P.MP_ROUGHNESS), ('Glow', .05, None)):
+        n = lib.create_material_expression(m, U.MaterialExpressionScalarParameter, -400, 400)
+        n.set_editor_property('parameter_name', name)
+        n.set_editor_property('default_value', value)
+        if prop:
+            lib.connect_material_property(n, '', prop)
+        else:
+            glow = lib.create_material_expression(m, U.MaterialExpressionMultiply, -150, 400)
+            lib.connect_material_expressions(shape, '', glow, 'A')
+            lib.connect_material_expressions(n, '', glow, 'B')
+            lib.connect_material_property(glow, '', P.MP_EMISSIVE_COLOR)
+    m.set_editor_property('used_with_nanite', True)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Nacre')
+
+# 고래 큐브의 마지막에 방을 채우는 바다. 안쪽을 보는 공(SM_Whale_SeaDome)에 쓰고 스스로 빛난다. 위는 물결이 어른거리는 수면이고 아래로 갈수록 깊다.
+SEA = NOISE + '''
+float3 D = normalize(Position);
+float H = D.z;
+float3 C = lerp(float3(0.002, 0.018, 0.06), float3(0.006, 0.1, 0.2), smoothstep(-0.9, 0.05, H));
+C = lerp(C, float3(0.025, 0.3, 0.42), smoothstep(0.0, 0.62, H));
+C = lerp(C, float3(0.3, 0.75, 0.8), smoothstep(0.5, 1.0, H) * 0.75);
+float2 Q = D.xy / max(H, 0.12) * 1.6;
+float A = 1.0 - abs(2.0 * Noise.At(float3(Q * 1.6, Time * 0.35)) - 1.0);
+float B = 1.0 - abs(2.0 * Noise.At(float3(Q * 2.7 + 11.0, Time * 0.45 + 5.0)) - 1.0);
+C += pow(saturate(A * 0.6 + B * 0.42), 6.0) * float3(0.35, 0.7, 0.7) * smoothstep(0.25, 0.75, H);
+C += float3(0.6, 0.85, 0.8) * pow(saturate(dot(D, normalize(float3(-0.5, 0.28, 0.82)))), 22.0) * 0.5;
+return C * Color;
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Sea'):
+    m, shape = make_coded('M_Sea', SEA, U.CustomMaterialOutputType.CMOT_FLOAT3, dict(
+        Position=('LocalPosition', {}), Time=('Time', {}),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(1, 1, 1, 1)))))
+    m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT)
+    lib.connect_material_property(shape, '', U.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Sea')
+
+# 고래의 살갗. Side는 0 몸통, 1 지느러미의 윗면, 2 아랫면, 3 눈과 입선이고, 4는 바닥의 모래이다. Swim(라디안)과 Flap으로 몸과 가슴지느러미를 굽이치게 하고, Turn은 도는 쪽으로 휜 정도이다.
+WHALE = NOISE + '''
+#define FBM(P) (Noise.At(P) * 0.5 + Noise.At((P) * 2.1) * 0.27 + Noise.At((P) * 4.3) * 0.15 + Noise.At((P) * 8.7) * 0.08)
+float3 P = Position + 300.0;
+float A = FBM(P * 0.13), B = FBM(P * float3(0.35, 0.5, 0.5) + 9.0);
+float3 Back = lerp(float3(0.02, 0.042, 0.066), float3(0.062, 0.115, 0.17), A);
+Back = lerp(Back, float3(0.15, 0.21, 0.26), smoothstep(0.56, 0.86, B) * 0.42 * smoothstep(0.42, 0.62, FBM(P * 0.05 + 40.0)));
+Back += float3(0.028, 0.04, 0.05) * smoothstep(0.012, 0.0, abs(FBM(P * float3(0.05, 0.21, 0.17) + 3.0) - 0.47)) * smoothstep(0.5, 0.6, FBM(P * 0.06 + 20.0));
+float3 Pale = lerp(float3(0.36, 0.41, 0.43), float3(0.66, 0.68, 0.66), A);
+Pale = lerp(Pale, Back, smoothstep(0.5, 0.78, B) * 0.45);
+float Up = Position.z + FBM(P * float3(0.07, 0.1, 0.1)) * 9.0 - 4.5 - Position.x * 0.03;
+float Belly = (1.0 - smoothstep(-9.5, -3.0, Up)) * smoothstep(-34.0, 2.0, Position.x) * (1.0 - smoothstep(13.5, 17.0, abs(Position.y)));
+float3 Under = lerp(float3(0.5, 0.55, 0.56), float3(0.03, 0.055, 0.08), smoothstep(0.5, 0.62, FBM(P * 0.3 + 5.0)) * 0.75 + 0.1 * FBM(P * 0.16));
+float3 Skin = Side < 0.5 ? lerp(Back, Pale, Belly) : Side < 1.5 ? Back : Side < 2.5 ? Under : float3(0.004, 0.005, 0.007);
+float Far = 0.0;
+if (Side > 3.5)
+{
+    Skin = float3(0.2, 0.2, 0.15) * (0.75 + 0.5 * FBM(P * 0.03));
+    Far = smoothstep(230.0, 610.0, length(Position.xy));
+    Skin = lerp(Skin, float3(0.004, 0.085, 0.17), Far);
+}
+float2 Flat = World.xy * 0.034 + World.z * float2(0.02, -0.014);
+float R1 = 1.0 - abs(2.0 * Noise.At(float3(Flat, Time * 0.3)) - 1.0);
+float R2 = 1.0 - abs(2.0 * Noise.At(float3(Flat * 1.7 + 11.0, Time * 0.38 + 5.0)) - 1.0);
+return float4(Skin, lerp(pow(saturate(R1 * 0.6 + R2 * 0.42), 6.0) * smoothstep(-0.25, 0.75, Normal.z), 1.0, Far));
+'''
+WHALE_SWIM = '''
+float Back = saturate((24.0 - Position.x) / 104.0);
+float Fin = smoothstep(13.4, 17.0, abs(Position.y)) * step(-12.0, Position.x);
+float Z = (1.4 + 13.0 * Back * Back) * sin(Swim + Position.x * 0.03) - 1.4 * sin(Swim) + Fin * (abs(Position.y) - 13.4) * 0.5 * Flap;
+return float3(0, Turn * Position.x * Position.x * 0.0021, Z * saturate(Turn));
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Whale'):
+    # 헤엄은 정점에서만 셈하므로 무늬가 몸에 붙어 있도록 굽이치기 전의 자리를 쓴다.
+    still = dict(included_offsets=U.PositionIncludedOffsets.EXCLUDE_OFFSETS)
+    m, shape = make_coded('M_Whale', WHALE, U.CustomMaterialOutputType.CMOT_FLOAT4, dict(
+        Position=('LocalPosition', still), World=('WorldPosition', {}), Normal=('PixelNormalWS', {}), Time=('Time', {}),
+        Side=('ScalarParameter', dict(parameter_name='Side', default_value=0))))
+
+    def whale(kind, **values):
+        n = lib.create_material_expression(m, getattr(U, 'MaterialExpression' + kind), -250, 700)
+        for key, value in values.items():
+            n.set_editor_property(key, value)
+        return n
+
+    pins = []
+    sources = dict(Position=whale('LocalPosition', **still), Swim=whale('ScalarParameter', parameter_name='Swim'), Flap=whale('ScalarParameter', parameter_name='Flap'), Turn=whale('ScalarParameter', parameter_name='Turn'))
+    for pin_name in sources:
+        pin = U.CustomInput()
+        pin.set_editor_property('input_name', pin_name)
+        pins.append(pin)
+    bend = whale('Custom', code=WHALE_SWIM, description='Swim', output_type=U.CustomMaterialOutputType.CMOT_FLOAT3, inputs=pins)
+    for pin_name, source in sources.items():
+        if not lib.connect_material_expressions(source, '', bend, pin_name):
+            U.log_error('link failed M_Whale.' + pin_name)
+    turned = whale('Transform', transform_source_type=U.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL, transform_type=U.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    lib.connect_material_expressions(bend, '', turned, '')
+    P = U.MaterialProperty
+    lib.connect_material_property(turned, '', P.MP_WORLD_POSITION_OFFSET)
+    base = mask(m, shape, r=True, g=True, b=True)
+    lib.connect_material_property(base, '', P.MP_BASE_COLOR)
+    lib.connect_material_property(whale('Constant', r=.42), '', P.MP_ROUGHNESS)
+    lit = whale('Multiply')
+    lib.connect_material_expressions(mask(m, shape, a=True), '', lit, 'A')
+    tint = whale('Add')
+    lib.connect_material_expressions(base, '', tint, 'A')
+    lib.connect_material_expressions(whale('Constant3Vector', constant=U.LinearColor(.02, .035, .04, 1)), '', tint, 'B')
+    lib.connect_material_expressions(tint, '', lit, 'B')
+    lib.connect_material_property(lit, '', P.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Whale')

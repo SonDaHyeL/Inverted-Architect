@@ -7,6 +7,26 @@
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
 
+/** 시작 화면에서 큐브를 나누는 묶음. 몸통의 재질도 여기에 맞춘다. */
+enum class EPuzzleTheme : uint8
+{
+	Workshop,	// 금속
+	Nature,		// 이끼가 번지는 돌
+	Sea			// 산호가 번지는 젖은 바위
+};
+
+/** 바다 묶음의 큐브를 꾸미는 모습. USeaSceneComponent가 쓴다. */
+enum class ESeaStyle : uint8
+{
+	Reef,	// 산호와 해조가 우거진 바위
+	Pearl,	// 조가비와 진주가 박힌 모래빛 돌
+	Wreck,	// 쇠를 두른 낡은 널빤지
+	Submarine,	// 못을 박은 청록 철판
+	Whale	// 산호와 해초가 자란 푸른 돌
+};
+
+inline constexpr ESeaStyle AllSeaStyles[] = {ESeaStyle::Reef, ESeaStyle::Pearl, ESeaStyle::Wreck, ESeaStyle::Submarine, ESeaStyle::Whale};
+
 /** 공방에서 고를 수 있는 큐브 하나. 새 큐브는 GetPuzzleCubes에 한 줄을 더해 만든다. */
 struct FPuzzleCube
 {
@@ -21,8 +41,10 @@ struct FPuzzleCube
 	/** 몸통의 색. 완성하면 ClearedColor로 밝아진다. */
 	FLinearColor Color;
 	FLinearColor ClearedColor;
-	/** 몸통이 금속 대신 이끼가 번지는 돌인지. */
-	bool bStone = false;
+	EPuzzleTheme Theme = EPuzzleTheme::Workshop;
+	ESeaStyle Sea = ESeaStyle::Reef;
+
+	bool IsStone() const { return Theme != EPuzzleTheme::Workshop; }
 };
 
 INVERTEDARCHITECT_API const TArray<FPuzzleCube>& GetPuzzleCubes();

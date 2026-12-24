@@ -6,6 +6,8 @@
 #include "Game/ClockCaseComponent.h"
 #include "Game/ClockworkBirdComponent.h"
 #include "Game/ClockworkComponent.h"
+#include "Game/CoralReefCaseComponent.h"
+#include "Game/CoralReefComponent.h"
 #include "Game/GardenCaseComponent.h"
 #include "Game/GardenComponent.h"
 #include "Game/GreatTreeCaseComponent.h"
@@ -14,14 +16,22 @@
 #include "Game/LighthouseComponent.h"
 #include "Game/MusicBoxCaseComponent.h"
 #include "Game/MusicBoxComponent.h"
+#include "Game/PearlClamCaseComponent.h"
+#include "Game/PearlClamComponent.h"
 #include "Game/PondCaseComponent.h"
 #include "Game/PondComponent.h"
+#include "Game/ShipwreckCaseComponent.h"
+#include "Game/ShipwreckComponent.h"
 #include "Game/SteamTrainCaseComponent.h"
 #include "Game/SteamTrainComponent.h"
+#include "Game/SubmarineCaseComponent.h"
+#include "Game/SubmarineComponent.h"
 #include "Game/WaterfallIslandCaseComponent.h"
 #include "Game/WaterfallIslandComponent.h"
 #include "Game/WatermillCaseComponent.h"
 #include "Game/WatermillComponent.h"
+#include "Game/WhaleCaseComponent.h"
+#include "Game/WhaleComponent.h"
 
 #define LOCTEXT_NAMESPACE "PuzzleCube"
 
@@ -106,7 +116,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("GardenGoal3", "고사리가 물을 막고 있습니다. 비켜나면 해바라기가 떠밀려 고사리의 받침이 됩니다"),
 				LOCTEXT("GardenGoal4", "해바라기를 번데기의 받침으로 쓰세요. 번데기를 끼우면 해바라기의 구멍이 열립니다")
 			},
-			FLinearColor(0.12f, 0.1f, 0.078f), FLinearColor(0.2f, 0.17f, 0.12f), true	// 이끼 낀 돌
+			FLinearColor(0.12f, 0.1f, 0.078f), FLinearColor(0.2f, 0.17f, 0.12f), EPuzzleTheme::Nature	// 이끼 낀 돌
 		},
 		{
 			TEXT("Watermill"), LOCTEXT("Watermill", "물레방아"), FPuzzleLevel::MakeWatermill(),
@@ -117,7 +127,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("WatermillGoal3", "노란 블록은 물에 떠밀립니다. 물을 이용해 밀 이삭의 받침으로 보내세요"),
 				LOCTEXT("WatermillGoal4", "바람개비를 끼우면 수문과 차단기가 함께 열립니다. 그다음 물레바퀴를 물에 맡기세요")
 			},
-			FLinearColor(0.13f, 0.1f, 0.07f), FLinearColor(0.22f, 0.17f, 0.1f), true	// 누런 돌
+			FLinearColor(0.13f, 0.1f, 0.07f), FLinearColor(0.22f, 0.17f, 0.1f), EPuzzleTheme::Nature	// 누런 돌
 		},
 		{
 			TEXT("Pond"), LOCTEXT("Pond", "연못"), FPuzzleLevel::MakePond(),
@@ -128,7 +138,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("PondGoal3", "파란 블록으로 다시 둑을 쌓아 물길을 꺾으세요. 잉어가 그 물을 탑니다"),
 				LOCTEXT("PondGoal4", "잠자리를 끼우면 차단기가 내려갑니다. 연꽃은 마지막에 물을 타고 갑니다")
 			},
-			FLinearColor(0.07f, 0.095f, 0.095f), FLinearColor(0.12f, 0.17f, 0.165f), true	// 푸른 돌
+			FLinearColor(0.07f, 0.095f, 0.095f), FLinearColor(0.12f, 0.17f, 0.165f), EPuzzleTheme::Nature	// 푸른 돌
 		},
 		{
 			TEXT("GreatTree"), LOCTEXT("GreatTree", "큰 나무"), FPuzzleLevel::MakeGreatTree(),
@@ -139,7 +149,7 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("GreatTreeGoal3", "노란 블록과 덤불이 모두 받침이 됩니다. 딱따구리가 걸릴 자리를 만드세요"),
 				LOCTEXT("GreatTreeGoal4", "새싹이 자라면 물길도 바뀝니다. 꽃망울을 끼우면 열매의 구멍이 열립니다")
 			},
-			FLinearColor(0.12f, 0.085f, 0.055f), FLinearColor(0.2f, 0.14f, 0.085f), true	// 나무껍질 빛의 돌
+			FLinearColor(0.12f, 0.085f, 0.055f), FLinearColor(0.2f, 0.14f, 0.085f), EPuzzleTheme::Nature	// 나무껍질 빛의 돌
 		},
 		{
 			TEXT("WaterfallIsland"), LOCTEXT("WaterfallIsland", "폭포섬"), FPuzzleLevel::MakeWaterfallIsland(),
@@ -150,7 +160,62 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("WaterfallIslandGoal3", "노란 블록을 물에 떠밀려 보내 갈매기의 받침으로 쓰세요"),
 				LOCTEXT("WaterfallIslandGoal4", "히비스커스가 수문을 엽니다. 그 물로 덤불을 키워 야자의 받침을 만드세요")
 			},
-			FLinearColor(0.13f, 0.095f, 0.075f), FLinearColor(0.23f, 0.17f, 0.125f), true	// 붉은 바위
+			FLinearColor(0.13f, 0.095f, 0.075f), FLinearColor(0.23f, 0.17f, 0.125f), EPuzzleTheme::Nature	// 붉은 바위
+		},
+		{
+			TEXT("CoralReef"), LOCTEXT("CoralReef", "산호초"), FPuzzleLevel::MakeCoralReef(),
+			UCoralReefComponent::StaticClass(), UCoralReefCaseComponent::StaticClass(),
+			{
+				LOCTEXT("CoralReefGoal1", "노란 부품이 공기방울 구멍에 닿으면 방울에 싸여 멈춥니다. 그다음부터는 아래가 아니라 위로 떠오릅니다"),
+				LOCTEXT("CoralReefGoal2", "파란 해마는 방울에 싸이지 않습니다. 불가사리는 방울을 타고 올라가 넣으세요"),
+				LOCTEXT("CoralReefGoal3", "떠오르는 흰동가리는 위쪽이 막혀야 멈춥니다. 노란 블록과 돌기를 천장으로 쓰세요"),
+				LOCTEXT("CoralReefGoal4", "산호를 끼우면 차단기가 열립니다. 해파리는 방울에 싸여 아래를 보는 구멍으로 떠오릅니다")
+			},
+			FLinearColor(0.075f, 0.11f, 0.105f), FLinearColor(0.1f, 0.145f, 0.138f), EPuzzleTheme::Sea	// 젖은 바위
+		},
+		{
+			TEXT("PearlClam"), LOCTEXT("PearlClam", "진주조개"), FPuzzleLevel::MakePearlClam(),
+			UPearlClamComponent::StaticClass(), UPearlClamCaseComponent::StaticClass(),
+			{
+				LOCTEXT("PearlClamGoal1", "파란 블록은 큐브를 돌려도 그 자리에 있습니다. 방울을 타고 떠오르는 연잎성게를 파란 블록 밑에 세우세요"),
+				LOCTEXT("PearlClamGoal2", "엔젤피시를 바로 넣지 마세요. 앵무조개가 떠오를 때 머리 위를 막아 주는 천장이 됩니다"),
+				LOCTEXT("PearlClamGoal3", "노란 블록도 방울에 싸이면 떠오릅니다. 올려 보낸 블록을 수정의 받침으로 쓰세요"),
+				LOCTEXT("PearlClamGoal4", "소라를 천장으로 옮겨 진주를 먼저 넣으세요. 진주를 끼우면 소라의 차단기가 열립니다")
+			},
+			FLinearColor(0.34f, 0.255f, 0.145f), FLinearColor(0.44f, 0.335f, 0.195f), EPuzzleTheme::Sea, ESeaStyle::Pearl	// 모래빛 돌
+		},
+		{
+			TEXT("Shipwreck"), LOCTEXT("Shipwreck", "난파선"), FPuzzleLevel::MakeShipwreck(),
+			UShipwreckComponent::StaticClass(), UShipwreckCaseComponent::StaticClass(),
+			{
+				LOCTEXT("ShipwreckGoal1", "떠오르다 검은 성게에 닿으면 방울이 터져 다시 가라앉습니다. 조타륜은 한 번 터진 뒤 다른 방울로 갈아타야 합니다"),
+				LOCTEXT("ShipwreckGoal2", "나무통이 떠오르는 길의 성게를 이용하세요. 파란 닻은 방울에 싸이지 않습니다"),
+				LOCTEXT("ShipwreckGoal3", "노란 블록과 배의 종이 함께 움직입니다. 종의 방울을 터뜨려 알맞은 자리에서 다시 싸이게 하세요"),
+				LOCTEXT("ShipwreckGoal4", "보물 상자의 구멍은 차단기로 막혀 있습니다. 파란 열쇠를 끼우면 열립니다")
+			},
+			FLinearColor(0.085f, 0.043f, 0.022f), FLinearColor(0.12f, 0.062f, 0.032f), EPuzzleTheme::Sea, ESeaStyle::Wreck	// 낡은 널빤지
+		},
+		{
+			TEXT("Submarine"), LOCTEXT("Submarine", "잠수함"), FPuzzleLevel::MakeSubmarine(),
+			USubmarineComponent::StaticClass(), USubmarineCaseComponent::StaticClass(),
+			{
+				LOCTEXT("SubmarineGoal1", "둥근 해치는 한 번 움직일 때마다 솟았다 들어갑니다. 불빛이 빨간색이면 다음에 솟고, 초록색이면 들어갑니다"),
+				LOCTEXT("SubmarineGoal2", "파란 화살표를 돌려도 해치가 움직입니다. 어뢰와 둥근 창을 같은 색 구멍에 각각 넣으세요"),
+				LOCTEXT("SubmarineGoal3", "압력계는 방울을 타고 올라갑니다. 파란 블록이 걸릴 곳을 만들어 줍니다"),
+				LOCTEXT("SubmarineGoal4", "드릴을 끼우면 프로펠러의 차단기가 열립니다. 해치가 열리는 순서를 세어 보세요")
+			},
+			FLinearColor(0.055f, 0.21f, 0.205f), FLinearColor(0.08f, 0.3f, 0.29f), EPuzzleTheme::Sea, ESeaStyle::Submarine	// 청록 철판
+		},
+		{
+			TEXT("Whale"), LOCTEXT("Whale", "고래"), FPuzzleLevel::MakeWhale(),
+			UWhaleComponent::StaticClass(), UWhaleCaseComponent::StaticClass(),
+			{
+				LOCTEXT("WhaleGoal1", "이번 큐브는 옆으로 깁니다. 해치와 방울을 함께 써서 거북을 넣으세요"),
+				LOCTEXT("WhaleGoal2", "성게와 방울이 모두 나옵니다. 돌고래와 복어를 같은 색 구멍에 각각 넣으세요"),
+				LOCTEXT("WhaleGoal3", "가오리는 방울에 싸여 떠오릅니다. 파란 블록과 해치가 길을 막기도 하고 받쳐 주기도 합니다"),
+				LOCTEXT("WhaleGoal4", "바다의 모든 규칙이 모였습니다. 새끼 고래를 먼저 넣으면 일각고래의 차단기가 열립니다")
+			},
+			FLinearColor(0.075f, 0.14f, 0.25f), FLinearColor(0.105f, 0.195f, 0.34f), EPuzzleTheme::Sea, ESeaStyle::Whale	// 푸른 돌
 		}
 	};
 	return Cubes;
