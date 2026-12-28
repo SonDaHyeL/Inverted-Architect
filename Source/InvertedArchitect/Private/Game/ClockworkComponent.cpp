@@ -1,6 +1,7 @@
 #include "Game/ClockworkComponent.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 
 namespace
 {
@@ -110,7 +111,7 @@ void UClockworkComponent::Animate(int32 Index, FMechanism& Mechanism, double Bea
 			const double Angle = UE_DOUBLE_TWO_PI * Pin / Movers.Num();
 			Movers[Pin]->SetRelativeLocation(FVector(PinRadius * FMath::Cos(Angle), PinRadius * FMath::Sin(Angle), 0.7));
 			Movers[Pin]->SetRelativeScale3D(FVector(0.055 + 0.035 * Pop, 0.055 + 0.035 * Pop, 0.02));
-			SetColor(Movers[Pin], FMath::Lerp(Ivory * 0.5f, GoldColor * 12.f, static_cast<float>(Pop)));
+			PuzzleVisuals::SetColor(Movers[Pin], FMath::Lerp(Ivory * 0.5f, GoldColor * 12.f, static_cast<float>(Pop)));
 		}
 		break;
 
@@ -148,7 +149,7 @@ void UClockworkComponent::Animate(int32 Index, FMechanism& Mechanism, double Bea
 		for (int32 Hand = 0; Hand < Movers.Num(); ++Hand)
 		{
 			Movers[Hand]->SetRelativeLocation(FVector(0, 0, 1.2 + 0.7 * Hand + HandLift * Covered));
-			SetColor(Movers[Hand], FMath::Lerp(Metal, HandInk, static_cast<float>(Covered)));
+			PuzzleVisuals::SetColor(Movers[Hand], FMath::Lerp(Metal, HandInk, static_cast<float>(Covered)));
 		}
 		break;
 	}

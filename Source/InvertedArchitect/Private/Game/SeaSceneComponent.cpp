@@ -224,9 +224,7 @@ USeaSceneComponent::USeaSceneComponent()
 
 USceneComponent* USeaSceneComponent::AddPivot(USceneComponent* Parent)
 {
-	USceneComponent* Pivot = NewObject<USceneComponent>(GetOwner());
-	Pivot->SetupAttachment(Parent);
-	Pivot->RegisterComponent();
+	USceneComponent* Pivot = PuzzleVisuals::AddPivot(Parent);
 	return Pivot;
 }
 
@@ -374,15 +372,8 @@ void USeaSceneComponent::Build(ESeaStyle Style, const FPuzzleLevel& Level, doubl
 	// 위아래에서 푸른 물빛이 든다.
 	for (const double Height : {72.0, -72.0})
 	{
-		UPointLightComponent* Light = NewObject<UPointLightComponent>(GetOwner());
-		Light->SetupAttachment(World);
-		Light->SetRelativeLocation(FVector(0, 0, Height * Reach));
-		Light->SetIntensity(Height > 0 ? 420.f : 260.f);
-		Light->SetLightColor(FLinearColor(0.2f, 0.85f, 1.f));
-		Light->SetAttenuationRadius(170.f * static_cast<float>(Reach));
-		Light->SetCastShadows(false);
+		UPointLightComponent* Light = PuzzleVisuals::AddLight(World, FVector(0, 0, Height * Reach), FLinearColor(0.2f, 0.85f, 1.f), 170.f * static_cast<float>(Reach), Height > 0 ? 420.f : 260.f);
 		Light->SetSpecularScale(0.f);	// 유리와 틀에 번쩍이지 않게 한다.
-		Light->RegisterComponent();
 		Lights.Add(Light);
 	}
 	for (int32 Index = 0; Index < NumBubbles; ++Index)

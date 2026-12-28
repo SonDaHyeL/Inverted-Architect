@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "Game/ReefClumps.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -87,15 +88,8 @@ USeaTempleCaseComponent::USeaTempleCaseComponent()
 
 UPointLightComponent* USeaTempleCaseComponent::AddLight(const FVector& Location, float Radius) const
 {
-	UPointLightComponent* Light = NewObject<UPointLightComponent>(GetOwner());
-	Light->SetupAttachment(Clumps[0]->GetAttachParent());
-	Light->SetRelativeLocation(Location);
-	Light->SetLightColor(FLinearColor(0.25f, 0.95f, 0.9f));
-	Light->SetAttenuationRadius(Radius);
-	Light->SetCastShadows(false);
+	UPointLightComponent* Light = PuzzleVisuals::AddLight(Clumps[0]->GetAttachParent(), Location, FLinearColor(0.25f, 0.95f, 0.9f), Radius);
 	Light->SetSpecularScale(0.2f);
-	Light->SetIntensity(0);
-	Light->RegisterComponent();
 	return Light;
 }
 

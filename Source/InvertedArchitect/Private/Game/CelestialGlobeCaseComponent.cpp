@@ -3,6 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Game/PuzzleVisuals.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -48,11 +49,6 @@ namespace
 	const FPuzzleFinish GemFinish{0.2f, 0.25f, 1.6f};
 	const FPuzzleFinish MapFinish{0.6f, 0.3f, 0.9f};
 	const FPuzzleFinish PlanetFinish{0.f, 0.3f, 5.f};
-
-	void SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color)
-	{
-		CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), Color);
-	}
 
 	/** 조각의 앞을 +X, 위를 +Z로 볼 때 이 방향에 있는 면의 이름. */
 	const TCHAR* FaceName(const FVector& Out)
@@ -100,9 +96,7 @@ void UCelestialGlobeCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, d
 		FaceMaps.Add(Face.Key, Map);
 	}
 
-	Still = NewObject<USceneComponent>(GetOwner());
-	Still->SetupAttachment(this);
-	Still->RegisterComponent();
+	Still = PuzzleVisuals::AddPivot(this);
 
 	const FTransform Body(GetStanding());
 	AddPiece(0, TEXT("SM_Globe_CaseBase"), Body, -Up, DarkBrass, BrassFinish, false, Still);
@@ -113,9 +107,7 @@ void UCelestialGlobeCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, d
 	for (int32 Index = 0; Index < NumRings; ++Index)
 	{
 		const FGlobeRing& Ring = Rings[Index];
-		USceneComponent* Hinge = NewObject<USceneComponent>(GetOwner());
-		Hinge->SetupAttachment(Holder);
-		Hinge->RegisterComponent();
+		USceneComponent* Hinge = PuzzleVisuals::AddPivot(Holder);
 		Hinges.Add(Hinge);
 		Holder = Hinge;
 		// 고리는 큐브에서 퍼져 나오듯 커진다.
@@ -134,9 +126,7 @@ void UCelestialGlobeCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, d
 	}
 	AddPiece(5, TEXT("SM_Globe_GemsFixed"), Body, FVector::ZeroVector, GemColor, GemFinish, false, Still);
 
-	Sky = NewObject<USceneComponent>(GetOwner());
-	Sky->SetupAttachment(Still);
-	Sky->RegisterComponent();
+	Sky = PuzzleVisuals::AddPivot(Still);
 	SkyStars = AddProp(TEXT("SM_Globe_SkyStars"), SkyStarColor, {});
 	SkyLines = AddProp(TEXT("SM_Globe_SkyLines"), SkyLineColor, {});
 	for (UStaticMeshComponent* Mesh : {SkyStars.Get(), SkyLines.Get()})
@@ -147,15 +137,7 @@ void UCelestialGlobeCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, d
 		Mesh->SetVisibility(false);
 	}
 
-	Glow = NewObject<UPointLightComponent>(GetOwner());
-	Glow->SetMobility(EComponentMobility::Movable);
-	Glow->SetupAttachment(Still);
-	Glow->SetRelativeLocation(GetStanding().RotateVector(FVector(130, -90, 150)));
-	Glow->SetAttenuationRadius(700);
-	Glow->SetCastShadows(false);
-	Glow->SetLightColor(FLinearColor(0.45f, 0.6f, 1.f));
-	Glow->SetIntensity(0);
-	Glow->RegisterComponent();
+	Glow = PuzzleVisuals::AddLight(Still, GetStanding().RotateVector(FVector(130, -90, 150)), FLinearColor(0.45f, 0.6f, 1.f), 700);
 	Animate(0, 0, 0);
 }
 
@@ -172,7 +154,7 @@ double UCelestialGlobeCaseComponent::GetRoomDim(double Open) const
 void UCelestialGlobeCaseComponent::SetFaceLight(FName PartId, float Light)
 {
 	// 켜지는 순간 하얗게 번쩍이고, 완성하면 한 번 더 밝아진다.
-	SetColor(FaceMaps[PartId], FMath::Lerp(MapDark, MapLit, FMath::Min(Light, 1.f)) * (1.f + FMath::Max(Light - 1.f, 0.f) * 1.5f + static_cast<float>(Shown)));
+	PuzzleVisuals::SetColor(FaceMaps[PartId], FMath::Lerp(MapDark, MapLit, FMath::Min(Light, 1.f)) * (1.f + FMath::Max(Light - 1.f, 0.f) * 1.5f + static_cast<float>(Shown)));
 }
 
 void UCelestialGlobeCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
@@ -213,7 +195,7 @@ void UCelestialGlobeCaseComponent::Animate(double DeltaSeconds, double Beat, dou
 	SkyStars->SetRelativeScale3D(FVector(FMath::Lerp(SkyStart, SkyScale, Spread)));
 	SkyLines->SetVisibility(Drawn > 0 && !IsExhibit());
 	SkyLines->SetRelativeScale3D(FVector(SkyScale));
-	SetColor(SkyStars, SkyStarColor * Breath);
-	SetColor(SkyLines, SkyLineColor * static_cast<float>(Drawn));
+	PuzzleVisuals::SetColor(SkyStars, SkyStarColor * Breath);
+	PuzzleVisuals::SetColor(SkyLines, SkyLineColor * static_cast<float>(Drawn));
 	Glow->SetIntensity(GlowIntensity * Open);
 }

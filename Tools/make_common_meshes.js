@@ -96,3 +96,10 @@ m = new Mesh('SM_SeaHatchDome').lathe([[36, -50], [36, -6], [38.6, -4], [38.6, 6
 for (const z of [-40, -22]) m.lathe([[36, z - 3], [37.6, z - 2], [37.6, z + 2], [36, z + 3]], 72, 35);
 m.ring(17, 23, 32, 38, 48).lathe([[5, 20], [5, 36], [0, 39]], 20, 40); for (let i = 0; i < 4; i++) { const c = Math.cos(i * Math.PI / 2 + 0.78), s = Math.sin(i * Math.PI / 2 + 0.78); rod(m, [0, 0, 35], [20 * c, 20 * s, 35], 2.6); rod(m, [20 * c, 20 * s, 34], [22 * c, 22 * s, 20], 2); }
 m.save();
+
+// 우주 큐브를 꿰뚫는 통로. 한 칸을 채우는 100 단위이고 z가 통로의 축이다. 입구(Mouth, Rim)는 겉면이 z = 0이다.
+m = new Mesh('SM_TunnelTube').lathe([[46, 50], [46, 30], [47.5, 27], [47.5, -27], [46, -30], [46, -50]], 96, 25); m.save();
+m = new Mesh('SM_TunnelMouth').panel(49.6, 45, -6, 0.6); m.save();
+m = new Mesh('SM_TunnelRim').lathe([[53, 0], [52, 2.4], [49.5, 4.2], [47, 4.4], [44.6, 3], [43.6, 0.5], [43.6, -9]], 96, 60); m.save();
+m = new Mesh('SM_TunnelBand').lathe([[47, 5], [44.6, 3.6], [43.8, 0], [44.6, -3.6], [47, -5]], 96, 60); m.save();
+m = new Mesh('SM_TunnelShutter').lathe([[0, -3], [47, -3], [47, 0], [30, 1], [28, 4], [0, 6]], 72, 30); m.save();

@@ -1,5 +1,6 @@
 #include "Game/MusicBoxCaseComponent.h"
 
+#include "Game/PuzzleVisuals.h"
 #include "Puzzle/PuzzleOrientation.h"
 
 namespace
@@ -49,10 +50,7 @@ void UMusicBoxCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double 
 	AddPiece(3, TEXT("SM_Box_CaseTrim"), Body, Up, BrassColor, BrassFinish);
 	AddPiece(4, TEXT("SM_Box_CaseStage"), Body, Up, StageColor, StageFinish);
 
-	Hinge = NewObject<USceneComponent>(GetOwner());
-	Hinge->SetupAttachment(this);
-	Hinge->SetRelativeLocation(GetStanding().RotateVector(HingeLocation));
-	Hinge->RegisterComponent();
+	Hinge = PuzzleVisuals::AddPivot(this, FTransform(GetStanding().RotateVector(HingeLocation)));
 	const FVector LidFrom = FVector::UpVector;
 	AddPiece(5, TEXT("SM_Box_CaseLid"), FTransform::Identity, LidFrom, LacquerColor, LacquerFinish, true, Hinge);
 	AddPiece(5, TEXT("SM_Box_CaseLidTrim"), FTransform::Identity, LidFrom, BrassColor, BrassFinish, false, Hinge);

@@ -4,6 +4,7 @@
 #include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Game/PuzzleVisuals.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Puzzle/PuzzleOrientation.h"
@@ -43,7 +44,9 @@ namespace
 		{TEXT("Wreck"), 4, TEXT("Dm C Dm A F C Gm A Dm Bb Gm Dm")},
 		{TEXT("Sub"), 4, TEXT("C D C G Am D F G Em Am D G")},
 		{TEXT("Temple"), 4, TEXT("Am D Am G C G D Em Am D G Am")},
-		{TEXT("Whale"), 4, TEXT("E B C#m A E G#m A B C#m G#m A B")}
+		{TEXT("Whale"), 4, TEXT("E B C#m A E G#m A B C#m G#m A B")},
+		{TEXT("Rocket"), 4, TEXT("F C Dm Bb F C Bb C Gm Bb F C")},
+		{TEXT("Saucer"), 4, TEXT("G Em C D G B Em C Am D G D")}
 	};
 }
 
@@ -116,17 +119,9 @@ void UCubeDeviceComponent::AddMechanism(int32 Mechanism, EPuzzleDir Out, const F
 	const FVector Normal(PuzzleDirToVector(Out));
 	const bool bHasUp = !Up.IsNearlyZero() && FMath::IsNearlyZero(FVector::DotProduct(Up, Normal));
 	FMechanism& Made = Mechanisms[Mechanism];
-	Made.Root = NewObject<USceneComponent>(GetOwner());
-	Made.Root->SetupAttachment(this);
-	Made.Root->SetRelativeLocationAndRotation(Center, bHasUp ? FRotationMatrix::MakeFromZY(Normal, -Up).ToQuat() : FPuzzleOrientation::Align(FVector::UpVector, Normal));
-	Made.Root->RegisterComponent();
+	Made.Root = PuzzleVisuals::AddPivot(this, FTransform(bHasUp ? FRotationMatrix::MakeFromZY(Normal, -Up).ToQuat() : FPuzzleOrientation::Align(FVector::UpVector, Normal), Center));
 	BuildMechanism(Mechanism, Made);
 	Made.Root->SetVisibility(false, true);
-}
-
-void UCubeDeviceComponent::SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color)
-{
-	CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), Color);
 }
 
 double UCubeDeviceComponent::StepOnBeat(double Beat) const

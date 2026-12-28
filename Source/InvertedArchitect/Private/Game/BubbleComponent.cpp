@@ -61,10 +61,7 @@ void UBubbleComponent::Build(const FPuzzleLevel& Level, double NewCellSize)
 			}
 		}
 		Outs.Add(Out);
-		USceneComponent* Root = NewObject<USceneComponent>(GetOwner());
-		Root->SetupAttachment(this);
-		Root->SetRelativeLocationAndRotation(CellToLocal(Vent.Cell) - Out * CellSize * 0.5, FRotationMatrix::MakeFromZ(Out).ToQuat());
-		Root->RegisterComponent();
+		USceneComponent* Root = PuzzleVisuals::AddPivot(this, FTransform(FRotationMatrix::MakeFromZ(Out).ToQuat(), CellToLocal(Vent.Cell) - Out * CellSize * 0.5));
 		VentRoots.Add(Root);
 		PuzzleVisuals::AddMesh(VentMesh, Root, FTransform::Identity, SurfaceMaterial, ShellColor, FPuzzleFinish{0.f, 0.55f, 0.06f});
 		Cores.Add(PuzzleVisuals::AddMesh(CoreMesh, Root, FTransform::Identity, SurfaceMaterial, CoreColor, FPuzzleFinish{0.f, 0.15f, 0.8f}));

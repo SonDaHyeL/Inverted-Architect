@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 
 namespace
 {
@@ -91,15 +92,7 @@ void UMusicBoxComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 		AddPiece(Mechanism, TEXT("DancerSkin"), FVector::ZeroVector, Skin, true, PorcelainFinish)->SetCastShadow(true);
 		AddPiece(Mechanism, TEXT("DancerDress"), FVector::ZeroVector, Dress, true, PorcelainFinish)->SetCastShadow(true);
 		AddPiece(Mechanism, TEXT("DancerHair"), FVector::ZeroVector, Hair, true, PorcelainFinish);
-		StageLight = NewObject<UPointLightComponent>(GetOwner());
-		StageLight->SetMobility(EComponentMobility::Movable);
-		StageLight->SetupAttachment(Mechanism.Root);
-		StageLight->SetRelativeLocation(FVector(22, 0, 40));
-		StageLight->SetAttenuationRadius(90);
-		StageLight->SetCastShadows(false);
-		StageLight->SetLightColor(FLinearColor(1.f, 0.72f, 0.42f));
-		StageLight->SetIntensity(0);
-		StageLight->RegisterComponent();
+		StageLight = PuzzleVisuals::AddLight(Mechanism.Root, FVector(22, 0, 40), FLinearColor(1.f, 0.72f, 0.42f), 90);
 		break;
 	}
 }
@@ -141,7 +134,7 @@ void UMusicBoxComponent::Animate(int32 Index, FMechanism& Mechanism, double Beat
 				}
 			}
 			Movers[Bell]->SetRelativeScale3D(FVector(1.0 + 0.14 * Loud));
-			SetColor(Movers[Bell], FMath::Lerp(Metal, GoldColor * 7.f, static_cast<float>(Loud)));
+			PuzzleVisuals::SetColor(Movers[Bell], FMath::Lerp(Metal, GoldColor * 7.f, static_cast<float>(Loud)));
 		}
 		break;
 
@@ -157,7 +150,7 @@ void UMusicBoxComponent::Animate(int32 Index, FMechanism& Mechanism, double Beat
 			const double Age = FMath::Frac((Beat * 2.0 - Tine) / Movers.Num()) * Movers.Num() * 0.5 * GetBeatSeconds();
 			const double Loud = Ring(Age, 6.0);
 			Turn(Tine, (Tine < TinesPerSide ? 0.0 : 180.0) + 5.0 * Loud * FMath::Sin(Age * 90.0));
-			SetColor(Movers[Tine], FMath::Lerp(Ivory * 0.6f, GoldColor * 9.f, static_cast<float>(Loud)));
+			PuzzleVisuals::SetColor(Movers[Tine], FMath::Lerp(Ivory * 0.6f, GoldColor * 9.f, static_cast<float>(Loud)));
 		}
 		break;
 

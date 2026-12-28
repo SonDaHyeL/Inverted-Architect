@@ -1,6 +1,6 @@
 # Inverted Architect
 
-두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계, 오르골, 새장 속 태엽 새, 증기 기관차, 등대, 별하늘을 펼치는 천구의, 꽃이 가득한 온실, 물레방아, 연못, 큰 나무, 폭포섬, 네 계절이 펼쳐지는 들판, 산호가 자란 어항, 진주조개가 열리는 보석함, 난파선이 놓인 진열장, 잠수함, 산호에 둘러싸인 해저 신전, 고래가 헤엄치는 바닷속으로 완성된다. Unreal Engine 5.9, C++.
+두 개의 중력으로 기계를 조립하는 큐브 퍼즐. 큐브를 다 풀면 시계, 오르골, 새장 속 태엽 새, 증기 기관차, 등대, 별하늘을 펼치는 천구의, 꽃이 가득한 온실, 물레방아, 연못, 큰 나무, 폭포섬, 네 계절이 펼쳐지는 들판, 산호가 자란 어항, 진주조개가 열리는 보석함, 난파선이 놓인 진열장, 잠수함, 산호에 둘러싸인 해저 신전, 고래가 헤엄치는 바닷속, 발사대에서 떠오르는 로켓, 양을 끌어 올리는 비행접시로 완성된다. Unreal Engine 5.9, C++.
 
 - 기획서: [Docs/inverted_architect.md](Docs/inverted_architect.md)
 - 퍼즐 규칙: `Source/InvertedArchitect/*/Puzzle` (액터에 의존하지 않는 C++)
@@ -28,7 +28,7 @@
 
 ## 큐브의 소리와 모델 고치기
 
-큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_box_music.js`의 음과 박자나 `Tools/make_box_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다. 오르골은 `Box`, 시계는 `Clock`, 태엽 새는 `Bird`, 증기 기관차는 `Train`, 등대는 `Lighthouse`, 천구의는 `Globe`, 정원은 `Garden`, 물레방아는 `Watermill`, 연못은 `Pond`, 큰 나무는 `Tree`, 폭포섬은 `Island`, 사계절은 `Seasons`, 산호초는 `Reef`, 진주조개는 `Pearl`, 난파선은 `Wreck`, 잠수함은 `Sub`, 해저 신전은 `Temple`, 고래는 `Whale`이다. 몸통이나 물, 테마별 효과음처럼 여러 큐브가 함께 쓰는 모델과 소리는 `Common`이다.
+큐브의 음악과 모델은 스크립트로 만든다(Node.js 필요). `Tools/make_box_music.js`의 음과 박자나 `Tools/make_box_meshes.js`의 모양을 고친 뒤 에디터를 닫고 실행한다. 오르골은 `Box`, 시계는 `Clock`, 태엽 새는 `Bird`, 증기 기관차는 `Train`, 등대는 `Lighthouse`, 천구의는 `Globe`, 정원은 `Garden`, 물레방아는 `Watermill`, 연못은 `Pond`, 큰 나무는 `Tree`, 폭포섬은 `Island`, 사계절은 `Seasons`, 산호초는 `Reef`, 진주조개는 `Pearl`, 난파선은 `Wreck`, 잠수함은 `Sub`, 해저 신전은 `Temple`, 고래는 `Whale`, 로켓은 `Rocket`, 비행접시는 `Saucer`이다. 몸통이나 물, 테마별 효과음처럼 여러 큐브가 함께 쓰는 모델과 소리는 `Common`이다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Tools/UpdateCube.ps1 Box
@@ -36,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File Tools/UpdateCube.ps1 Box
 
 ## 큐브 추가하기
 
-1. `FPuzzleLevel`에 배치를 만든다. 구멍 여섯 개는 서로 다른 면에 둔다. `GridSize`로 축마다 칸 수를 정할 수 있다(모두 175칸까지). `Springs`에 샘을 넣으면 그 단계에 물이 흐른다. 샘의 `OpenedBy`는 수문, 돌기의 `bSeed`는 새싹, `bUrchin`은 성게, `bHatch`는 해치이다. `Vents`에는 공기방울 구멍을 넣는다.
+1. `FPuzzleLevel`에 배치를 만든다. 구멍 여섯 개는 서로 다른 면에 둔다. `GridSize`로 축마다 칸 수를 정할 수 있다(모두 175칸까지). `Springs`에 샘을 넣으면 그 단계에 물이 흐른다. 샘의 `OpenedBy`는 수문, 돌기의 `bSeed`는 새싹, `bUrchin`은 성게, `bHatch`는 해치이다. `Vents`에는 공기방울 구멍을, `Tunnels`에는 한가운데를 꿰뚫는 통로를 넣는다.
 2. `UCubeDeviceComponent`를 물려받아 부품마다 깨어나는 장치를, `UCubeCaseComponent`를 물려받아 완성된 겉모습을 만든다.
 3. `Source/InvertedArchitect/Private/Game/PuzzleCube.cpp`의 목록에 넣으면 진열장에서 `Theme`의 선반에 놓인다. 한 단에는 여섯 개까지 들어가고, 완성품의 크기는 외장의 조각에 맞춰 정해진다. `PuzzleTests.cpp`의 `AllStages`에도 정답과 함께 넣는다.
 

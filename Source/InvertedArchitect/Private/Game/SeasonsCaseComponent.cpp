@@ -3,6 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Game/PuzzleVisuals.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -334,16 +335,9 @@ void USeasonsCaseComponent::BuildLand()
 	const TTuple<FVector, FLinearColor> Places[] = {{FVector(200, 240, 470), FLinearColor(1.f, 0.9f, 0.76f)}, {FVector(330, -330, 330), FLinearColor(0.72f, 0.84f, 1.f)}, {FVector(-330, 40, 420), FLinearColor(1.f, 0.82f, 0.6f)}};
 	for (const TTuple<FVector, FLinearColor>& Place : Places)
 	{
-		UPointLightComponent* Light = NewObject<UPointLightComponent>(GetOwner());
-		Light->SetupAttachment(Still);
-		Light->SetRelativeLocation(Place.Get<0>());
-		Light->SetLightColor(Place.Get<1>());
-		Light->SetAttenuationRadius(1600.f);
-		Light->SetCastShadows(false);
+		UPointLightComponent* Light = PuzzleVisuals::AddLight(Still, Place.Get<0>(), Place.Get<1>(), 1600.f);
 		Light->SetLightingChannels(true, true, false);
 		Light->SetSpecularScale(0.25f);
-		Light->SetIntensity(0);
-		Light->RegisterComponent();
 		Lights.Add(Light);
 	}
 }

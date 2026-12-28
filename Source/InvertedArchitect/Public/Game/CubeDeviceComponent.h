@@ -99,7 +99,6 @@ protected:
 	UStaticMeshComponent* AddPiece(FMechanism& Mechanism, const TCHAR* Piece, const FVector& Location, const FLinearColor& Color, bool bMoves, const FPuzzleFinish& Finish = MetalFinish);
 	/** 박자마다 한 칸씩 튀듯이 넘어간다. 살짝 지나쳤다가 돌아온다. */
 	double StepOnBeat(double Beat) const;
-	static void SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color);
 
 	static const FLinearColor Metal;
 	static const FLinearColor DarkMetal;

@@ -12,7 +12,8 @@ enum class EPuzzleTheme : uint8
 {
 	Workshop,	// 금속
 	Nature,		// 이끼가 번지는 돌
-	Sea			// 산호가 번지는 젖은 바위
+	Sea,		// 산호가 번지는 젖은 바위
+	Space		// 우주선의 매끈한 금속
 };
 
 /** 바다 묶음의 큐브를 꾸미는 모습. USeaSceneComponent가 쓴다. */
@@ -45,7 +46,7 @@ struct FPuzzleCube
 	EPuzzleTheme Theme = EPuzzleTheme::Workshop;
 	ESeaStyle Sea = ESeaStyle::Reef;
 
-	bool IsStone() const { return Theme != EPuzzleTheme::Workshop; }
+	bool IsStone() const { return Theme == EPuzzleTheme::Nature || Theme == EPuzzleTheme::Sea; }
 };
 
 INVERTEDARCHITECT_API const TArray<FPuzzleCube>& GetPuzzleCubes();

@@ -1,8 +1,46 @@
 #include "Game/PuzzleVisuals.h"
 
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Scene.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
+
+USceneComponent* PuzzleVisuals::AddPivot(USceneComponent* Parent, const FTransform& Transform)
+{
+	USceneComponent* Pivot = NewObject<USceneComponent>(Parent->GetOwner());
+	Pivot->SetupAttachment(Parent);
+	Pivot->SetRelativeTransform(Transform);
+	Pivot->RegisterComponent();
+	return Pivot;
+}
+
+UPointLightComponent* PuzzleVisuals::AddLight(USceneComponent* Parent, const FVector& Location, const FLinearColor& Color, float Radius, float Intensity)
+{
+	UPointLightComponent* Light = NewObject<UPointLightComponent>(Parent->GetOwner());
+	Light->SetMobility(EComponentMobility::Movable);
+	Light->SetupAttachment(Parent);
+	Light->SetRelativeLocation(Location);
+	Light->SetLightColor(Color);
+	Light->SetAttenuationRadius(Radius);
+	Light->SetIntensity(Intensity);
+	Light->SetCastShadows(false);
+	Light->RegisterComponent();
+	return Light;
+}
+
+void PuzzleVisuals::SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color)
+{
+	CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), Color);
+}
+
+void PuzzleVisuals::LockExposure(FPostProcessSettings& Settings)
+{
+	Settings.bOverride_AutoExposureMinBrightness = true;
+	Settings.bOverride_AutoExposureMaxBrightness = true;
+	Settings.AutoExposureMinBrightness = 1.f;
+	Settings.AutoExposureMaxBrightness = 1.f;
+}
 
 UStaticMeshComponent* PuzzleVisuals::AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FTransform& Transform, UMaterialInterface* Material)
 {

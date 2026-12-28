@@ -215,6 +215,29 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> RocketSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(PosX), Bias(PosZ), Bias(NegX), Bias(NegZ), Bias(PosY), Bias(PosZ), Bias(NegY)},
+			{Cube(NegX), Cube(PosZ), Cube(PosY), Cube(PosX), Cube(NegZ), Cube(NegY), Cube(PosZ), Cube(PosY)},
+			{Cube(PosZ), Cube(PosY), Cube(NegZ), Bias(NegX), Cube(PosX), Cube(PosZ), Cube(NegX), Bias(PosZ), Bias(PosX)},
+			{Cube(NegZ), Bias(NegZ), Cube(NegY), Cube(NegX), Cube(PosY), Bias(NegX), Bias(PosY), Bias(PosX), Bias(NegY), Bias(PosZ)},
+			{Cube(PosX), Cube(NegY), Cube(NegX), Bias(NegX), Bias(NegZ), Cube(PosY), Cube(PosX), Cube(PosZ)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> SaucerSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(NegX), Bias(PosY), Bias(PosX), Bias(PosZ), Bias(PosY), Bias(NegZ), Bias(NegY)},
+			{Bias(NegZ), Bias(PosX), Bias(PosZ), Bias(PosY), Bias(NegX), Bias(PosZ), Bias(NegY), Bias(PosX), Bias(PosZ), Bias(NegY), Bias(NegZ), Bias(PosY)},
+			{Cube(PosY), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(PosX), Cube(NegY), Cube(NegX), Cube(NegZ), Cube(PosY), Cube(PosX), Cube(PosZ)},
+			{Cube(PosX), Cube(NegZ), Bias(PosX), Bias(NegY), Cube(PosY), Bias(NegX), Cube(NegX), Cube(NegY), Cube(NegX), Cube(PosZ)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -235,7 +258,9 @@ namespace PuzzleTests
 			{TEXT("Seasons"), FPuzzleLevel::MakeSeasons(), SeasonsSolution()},
 			{TEXT("Reef"), FPuzzleLevel::MakeCoralReef(), ReefSolution()}, {TEXT("Pearl"), FPuzzleLevel::MakePearlClam(), PearlSolution()},
 			{TEXT("Wreck"), FPuzzleLevel::MakeShipwreck(), WreckSolution()}, {TEXT("Submarine"), FPuzzleLevel::MakeSubmarine(), SubmarineSolution()},
-			{TEXT("Temple"), FPuzzleLevel::MakeSeaTemple(), TempleSolution()}, {TEXT("Whale"), FPuzzleLevel::MakeWhale(), WhaleSolution()}};
+			{TEXT("Temple"), FPuzzleLevel::MakeSeaTemple(), TempleSolution()}, {TEXT("Whale"), FPuzzleLevel::MakeWhale(), WhaleSolution()},
+			{TEXT("Rocket"), FPuzzleLevel::MakeRocket(), RocketSolution()},
+			{TEXT("Saucer"), FPuzzleLevel::MakeSaucer(), SaucerSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -672,6 +697,109 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 		TestTrue(TEXT("Wrapped on the way down"), State.Wrapped[0] && State.PartCells[0] == FIntVector(2, 2, 4));
 		FPuzzleSolver::ApplyMove(Level, State, Cube(PosZ));
 		TestTrue(TEXT("It rises into the hole and the bubble bursts"), FPuzzleSolver::IsCleared(Level, State) && !State.Wrapped[0]);
+	}
+
+	{
+		// 통로로 떨어진 부품은 반대편으로 나오고, 옆에서는 들어가지 못한다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Walls = {Unreachable};
+		Level.Tunnels = {{PosZ, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {2, 2, 4}), MakePart(EPuzzleGravity::Biased, {0, 2, 2})};
+		Level.StartBias = PosX;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("Part falls through the tunnel"), State.PartCells[0], FIntVector(2, 2, 0));
+		TestEqual(TEXT("Tunnel has walls"), State.PartCells[1], FIntVector(0, 2, 2));
+		// 가운데에 멈춘 부품은 옆으로 나가지 못한다.
+		State.PartCells[0] = FIntVector(2, 2, 2);
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosX));
+		TestEqual(TEXT("Part inside leaves only along the axis"), State.PartCells[0], FIntVector(2, 2, 2));
+	}
+
+	{
+		// 통로에 닿은 옆 구멍의 부품은 제 구멍에 멈춘다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Tunnels = {{PosZ, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 2, 2})};
+		Level.Parts[0].Slot = FIntVector(1, 2, 2);
+		Level.StartFloor = PosX;
+		const FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestTrue(TEXT("Side hole does not open into the tunnel"), State.Assembled[0] && State.PartCells[0] == FIntVector(1, 2, 2));
+	}
+
+	{
+		// 입구가 막힌 구멍은 안쪽에서 끼운다. 끼우면 통로가 막혀서, 반대편 구멍의 부품은 지나치지 않고 멈춘다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Tunnels = {{PosZ, 0}};
+		Level.Bumps = {{{2, 2, 4}, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Biased, {2, 2, 0}), MakePart(EPuzzleGravity::Normal, {1, 2, 0})};
+		Level.Parts[0].Slot = FIntVector(2, 2, 3);
+		Level.Parts[1].Slot = FIntVector(2, 2, 1);
+		Level.StartBias = PosZ;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestTrue(TEXT("Part is fitted from inside"), State.Assembled[0]);
+		TestFalse(TEXT("Fitted part closes the tunnel"), Level.IsTunnelOpen(0, State.PartCells, State.Assembled));
+		State.PartCells[1] = FIntVector(2, 2, 0);
+		State.FloorDir = PosX;
+		FPuzzleSolver::ApplyMove(Level, State, Cube(PosZ));
+		TestTrue(TEXT("Closed tunnel stops the other part in its hole"), State.PartCells[1] == FIntVector(2, 2, 1) && FPuzzleSolver::IsCleared(Level, State));
+	}
+
+	{
+		// 뚜껑이 덮인 통로에서 기다리던 부품은, 뚜껑을 여는 부품을 끼우는 순간 밖으로 떨어진다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Tunnels = {{PosZ, 0}};
+		Level.Bumps = {{{2, 2, 0}, 0, TEXT("Key")}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {2, 2, 4}), MakePart(EPuzzleGravity::Biased, {4, 2, 2})};
+		Level.Parts[1].Id = TEXT("Key");
+		Level.Parts[1].Slot = FIntVector(3, 2, 2);
+		Level.StartBias = PosX;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("Lid holds the part inside"), State.PartCells[0], FIntVector(2, 2, 1));
+		State.BiasDir = PosY;
+		State.PartCells[1] = FIntVector(4, 2, 2);
+		FPuzzleSolver::ApplyMove(Level, State, Bias(NegX));
+		TestTrue(TEXT("Open lid lets the part out"), State.Assembled[1] && State.PartCells[0] == FIntVector(2, 2, 0));
+	}
+
+	{
+		// 통로가 뚫린 단계는 통로가 없으면 풀 수 없다.
+		for (const FStage& Stage : AllStages())
+		{
+			if (Stage.Level.Tunnels.IsEmpty())
+			{
+				continue;
+			}
+			AddInfo(Stage.Name);
+			FPuzzleSession Session(Stage.Level);
+			for (const TArray<FPuzzleMove>& Moves : Stage.Solution)
+			{
+				for (int32 Index = 0; Index < Stage.Level.Parts.Num(); ++Index)
+				{
+					// 기다리는 색의 부품은 짝을 끼우기 전에는 정말로 끼울 수 없다.
+					if (Stage.Level.Parts[Index].GetSlotPhase() == Session.GetState().CurrentPhase && !Stage.Level.Parts[Index].WaitsFor.IsNone())
+					{
+						FPuzzleLevel Shut = Stage.Level;
+						Shut.Parts.FindByPredicate([&](const FPuzzlePart& Part) { return Part.Id == Stage.Level.Parts[Index].WaitsFor; })->Slot.Reset();
+						TestFalse(TEXT("Waiting part cannot be fitted yet"), FPuzzleSolver::FindSolution(Shut, Session.GetState()).IsSet());
+					}
+				}
+				if (Session.GetLevel().FindTunnel(Session.GetState().CurrentPhase))
+				{
+					FPuzzleLevel Solid = Session.GetLevel();
+					Solid.Tunnels.Reset();
+					TestFalse(TEXT("Phase needs the tunnel"), FPuzzleSolver::FindSolution(Solid, Session.GetState()).IsSet());
+				}
+				for (const FPuzzleMove& Move : Moves)
+				{
+					Session.TryMove(Move);
+				}
+			}
+			TestTrue(TEXT("Cleared"), Session.IsCleared());
+		}
 	}
 
 	{

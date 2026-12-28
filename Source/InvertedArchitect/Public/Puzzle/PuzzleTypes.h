@@ -63,6 +63,9 @@ struct FPuzzlePart
 	int32 SlotPhase = 0;
 	int32 GetSlotPhase() const { return FMath::Max(Phase, SlotPhase); }
 
+	/** 이 부품을 끼워야 구멍까지 갈 길이 열린다. 규칙에는 영향이 없고, 그전까지 다른 색으로 보여주는 데에만 쓴다. */
+	FName WaitsFor;
+
 	/** 이 부품을 끼우면 중력의 종류가 반대로 바뀐다. 구멍은 바뀐 뒤에만 열린다. 바뀌지 않는 부품이면 비어 있다. */
 	FName TurnedBy;
 	/** 구멍에 들어갈 때의 중력. */
@@ -108,6 +111,14 @@ struct FPuzzleVent
 	int32 Phase = 0;
 };
 
+/** 큐브 한가운데를 꿰뚫는 통로. 마주 보는 두 면의 가운데에 입구가 있고, 부품은 축을 따라서만 지나간다. 정해진 Phase 동안에만 뚫려 있다. */
+struct FPuzzleTunnel
+{
+	/** 통로가 뻗은 축. 같은 축의 어느 방향이든 같다. */
+	EPuzzleDir Axis = EPuzzleDir::PosZ;
+	int32 Phase = 0;
+};
+
 /** 변하지 않는 레벨 정의. */
 struct FPuzzleLevel
 {
@@ -131,6 +142,8 @@ struct FPuzzleLevel
 	TArray<FPuzzleSpring> Springs;
 	/** 공기방울 구멍이 있는 Phase에는 샘을 두지 않는다. 물에 떠밀리면서 떠오르면 끝없이 오갈 수 있다. */
 	TArray<FPuzzleVent> Vents;
+	/** Phase마다 하나까지. 단단한 속이 있는 큐브에만 둔다. */
+	TArray<FPuzzleTunnel> Tunnels;
 	TArray<FPuzzlePart> Parts;
 
 	bool IsInside(const FIntVector& Cell) const { return Cell.GetMin() >= 0 && (GridSize - Cell).GetMin() > 0; }
@@ -148,6 +161,15 @@ struct FPuzzleLevel
 
 	/** 그 Phase에 해치가 있는지. */
 	bool HasHatch(int32 Phase) const { return Bumps.ContainsByPredicate([Phase](const FPuzzleBump& Bump) { return Bump.bHatch && Bump.Phase == Phase; }); }
+
+	/** 그 Phase에 뚫려 있는 통로. 없으면 null. */
+	const FPuzzleTunnel* FindTunnel(int32 Phase) const { return Tunnels.FindByPredicate([Phase](const FPuzzleTunnel& Tunnel) { return Tunnel.Phase == Phase; }); }
+
+	/** 그 Phase에 통로가 지나는 속 칸인지. 통로가 막혔는지는 따지지 않는다. */
+	INVERTEDARCHITECT_API bool IsTunnelCell(const FIntVector& Cell, int32 Phase) const;
+
+	/** 통로로 지나갈 수 있는지. 입구에 부품을 끼우면 막히지만, 안에 남은 부품이 있으면 빠져나갈 때까지 기다린다. PartCells와 Assembled는 FPuzzleState의 것과 같다. */
+	INVERTEDARCHITECT_API bool IsTunnelOpen(int32 Phase, const TArray<FIntVector>& PartCells, const TArray<bool>& Assembled) const;
 
 	/** 수문이 열려 물이 흐르는지. Assembled는 FPuzzleState의 것과 같다. */
 	INVERTEDARCHITECT_API bool IsOpen(const FPuzzleSpring& Spring, const TArray<bool>& Assembled) const;
@@ -207,6 +229,10 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeSeaTemple();
 	/** 열여덟 번째 큐브인 고래. 옆으로 길고, 바다의 규칙이 모두 섞인다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeWhale();
+	/** 열아홉 번째 큐브인 로켓. 한가운데를 꿰뚫는 통로가 처음 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeRocket();
+	/** 스무 번째 큐브인 비행접시. 다른 부품이 통로의 뚜껑을 열어 준다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeSaucer();
 
 private:
 	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);

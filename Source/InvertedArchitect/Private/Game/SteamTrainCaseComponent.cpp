@@ -1,6 +1,7 @@
 #include "Game/SteamTrainCaseComponent.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "Puzzle/PuzzleOrientation.h"
 
 namespace
@@ -47,10 +48,7 @@ USteamTrainCaseComponent::USteamTrainCaseComponent()
 
 USceneComponent* USteamTrainCaseComponent::AddPivot(const FVector& Location)
 {
-	USceneComponent* Pivot = NewObject<USceneComponent>(GetOwner());
-	Pivot->SetupAttachment(this);
-	Pivot->SetRelativeLocationAndRotation(GetStanding().RotateVector(Location), GetStanding());
-	Pivot->RegisterComponent();
+	USceneComponent* Pivot = PuzzleVisuals::AddPivot(this, FTransform(GetStanding(), GetStanding().RotateVector(Location)));
 	return Pivot;
 }
 

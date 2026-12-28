@@ -3,6 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Game/PuzzleVisuals.h"
 #include "Game/ReefClumps.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -88,9 +89,7 @@ UWhaleCaseComponent::UWhaleCaseComponent()
 
 USceneComponent* UWhaleCaseComponent::AddRoot(USceneComponent* Parent)
 {
-	USceneComponent* Root = NewObject<USceneComponent>(GetOwner());
-	Root->SetupAttachment(Parent);
-	Root->RegisterComponent();
+	USceneComponent* Root = PuzzleVisuals::AddPivot(Parent);
 	return Root;
 }
 
@@ -175,15 +174,8 @@ void UWhaleCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double Fac
 	const TTuple<FVector, FLinearColor> Places[] = {{FVector(-40, 60, 340), FLinearColor(0.55f, 0.92f, 1.f)}, {FVector(300, -170, 90), FLinearColor(0.5f, 0.78f, 1.f)}};
 	for (const TTuple<FVector, FLinearColor>& Place : Places)
 	{
-		UPointLightComponent* Light = NewObject<UPointLightComponent>(GetOwner());
-		Light->SetupAttachment(Still);
-		Light->SetRelativeLocation(Place.Get<0>());
-		Light->SetLightColor(Place.Get<1>());
-		Light->SetAttenuationRadius(1100.f);
-		Light->SetCastShadows(false);
+		UPointLightComponent* Light = PuzzleVisuals::AddLight(Still, Place.Get<0>(), Place.Get<1>(), 1100.f);
 		Light->SetSpecularScale(0.35f);
-		Light->SetIntensity(0);
-		Light->RegisterComponent();
 		Lights.Add(Light);
 	}
 	Animate(0, 0, 0);

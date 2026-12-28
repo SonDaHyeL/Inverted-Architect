@@ -136,7 +136,7 @@ private:
 		}
 		else if (Token.StartsWith(TEXT("exec=")))
 		{
-			Player->ConsoleCommand(Token.RightChop(5));
+			Player->ConsoleCommand(Token.RightChop(5).Replace(TEXT("~"), TEXT(" ")));	// 지시는 띄어쓰기로 나누므로 명령 안의 띄어쓰기는 ~로 쓴다.
 		}
 		else if (Token.StartsWith(TEXT("cube=")))
 		{

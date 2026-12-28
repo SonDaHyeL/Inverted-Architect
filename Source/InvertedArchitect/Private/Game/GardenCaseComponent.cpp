@@ -1,6 +1,7 @@
 #include "Game/GardenCaseComponent.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -64,13 +65,8 @@ void UGardenCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double Fa
 		if (FMath::Abs(FVector::DotProduct(Out, Up)) < 0.5)
 		{
 			// 경첩의 +X가 바깥, +Z가 위이다.
-			USceneComponent* Hinge = NewObject<USceneComponent>(GetOwner());
-			Hinge->SetupAttachment(this);
-			Hinge->SetRelativeLocationAndRotation(Out * EaveDistance + Up * EaveHeight, FRotationMatrix::MakeFromXZ(Out, Up).ToQuat());
-			Hinge->RegisterComponent();
-			USceneComponent* Leaf = NewObject<USceneComponent>(GetOwner());
-			Leaf->SetupAttachment(Hinge);
-			Leaf->RegisterComponent();
+			USceneComponent* Hinge = PuzzleVisuals::AddPivot(this, FTransform(FRotationMatrix::MakeFromXZ(Out, Up).ToQuat(), Out * EaveDistance + Up * EaveHeight));
+			USceneComponent* Leaf = PuzzleVisuals::AddPivot(Hinge);
 			Hinges.Add(Leaf);
 			AddPiece(4, TEXT("SM_Garden_CaseRoofFrame"), FTransform::Identity, FVector(0.5, 0, 0.7), PaintColor, PaintFinish, false, Leaf);
 			AddPiece(4, TEXT("SM_Garden_CaseRoofBars"), FTransform::Identity, FVector(0.5, 0, 0.7), BrassColor, BrassFinish, false, Leaf);

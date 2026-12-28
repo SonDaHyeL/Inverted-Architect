@@ -7,6 +7,7 @@
 #include "GravityCubeManager.generated.h"
 
 class UBubbleComponent;
+class UTunnelComponent;
 class USeaSceneComponent;
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
@@ -191,6 +192,10 @@ private:
 	void TickExhibit(float DeltaSeconds);
 	/** 유리 상자가 없는 모형에서, 몸통이 선반에 바로 놓이도록 그 아래에 있던 것과 물을 숨긴다. */
 	void HideLooseThings();
+	/** 풀지 않은 모형은 계속 움직이므로, 보이지 않는 외장과 장식은 떼어 두어 함께 옮기지 않는다. 완성될 때 다시 붙인다. */
+	void ParkHiddenThings();
+	void UnparkHiddenThings();
+	TArray<TWeakObjectPtr<USceneComponent>> Parked;
 	/** 풀지 않은 모형의 색을 빼서 잿빛으로 만든다. Amount가 0이면 제 색으로 돌아온다. */
 	void FadeExhibitColors(float Amount);
 	void Request(const FRequest& NewRequest);
@@ -259,11 +264,14 @@ private:
 	void UpdateColors();
 	/** 부품이 지금 띠는 중력의 색. */
 	FLinearColor GetPartColor(int32 PartIndex) const;
+	/** 짝이 되는 부품이 먼저 끼워져야 해서 아직 끼울 수 없는지. */
+	bool IsWaiting(int32 PartIndex) const;
 	void AddTrail(int32 PartIndex);
 	void UpdateTrails(float DeltaSeconds);
 	/** 화면에 보이는 자세와 부품에 맞춰 물을 흘린다. */
 	void UpdateWater(float DeltaSeconds);
 	void UpdateBubbles(float DeltaSeconds);
+	void UpdateTunnel(float DeltaSeconds);
 	void UpdateSeaScene(float DeltaSeconds);
 	/** 몸통과 돌기의 재질. 큐브의 묶음에 맞춘다. */
 	UMaterialInterface* GetCoreMaterial() const;
@@ -276,7 +284,6 @@ private:
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color, const FPuzzleFinish& Finish);
 	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
-	static void SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color);
 
 	const FPuzzleCube& GetCube() const;
 	const FThemeSounds& GetSounds() const;
@@ -381,6 +388,8 @@ private:
 	float BiasShown = 0;
 	/** 부품마다 편향 부품으로 보이는 정도. 중력이 바뀌면 천천히 따라간다. */
 	TArray<float> BiasedShown;
+	/** 부품마다 기다리는 색으로 보이는 정도. 0이면 제 중력의 색이다. */
+	TArray<float> WaitingShown;
 
 	/** 바닥 표시와 편향 표시가 맞춘 상자의 절반 크기. 각각 월드와 BiasRoot 기준이다. */
 	FVector FloorHalf = FVector::ZeroVector;
@@ -453,6 +462,10 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> CoreMeshes;
 	/** CoreMeshes와 같은 순서. */
 	TArray<FLinearColor> CoreColors;
+	TArray<FIntVector> CoreCells;
+
+	/** 외장의 속이 보여서 큐브를 숨겼는지. */
+	bool bHollow = false;
 
 	/** 돌로 된 몸통에 이끼가 번진 정도. */
 	float Moss = 0;
@@ -464,6 +477,10 @@ private:
 	/** 공기방울 구멍이 없는 큐브에서는 비어 있다. */
 	UPROPERTY()
 	TObjectPtr<UBubbleComponent> Bubbles;
+
+	/** 통로가 있는 큐브에만 있다. */
+	UPROPERTY()
+	TObjectPtr<UTunnelComponent> Tunnel;
 
 	/** 바다 묶음의 큐브에만 있다. */
 	UPROPERTY()

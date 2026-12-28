@@ -20,6 +20,10 @@
 #include "Game/PearlClamComponent.h"
 #include "Game/PondCaseComponent.h"
 #include "Game/PondComponent.h"
+#include "Game/RocketCaseComponent.h"
+#include "Game/RocketComponent.h"
+#include "Game/SaucerCaseComponent.h"
+#include "Game/SaucerComponent.h"
 #include "Game/SeasonsCaseComponent.h"
 #include "Game/SeasonsComponent.h"
 #include "Game/SeaTempleCaseComponent.h"
@@ -242,6 +246,29 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("WhaleGoal4", "바다의 모든 규칙이 모였습니다. 새끼 고래를 먼저 넣으면 일각고래의 차단기가 열립니다")
 			},
 			FLinearColor(0.075f, 0.14f, 0.25f), FLinearColor(0.105f, 0.195f, 0.34f), EPuzzleTheme::Sea, ESeaStyle::Whale	// 푸른 돌
+		},
+		{
+			TEXT("Rocket"), LOCTEXT("Rocket", "로켓"), FPuzzleLevel::MakeRocket(),
+			URocketComponent::StaticClass(), URocketCaseComponent::StaticClass(),
+			{
+				LOCTEXT("RocketGoal1", "큐브 한가운데가 뚫려 있습니다. 파란 안테나를 보랏빛 입구로 떨어뜨리면 반대편으로 나옵니다"),
+				LOCTEXT("RocketGoal2", "노란 부품도 통로를 지나갑니다. 둥근 창을 반대편으로 보내 넣으세요"),
+				LOCTEXT("RocketGoal3", "반대편 입구가 막혀 있으면 통로 안에 멈춥니다. 파란 부스터와 노란 우주인이 서로를 받쳐 주게 하세요"),
+				LOCTEXT("RocketGoal4", "로켓 머리의 구멍은 바깥이 막혀 있습니다. 반대편으로 들어가 통로 안쪽에서 끼우세요"),
+				LOCTEXT("RocketGoal5", "통로가 막혔습니다. 남은 구멍에 엔진을 끼우면 로켓이 완성됩니다")
+			},
+			FLinearColor(0.38f, 0.38f, 0.62f), FLinearColor(0.54f, 0.54f, 0.84f), EPuzzleTheme::Space	// 은빛 연보라 금속
+		},
+		{
+			TEXT("Saucer"), LOCTEXT("Saucer", "비행접시"), FPuzzleLevel::MakeSaucer(),
+			USaucerComponent::StaticClass(), USaucerCaseComponent::StaticClass(),
+			{
+				LOCTEXT("SaucerGoal1", "비행접시도 한가운데가 뚫려 있습니다. 파란 안테나를 통로로 보내 반대편에서 끼우세요"),
+				LOCTEXT("SaucerGoal2", "보라색 다리는 아직 끼울 수 없습니다. 통로에서 기다리게 하고, 파란 레버를 끼워 뚜껑을 여세요"),
+				LOCTEXT("SaucerGoal3", "노란 외계인을 먼저 태우면 뚜껑이 열립니다. 붉은 돔은 그 입구로 들어가 통로 안쪽에서 끼우세요"),
+				LOCTEXT("SaucerGoal4", "마지막으로 빛을 내는 렌즈를 끼우세요. 파란 블록이 받침이 됩니다")
+			},
+			FLinearColor(0.42f, 0.36f, 0.62f), FLinearColor(0.58f, 0.5f, 0.84f), EPuzzleTheme::Space	// 연보라 금속
 		}
 	};
 	return Cubes;

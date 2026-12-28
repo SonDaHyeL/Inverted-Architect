@@ -21,14 +21,6 @@ namespace
 	constexpr float LampIntensity = 3500.f;
 	constexpr float BulbGlow = 12.f;
 	constexpr double TableDrop = 420.0;
-
-	const FLinearColor Brass(0.8f, 0.42f, 0.12f);
-	const FPuzzleFinish BrassFinish{1.f, 0.35f, 0.f};
-
-	FTransform Place(const FVector& Location, const FVector& SizeCm, const FRotator& Rotation = FRotator::ZeroRotator)
-	{
-		return FTransform(Rotation, Location, SizeCm / 100.0);	// 모든 메시는 한 변이 100cm이다.
-	}
 }
 
 AWorkshopSet::AWorkshopSet()
@@ -69,9 +61,9 @@ void AWorkshopSet::BeginPlay()
 {
 	Super::BeginPlay();
 
-	Table = PuzzleVisuals::AddMesh(TableMesh, RootComponent, Place(FVector(0, 0, TableTop - 0.06 * TableSize.Z), TableSize), MakeWood(FVector::YAxisVector, FVector::XAxisVector, 44, 1.3f));
+	Table = PuzzleVisuals::AddMesh(TableMesh, RootComponent, PuzzleVisuals::Place(FVector(0, 0, TableTop - 0.06 * TableSize.Z), TableSize), MakeWood(FVector::YAxisVector, FVector::XAxisVector, 44, 1.3f));
 	Table->SetCastShadow(false);
-	PuzzleVisuals::AddMesh(CubeMesh, RootComponent, Place(FVector(0, 0, FloorHeight - 5), FVector(WallDistance * 2, WallDistance * 2, 10)), MakeWood(FVector::XAxisVector, FVector::YAxisVector, 30, 0.6f));
+	PuzzleVisuals::AddMesh(CubeMesh, RootComponent, PuzzleVisuals::Place(FVector(0, 0, FloorHeight - 5), FVector(WallDistance * 2, WallDistance * 2, 10)), MakeWood(FVector::XAxisVector, FVector::YAxisVector, 30, 0.6f));
 	for (int32 Side = 0; Side < 4; ++Side)
 	{
 		BuildWall(Side);
@@ -121,20 +113,17 @@ void AWorkshopSet::SetAway(double NewAway)
 
 void AWorkshopSet::BuildWall(int32 Side)
 {
-	USceneComponent* Wall = NewObject<USceneComponent>(this);
-	Wall->SetupAttachment(RootComponent);
-	Wall->SetRelativeRotation(FRotator(0, 90 * Side, 0));
-	Wall->RegisterComponent();
+	USceneComponent* Wall = PuzzleVisuals::AddPivot(RootComponent, FTransform(FRotator(0, 90 * Side, 0)));
 
 	// 벽 기준으로 +X가 바깥, Y가 벽을 따라가는 방향이다.
 	const FVector Along = Wall->GetComponentQuat().RotateVector(FVector::YAxisVector).GetAbs();
-	PuzzleVisuals::AddMesh(CubeMesh, Wall, Place(FVector(WallDistance, 0, FloorHeight + WallHeight * 0.5), FVector(10, WallDistance * 2, WallHeight)), MakeWood(Along, FVector::UpVector, 40, 0.8f));
+	PuzzleVisuals::AddMesh(CubeMesh, Wall, PuzzleVisuals::Place(FVector(WallDistance, 0, FloorHeight + WallHeight * 0.5), FVector(10, WallDistance * 2, WallHeight)), MakeWood(Along, FVector::UpVector, 40, 0.8f));
 
 	FRandomStream Random(17 + Side);
 	UMaterialInterface* ShelfWood = MakeWood(FVector::UpVector, Along, 500, 1.2f);
 	for (const float Height : {-170.f, -60.f, 50.f, 160.f})
 	{
-		PuzzleVisuals::AddMesh(CubeMesh, Wall, Place(FVector(WallDistance - 35, 0, Height), FVector(60, 940, 5)), ShelfWood);
+		PuzzleVisuals::AddMesh(CubeMesh, Wall, PuzzleVisuals::Place(FVector(WallDistance - 35, 0, Height), FVector(60, 940, 5)), ShelfWood);
 		FillShelf(Wall, Height + 2.5f, Random);
 	}
 	AddLamp(Wall, -270);
@@ -153,16 +142,16 @@ void AWorkshopSet::FillShelf(USceneComponent* Wall, float Height, FRandomStream&
 		switch (Random.RandRange(0, 3))
 		{
 		case 0:
-			PuzzleVisuals::AddMesh(BottleMesh, Wall, Place(Location + FVector(0, 0, Size * 0.3), FVector(Size, Size, Size * 1.6)), SurfaceMaterial, Glass[Random.RandRange(0, 2)], {0.f, 0.12f, 0.f});
+			PuzzleVisuals::AddMesh(BottleMesh, Wall, PuzzleVisuals::Place(Location + FVector(0, 0, Size * 0.3), FVector(Size, Size, Size * 1.6)), SurfaceMaterial, Glass[Random.RandRange(0, 2)], {0.f, 0.12f, 0.f});
 			break;
 		case 1:
-			PuzzleVisuals::AddMesh(GearMesh, Wall, Place(Location, FVector(Size, Size, Size * 0.5), FRotator(90, Turn, 0)), SurfaceMaterial, Brass, BrassFinish);
+			PuzzleVisuals::AddMesh(GearMesh, Wall, PuzzleVisuals::Place(Location, FVector(Size, Size, Size * 0.5), FRotator(90, Turn, 0)), SurfaceMaterial, PuzzleVisuals::RoomBrass, PuzzleVisuals::RoomBrassFinish);
 			break;
 		case 2:
-			PuzzleVisuals::AddMesh(BallMesh, Wall, Place(Location, FVector(Size)), SurfaceMaterial, Brass, BrassFinish);
+			PuzzleVisuals::AddMesh(BallMesh, Wall, PuzzleVisuals::Place(Location, FVector(Size)), SurfaceMaterial, PuzzleVisuals::RoomBrass, PuzzleVisuals::RoomBrassFinish);
 			break;
 		default:
-			PuzzleVisuals::AddMesh(BlockMesh, Wall, Place(Location, FVector(Size), FRotator(0, Turn, 0)), SurfaceMaterial, Boxes[Random.RandRange(0, 2)], {0.f, 0.6f, 0.f});
+			PuzzleVisuals::AddMesh(BlockMesh, Wall, PuzzleVisuals::Place(Location, FVector(Size), FRotator(0, Turn, 0)), SurfaceMaterial, Boxes[Random.RandRange(0, 2)], {0.f, 0.6f, 0.f});
 			break;
 		}
 	}
@@ -172,20 +161,12 @@ void AWorkshopSet::AddLamp(USceneComponent* Wall, float Along)
 {
 	const FVector Bulb(WallDistance - 80, Along, -15);
 	const FLinearColor Warm(1.f, 0.55f, 0.2f);
-	PuzzleVisuals::AddMesh(LampMesh, Wall, Place(Bulb + FVector(0, 0, 14), FVector(36)), SurfaceMaterial, Brass, BrassFinish);
-	PuzzleVisuals::AddMesh(CubeMesh, Wall, Place(Bulb + FVector(0, 0, 230), FVector(1, 1, 400)), SurfaceMaterial, FLinearColor(0.02f, 0.02f, 0.02f), {});
-	LampBulbs.Add(PuzzleVisuals::AddMesh(BallMesh, Wall, Place(Bulb + FVector(0, 0, -6), FVector(13)), SurfaceMaterial, Warm, {0.f, 0.5f, BulbGlow}));
+	PuzzleVisuals::AddMesh(LampMesh, Wall, PuzzleVisuals::Place(Bulb + FVector(0, 0, 14), FVector(36)), SurfaceMaterial, PuzzleVisuals::RoomBrass, PuzzleVisuals::RoomBrassFinish);
+	PuzzleVisuals::AddMesh(CubeMesh, Wall, PuzzleVisuals::Place(Bulb + FVector(0, 0, 230), FVector(1, 1, 400)), SurfaceMaterial, FLinearColor(0.02f, 0.02f, 0.02f), {});
+	LampBulbs.Add(PuzzleVisuals::AddMesh(BallMesh, Wall, PuzzleVisuals::Place(Bulb + FVector(0, 0, -6), FVector(13)), SurfaceMaterial, Warm, {0.f, 0.5f, BulbGlow}));
 	LampBulbs.Last()->SetCastShadow(false);
 
-	UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
-	Light->SetMobility(EComponentMobility::Movable);
-	Light->SetupAttachment(Wall);
-	Light->SetRelativeLocation(Bulb + FVector(-10, 0, -12));
-	Light->SetLightColor(Warm);
-	Light->SetIntensity(LampIntensity);
-	Light->SetAttenuationRadius(420.f);
-	Light->SetCastShadows(false);
-	Light->RegisterComponent();
+	UPointLightComponent* Light = PuzzleVisuals::AddLight(Wall, Bulb + FVector(-10, 0, -12), Warm, 420.f, LampIntensity);
 	LampLights.Add(Light);
 }
 

@@ -19,10 +19,18 @@ namespace
 		return false;
 	}
 
-	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& Cell)
+	/** 부품이 From에서 Dir 쪽 이웃 칸으로 가지 못하는지. */
+	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& From, const FIntVector& Dir)
 	{
+		const FIntVector Cell = From + Dir;
+		const bool bIntoTunnel = Level.IsTunnelCell(Cell, State.CurrentPhase);
+		if ((bIntoTunnel || Level.IsTunnelCell(From, State.CurrentPhase)) && Dot(Dir, PuzzleDirToVector(Level.FindTunnel(State.CurrentPhase)->Axis)) == 0)
+		{
+			return true;	// 통로의 옆은 벽이다.
+		}
 		const FPuzzlePart& Moving = Level.Parts[MovingPart];
-		if (Level.IsCore(Cell) && (Moving.Slot != Cell || !Level.IsSlotOpen(MovingPart, State.CurrentPhase, State.Assembled)))
+		const bool bPassable = bIntoTunnel && Level.IsTunnelOpen(State.CurrentPhase, State.PartCells, State.Assembled);
+		if (Level.IsCore(Cell) && !bPassable && (Moving.Slot != Cell || !Level.IsSlotOpen(MovingPart, State.CurrentPhase, State.Assembled)))
 		{
 			return true;
 		}
@@ -124,7 +132,7 @@ namespace
 			const FIntVector From = State.PartCells[Index];
 			FIntVector To = From;
 			bool bCaught = false;
-			while (!bCaught && !IsBlocked(Level, State, Index, To + Dir))
+			while (!bCaught && !IsBlocked(Level, State, Index, To, Dir))
 			{
 				To += Dir;
 				bCaught = Pull == EPull::Floor && Level.HasVent(To, State.CurrentPhase);
@@ -195,7 +203,7 @@ namespace
 			}
 			const FIntVector From = Water[Step];
 			FIntVector To = From;
-			while (Water.Contains(To) && IsDry(Level, State, To + Down) && IsBlocked(Level, State, Index, To + Down) && !IsBlocked(Level, State, Index, To + Dir))
+			while (Water.Contains(To) && IsDry(Level, State, To + Down) && IsBlocked(Level, State, Index, To, Down) && !IsBlocked(Level, State, Index, To, Dir))
 			{
 				To += Dir;
 			}

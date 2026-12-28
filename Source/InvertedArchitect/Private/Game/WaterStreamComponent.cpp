@@ -80,10 +80,7 @@ void UWaterStreamComponent::Build(const FPuzzleLevel& Level, double NewCellSize)
 				Out = DirVector(Dir);
 			}
 		}
-		USceneComponent* Root = NewObject<USceneComponent>(GetOwner());
-		Root->SetupAttachment(this);
-		Root->SetRelativeLocationAndRotation(CellToLocal(Spring.Cell) - Out * CellSize * 0.5, FRotationMatrix::MakeFromZX(Out, DirVector(Spring.Spout)).ToQuat());
-		Root->RegisterComponent();
+		USceneComponent* Root = PuzzleVisuals::AddPivot(this, FTransform(FRotationMatrix::MakeFromZX(Out, DirVector(Spring.Spout)).ToQuat(), CellToLocal(Spring.Cell) - Out * CellSize * 0.5));
 		SpringRoots.Add(Root);
 		PuzzleVisuals::AddMesh(SpringMesh, Root, FTransform::Identity, StoneMaterial, SpringColor, FPuzzleFinish{0.f, 0.7f, 0.04f});
 		Arrows.Add(PuzzleVisuals::AddMesh(ArrowMesh, Root, FTransform::Identity, SurfaceMaterial, ArrowColor, FPuzzleFinish{0.f, 0.2f, 0.7f}));

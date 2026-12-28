@@ -56,8 +56,12 @@ public:
 	virtual bool KeepsCage() const { return true; }
 	/** 다 붙은 뒤에 큐브만 따로 도는 회전. 큐브 기준이다. 받침처럼 함께 돌지 않을 조각은 외장이 되돌려 놓는다. */
 	virtual FQuat GetCubeTumble() const { return FQuat::Identity; }
+	/** 다 붙은 뒤에 큐브와 외장이 함께 떠오르는 높이. 탁자에 남을 조각은 외장이 그만큼 내려놓는다. */
+	virtual double GetCubeLift() const { return 0; }
 	/** 외장이 큐브를 덮어 가리는지. 가리지 않으면 완성한 뒤에도 구멍의 빛을 켜 둔다. */
 	virtual bool HidesCube() const { return true; }
+	/** 외장의 속이 들여다보여서, 이만큼 붙은 뒤에는 안에 든 큐브를 치워야 하는 단계. */
+	virtual double GetHollowStep() const { return NumSteps + 1; }
 	/** 부품의 구멍이 있는 면이 빛나는 정도. 끼우기 전에는 0이고, 끼우는 순간 1을 넘었다가 1로 가라앉는다. */
 	virtual void SetFaceLight(FName PartId, float Light) {}
 

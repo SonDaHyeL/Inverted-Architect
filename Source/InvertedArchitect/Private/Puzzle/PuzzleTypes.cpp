@@ -54,6 +54,48 @@ bool FPuzzleLevel::IsOpen(const FPuzzleSpring& Spring, const TArray<bool>& Assem
 	return Spring.OpenedBy.IsNone() || Assembled[Parts.IndexOfByPredicate([&Spring](const FPuzzlePart& Part) { return Part.Id == Spring.OpenedBy; })];
 }
 
+bool FPuzzleLevel::IsTunnelCell(const FIntVector& Cell, int32 Phase) const
+{
+	const FPuzzleTunnel* Tunnel = FindTunnel(Phase);
+	if (!Tunnel || !IsCore(Cell))
+	{
+		return false;
+	}
+	const FIntVector Axis = PuzzleDirToVector(Tunnel->Axis);
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		if (Axis[Index] == 0 && Cell[Index] != GridSize[Index] / 2)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool FPuzzleLevel::IsTunnelOpen(int32 Phase, const TArray<FIntVector>& PartCells, const TArray<bool>& Assembled) const
+{
+	if (!FindTunnel(Phase))
+	{
+		return false;
+	}
+	bool bPlugged = false;
+	for (int32 Index = 0; Index < Parts.Num(); ++Index)
+	{
+		if (IsActive(Index, Phase) && IsTunnelCell(PartCells[Index], Phase))
+		{
+			if (Assembled[Index])
+			{
+				bPlugged = true;
+			}
+			else if (Parts[Index].Slot != PartCells[Index])
+			{
+				return true;	// 제 구멍에 막 들어와 끼워지기를 기다리는 부품은 막힌 통로를 다시 열지 않는다.
+			}
+		}
+	}
+	return !bPlugged;
+}
+
 bool FPuzzleLevel::IsBumpUp(int32 BumpIndex, int32 Phase, const TArray<bool>& Assembled, const TArray<bool>& Grown, bool bHatchesTurned) const
 {
 	const FPuzzleBump& Bump = Bumps[BumpIndex];
@@ -508,5 +550,54 @@ FPuzzleLevel FPuzzleLevel::MakeWhale()
 	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {0, 0, 4}, {}, 2);
 	Level.AddPart(TEXT("Calf"), EPuzzleGravity::Normal, {0, 3, 0}, FIntVector(2, 1, 2), 3);
 	Level.AddPart(TEXT("Narwhal"), EPuzzleGravity::Biased, {6, 2, 0}, FIntVector(5, 2, 2), 3);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeRocket()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 5;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{1, 2, 4}, 0}, {{1, 4, 3}, 0}, {{2, 0, 0}, 0}, {{2, 4, 3}, 0}, {{4, 3, 2}, 0},
+		{{0, 3, 4}, 1}, {{2, 0, 3}, 1}, {{2, 4, 1}, 1}, {{3, 2, 4}, 1},
+		{{0, 2, 3}, 2}, {{1, 0, 0}, 2}, {{2, 1, 0}, 2}, {{2, 3, 4}, 2}, {{4, 2, 3}, 2},
+		{{2, 1, 0}, 3}, {{2, 2, 4}, 3},	// 머리의 구멍은 바깥이 막혀 있어 통로 안쪽에서만 끼울 수 있다.
+		{{3, 2, 0}, 4}
+	};
+	Level.Tunnels = {{EPuzzleDir::PosZ, 0}, {EPuzzleDir::PosZ, 1}, {EPuzzleDir::PosZ, 2}, {EPuzzleDir::PosZ, 3}};
+	Level.AddPart(TEXT("Antenna"), EPuzzleGravity::Biased, {0, 2, 0}, FIntVector(2, 3, 2), 0);
+	Level.AddPart(TEXT("Window"), EPuzzleGravity::Normal, {4, 0, 0}, FIntVector(2, 1, 2), 1);
+	Level.AddPart(TEXT("Booster"), EPuzzleGravity::Biased, {2, 2, 0}, FIntVector(1, 2, 2), 2);
+	Level.AddPart(TEXT("Astronaut"), EPuzzleGravity::Normal, {2, 0, 3}, FIntVector(3, 2, 2), 2);
+	Level.AddPart(TEXT("Nose"), EPuzzleGravity::Biased, {4, 0, 4}, FIntVector(2, 2, 3), 3);
+	Level.AddPart(TEXT("Block"), EPuzzleGravity::Normal, {4, 3, 2}, {}, 3);
+	Level.AddPart(TEXT("Engine"), EPuzzleGravity::Normal, {4, 4, 0}, FIntVector(2, 2, 1), 4);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {4, 3, 4}, {}, 4);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeSaucer()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 3, 0}, 0}, {{2, 1, 0}, 0}, {{2, 4, 1}, 0}, {{3, 2, 0}, 0},
+		{{0, 1, 2}, 1}, {{0, 4, 3}, 1}, {{2, 0, 1}, 1}, {{2, 4, 0}, 1}, {{3, 2, 0}, 1}, {{4, 0, 2}, 1}, {{2, 2, 4}, 1, TEXT("Lever")},	// 레버를 끼우면 열리는 통로의 뚜껑
+		{{0, 3, 0}, 2}, {{3, 2, 0}, 2}, {{3, 4, 3}, 2}, {{4, 1, 2}, 2},
+		{{2, 2, 4}, 2}, {{2, 2, 0}, 2, TEXT("Alien")},	// 돔의 구멍은 바깥이 막혀 있고, 반대편 뚜껑은 외계인이 타야 열린다.
+		{{1, 2, 0}, 3}, {{2, 1, 0}, 3}, {{2, 4, 0}, 3}
+	};
+	Level.Tunnels = {{EPuzzleDir::PosZ, 0}, {EPuzzleDir::PosZ, 1}, {EPuzzleDir::PosZ, 2}};
+	Level.AddPart(TEXT("Antenna"), EPuzzleGravity::Biased, {4, 0, 0}, FIntVector(2, 3, 2), 0);
+	Level.AddPart(TEXT("Lever"), EPuzzleGravity::Biased, {0, 0, 4}, FIntVector(1, 2, 2), 1);
+	Level.AddPart(TEXT("Leg"), EPuzzleGravity::Biased, {0, 2, 2}, FIntVector(2, 1, 2), 1);
+	Level.Parts.Last().WaitsFor = TEXT("Lever");
+	Level.AddPart(TEXT("Alien"), EPuzzleGravity::Normal, {1, 1, 4}, FIntVector(3, 2, 2), 2);
+	Level.AddPart(TEXT("Dome"), EPuzzleGravity::Normal, {2, 4, 0}, FIntVector(2, 2, 3), 2);
+	Level.Parts.Last().WaitsFor = TEXT("Alien");
+	Level.AddPart(TEXT("Lens"), EPuzzleGravity::Normal, {0, 0, 4}, FIntVector(2, 2, 1), 3);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {3, 4, 0}, {}, 3);
 	return Level;
 }

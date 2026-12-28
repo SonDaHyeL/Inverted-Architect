@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "Game/ReefClumps.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -117,16 +118,9 @@ void UPearlClamCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double
 	Pearl = AddPivot(FVector(6, 0, 61.5));
 	SetSize(Pearl, PearlRadius);
 	PearlMesh = MakeNacre(AddPart(3, TEXT("SM_Pearl_OnePearl"), Pearl, PearlColor, PearlFinish), PearlColor, PearlFinish);
-	PearlLight = NewObject<UPointLightComponent>(GetOwner());
-	PearlLight->SetupAttachment(Pearl);
+	PearlLight = PuzzleVisuals::AddLight(Pearl, FVector(0.9, 0, 1.5), FLinearColor(1.f, 0.82f, 0.78f), 90.f);
 	PearlLight->SetAbsolute(false, false, true);
-	PearlLight->SetRelativeLocation(FVector(0.9, 0, 1.5));
-	PearlLight->SetLightColor(FLinearColor(1.f, 0.82f, 0.78f));
-	PearlLight->SetAttenuationRadius(90.f);
-	PearlLight->SetCastShadows(false);
 	PearlLight->SetSpecularScale(0.2f);
-	PearlLight->SetIntensity(0);
-	PearlLight->RegisterComponent();
 
 	for (int32 Index = 0; Index < NumBubbles; ++Index)
 	{
