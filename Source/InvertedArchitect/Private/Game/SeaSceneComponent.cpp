@@ -107,6 +107,21 @@ namespace
 	};
 	constexpr FVisitor SubJellies[] = {{1, Clownfish, false, 17, 9, 0.7}, {5, Clownfish, false, -17, -8, 0.6}};
 
+	// 해저 신전: 항아리와 조개가 귀퉁이에 놓이고, 면이 채워지면 산호가 더해진다. 돌기가 기둥 모양이므로 기둥 장식은 두지 않는다.
+	constexpr FPlace TemplePlaces[] = {
+		{0, Scallop, 21, 21, 0.75, 20, 12, false}, {0, PinkBush, -22, 22, 0.85, 0, 0, true}, {0, Starfish, 21, -21, 0.75, 30, 0, true},
+		{1, Urn, -21, 21, 0.8, 40, 0, false}, {1, OrangeTubes, 22, 22, 0.85, 0, 0, true}, {1, Weed, -23, -22, 0.9, 60, 0, true},
+		{2, Urn, -21, -21, 0.8, 200, 0, false}, {2, RoseBush, 22, 22, 0.85, 120, 0, true}, {2, Starfish, -21, 21, 0.75, 60, 0, true},
+		{3, RoseStarfish, 21, -21, 0.75, 90, 0, false}, {3, Weed, -23, 22, 0.95, 0, 0, true}, {3, PinkBush, -22, -22, 0.8, 200, 0, true},
+		{4, Snail, -21, 21, 0.75, 300, 0, false}, {4, Urn, 21, 21, 0.8, 0, 0, false}, {4, OrangeBush, 22, -22, 0.85, 40, 0, true}, {4, RoseStarfish, -21, -21, 0.75, 80, 0, true},
+		{5, Urn, 21, -21, 0.75, 120, 0, false}, {5, PinkBush, -22, -22, 0.85, 80, 0, true}, {5, OrangeTubes, -22, 22, 0.8, 200, 0, true}
+	};
+	constexpr FVisitor TempleVisitors[] = {
+		{0, Clownfish, true, 0, 0, 0.55}, {0, Clownfish, true, 0.45, 0, 0.45}, {2, Seahorse, false, 18, -10, 0.85}, {2, Seahorse, false, -17, 12, 0.7},
+		{3, Clownfish, true, 1.0, 0, 0.5, true}, {3, Clownfish, true, 1.5, 0, 0.45, true}, {4, Turtle, true, 0, 0, 0.75}
+	};
+	constexpr FVisitor TempleJellies[] = {{1, Clownfish, false, 17, 9, 0.75}, {5, Clownfish, false, -17, -8, 0.7}, {5, Clownfish, false, 10, 18, 0.5}};
+
 	// 고래: 옆으로 긴 면은 X가 길이이다. 구멍이 한쪽으로 치우쳐 있어 반대쪽이 넓게 빈다.
 	constexpr FPlace WhalePlaces[] = {
 		{0, Barnacles, 20, 20, 0.95, 0, 0, false}, {0, Weed, -23, 22, 1.0, 0, 0, true}, {0, Scallop, 21, -21, 0.8, 30, 10, true},
@@ -158,6 +173,10 @@ namespace
 		if (Style == ESeaStyle::Submarine)
 		{
 			return {SubPlaces, SubVisitors, SubJellies};
+		}
+		if (Style == ESeaStyle::Temple)
+		{
+			return {TemplePlaces, TempleVisitors, TempleJellies};
 		}
 		if (Style == ESeaStyle::Whale)
 		{
@@ -441,7 +460,7 @@ void USeaSceneComponent::UpdateScene(const FSeaView& View, double Beat, float De
 		}
 		Jelly.Height = FMath::FInterpConstantTo(Jelly.Height, Best, DeltaSeconds, 16.f);
 		// 카메라 바로 앞의 모서리에서는 큐브를 가리지 않게 사라진다.
-		const bool bShown = !View.bCleared && FVector2D::DotProduct(Jelly.Corner.GetSafeNormal(), Near) < 0.75 && GetRoom(Jelly.Height) > 15.0;
+		const bool bShown = !View.bCleared && !View.bBare && FVector2D::DotProduct(Jelly.Corner.GetSafeNormal(), Near) < 0.75 && GetRoom(Jelly.Height) > 15.0;
 		Jelly.Shown = FMath::FInterpConstantTo(Jelly.Shown, bShown ? 1.f : 0.f, DeltaSeconds, bShown ? 1.2f : 4.f);
 		Jelly.Pivot->SetVisibility(Jelly.Shown > 0.02f, true);
 		// 두 박마다 갓을 오므리며 조금씩 떠오른다.
@@ -461,7 +480,7 @@ void USeaSceneComponent::UpdateScene(const FSeaView& View, double Beat, float De
 		const double Degrees = 137.5 * (Index + FMath::FloorToDouble(Whole) * 5.0);
 		const FVector2D Way = FVector2D(FRotator(0, Degrees, 0).Vector());
 		const FVector2D Side = Way / Way.GetAbsMax() * 42.0 * Reach;
-		Bubbles[Index]->SetVisibility(!View.bCleared);
+		Bubbles[Index]->SetVisibility(!View.bCleared && !View.bBare);
 		Bubbles[Index]->SetRelativeLocation(FVector(Side + FVector2D(FMath::Sin(Time * 1.4 + Index), FMath::Cos(Time * 1.1 + Index)) * 1.2, FMath::Lerp(-46.0, 46.0, Share) * Reach));
 		Bubbles[Index]->SetRelativeScale3D(FVector(ReefClumps::MeshScale * (0.7 + 0.35 * (Index % 4)) * FMath::Clamp(FMath::Min(Share, 1.0 - Share) * 12.0, 0.01, 1.0)));
 	}

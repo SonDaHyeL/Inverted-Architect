@@ -138,6 +138,17 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> SeasonsSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegX), Cube(PosZ), Cube(PosX), Bias(NegY), Cube(NegZ), Cube(NegY), Cube(PosZ), Cube(PosX)},
+			{Bias(PosX), Cube(NegZ), Bias(PosY), Cube(PosY), Bias(NegX), Cube(NegX), Bias(PosY), Bias(NegZ), Bias(NegY), Bias(PosZ)},
+			{Cube(PosY), Cube(PosX), Bias(NegX), Bias(NegZ), Bias(PosY), Cube(NegY), Cube(NegX), Cube(PosY), Cube(NegZ), Cube(NegY)},
+			{Cube(NegX), Cube(NegY), Bias(PosX), Bias(NegY), Bias(NegX), Cube(PosX), Cube(PosY), Cube(NegZ), Cube(NegX), Cube(PosZ), Cube(PosX), Cube(PosY), Cube(NegZ)}
+		};
+	}
+
 	TArray<TArray<FPuzzleMove>> ReefSolution()
 	{
 		using enum EPuzzleDir;
@@ -182,6 +193,17 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> TempleSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(PosY), Cube(NegX), Cube(PosZ), Cube(PosY), Cube(NegX), Cube(NegY), Cube(PosX)},
+			{Cube(PosZ), Bias(PosY), Bias(PosZ), Bias(PosY), Bias(NegZ), Bias(NegY), Bias(PosZ), Cube(NegX), Cube(NegY), Cube(PosZ)},
+			{Cube(PosY), Cube(PosZ), Cube(PosX), Cube(PosY), Cube(NegX), Cube(PosY), Bias(PosX), Cube(PosX), Cube(NegY)},
+			{Cube(PosX), Bias(NegY), Cube(PosY), Bias(PosX), Bias(PosY), Bias(PosZ), Cube(NegZ), Cube(NegX), Cube(PosZ), Bias(NegX), Bias(NegZ), Bias(PosX), Cube(PosY)}
+		};
+	}
+
 	TArray<TArray<FPuzzleMove>> WhaleSolution()
 	{
 		using enum EPuzzleDir;
@@ -210,9 +232,10 @@ namespace PuzzleTests
 			{TEXT("Pond"), FPuzzleLevel::MakePond(), PondSolution()},
 			{TEXT("GreatTree"), FPuzzleLevel::MakeGreatTree(), GreatTreeSolution()},
 			{TEXT("Island"), FPuzzleLevel::MakeWaterfallIsland(), IslandSolution()},
+			{TEXT("Seasons"), FPuzzleLevel::MakeSeasons(), SeasonsSolution()},
 			{TEXT("Reef"), FPuzzleLevel::MakeCoralReef(), ReefSolution()}, {TEXT("Pearl"), FPuzzleLevel::MakePearlClam(), PearlSolution()},
 			{TEXT("Wreck"), FPuzzleLevel::MakeShipwreck(), WreckSolution()}, {TEXT("Submarine"), FPuzzleLevel::MakeSubmarine(), SubmarineSolution()},
-			{TEXT("Whale"), FPuzzleLevel::MakeWhale(), WhaleSolution()}};
+			{TEXT("Temple"), FPuzzleLevel::MakeSeaTemple(), TempleSolution()}, {TEXT("Whale"), FPuzzleLevel::MakeWhale(), WhaleSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)

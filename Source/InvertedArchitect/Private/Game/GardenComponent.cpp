@@ -46,23 +46,23 @@ namespace
 	constexpr float ShrinkSpeed = 5.f;		// 물이 닿을 때 움츠리는 빠르기
 	constexpr float RegrowSpeed = 1.4f;
 
-	constexpr double SoilHeight = 6.4;		// 꼭대기 면에서 온실의 흙까지. Tools/make_garden_meshes.js의 CaseSoil과 같다.
+	constexpr double SoilHeight = 5.4;		// 꼭대기 면에서 온실의 이끼까지. Tools/make_garden_meshes.js의 CaseMoss와 같다.
 	constexpr double TallLength = 34.0;		// 해바라기의 뿌리에서 목까지
-	constexpr int32 NumBedTulips = 10;
+	constexpr int32 NumBedTulips = 6;
 	constexpr int32 NumFlying = 3;
 	constexpr float SunIntensity = 26.f;
 
-	const FLinearColor GrassColor(0.06f, 0.2f, 0.025f);
+	const FLinearColor GrassColor(0.13f, 0.27f, 0.03f);
 	const FLinearColor StemColor(0.07f, 0.24f, 0.035f);
 	const FLinearColor SproutColor(0.2f, 0.46f, 0.06f);
 	const FLinearColor FernColor(0.03f, 0.2f, 0.07f);
-	const FLinearColor PebbleColor(0.36f, 0.33f, 0.28f);
+	const FLinearColor PebbleColor(0.5f, 0.45f, 0.34f);
 	const FLinearColor DaisyColor(0.85f, 0.83f, 0.76f);
 	const FLinearColor YolkColor(0.9f, 0.48f, 0.04f);
 	const FLinearColor CapColors[] = {{0.62f, 0.05f, 0.025f}, {0.72f, 0.24f, 0.05f}};
 	const FLinearColor CreamColor(0.78f, 0.68f, 0.52f);
 	const FLinearColor TulipColors[] = {{0.78f, 0.1f, 0.16f}, {0.9f, 0.5f, 0.08f}, {0.8f, 0.24f, 0.42f}, {0.45f, 0.12f, 0.5f}};
-	const FLinearColor WingColors[] = {{0.9f, 0.32f, 0.04f}, {0.12f, 0.4f, 0.75f}, {0.85f, 0.62f, 0.12f}, {0.6f, 0.2f, 0.6f}, {0.8f, 0.78f, 0.7f}};
+	const FLinearColor WingColors[] = {{0.9f, 0.32f, 0.04f}, {0.36f, 0.12f, 0.7f}, {0.85f, 0.62f, 0.12f}, {0.6f, 0.2f, 0.6f}, {0.8f, 0.78f, 0.7f}};
 	const FLinearColor InkColor(0.03f, 0.02f, 0.015f);
 	const FLinearColor PetalColor(0.95f, 0.5f, 0.02f);
 	const FLinearColor InnerPetalColor(0.9f, 0.32f, 0.01f);
@@ -369,8 +369,8 @@ void UGardenComponent::AnimateMeadow(const TArray<UStaticMeshComponent*>& Movers
 	for (int32 Tulip = 0; Tulip < NumBedTulips; ++Tulip)
 	{
 		// 해바라기의 앞을 가리지 않게 둘러선다. 누운 꽃을 세워서 쓴다.
-		const double Degrees = 36.0 * Tulip + 11.0 * FMath::Sin(Tulip * 2.7);
-		const double Size = Sprouted * (1.0 + 0.3 * FMath::Sin(Tulip * 1.9)) * FMath::Lerp(0.55, 1.25, Grown);
+		const double Degrees = 60.0 * Tulip + 11.0 * FMath::Sin(Tulip * 2.7);
+		const double Size = Sprouted * (1.0 + 0.3 * FMath::Sin(Tulip * 1.9)) * FMath::Lerp(0.6, 1.7, Grown);
 		const FVector At = Around(20.0 + 4.5 * FMath::Sin(Tulip * 3.1), Degrees) + Root;
 		const FQuat Lean = FRotator(0, Degrees, 0).Quaternion() * FQuat(FRotator(82.0 + 4.0 * FMath::Sin(Beat * 0.8 + Tulip), 0, 0));
 		Movers[First + 3 + Tulip * 2]->SetRelativeLocationAndRotation(At, Lean);
@@ -385,6 +385,6 @@ void UGardenComponent::AnimateMeadow(const TArray<UStaticMeshComponent*>& Movers
 		const double Radius = FMath::Lerp(14.0, 36.0 + 6.0 * FMath::Sin(Beat * 0.35 + Butterfly * 2.0), Grown);
 		const double Height = SoilHeight + FMath::Lerp(8.0, 30.0 + 9.0 * Butterfly + 6.0 * FMath::Sin(Beat * 0.5 + Butterfly), Grown);
 		const FQuat Heading = FRotator(12.0 * FMath::Cos(Beat * 0.5 + Butterfly), Along + 90.0, 0).Quaternion();
-		PoseButterfly(Movers, First + 3 + NumBedTulips * 2 + Butterfly * ButterflyPieces, Around(Radius, Along) + FVector(0, 0, Height), Heading, Sprouted * 1.1, 22.0 + 42.0 * FMath::Sin((Beat * 2.0 + Butterfly * 0.4) * UE_DOUBLE_TWO_PI));
+		PoseButterfly(Movers, First + 3 + NumBedTulips * 2 + Butterfly * ButterflyPieces, Around(Radius, Along) + FVector(0, 0, Height), Heading, Sprouted * 1.6, 22.0 + 42.0 * FMath::Sin((Beat * 2.0 + Butterfly * 0.4) * UE_DOUBLE_TWO_PI));
 	}
 }

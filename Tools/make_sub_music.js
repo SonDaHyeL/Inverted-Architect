@@ -46,9 +46,9 @@ song(a, [
 save('S_Sub_Song', room(sink(a, 2500), 0.5), 0.21);
 // 출항: 음파가 두 번 울리고 화음이 떠오른다
 a = new Float64Array(R * 6);
-for (const [t, g] of [[0, 0.9], [0.45, 0.4], [0.9, 0.9], [1.35, 0.4]]) tone(a, t / beat, hz(83), g, ping, 2.4, 0.005);
-[60, 64, 67, 71, 74, 79, 83].forEach((m, i) => tone(a, (1.7 + i * 0.1) / beat, hz(m), 0.45 - i * 0.03, vibe, 3.2, 0.004));
-for (const m of [48, 55, 60, 64, 67, 71]) breath(a, 1.7 / beat, m, 3.6, 0.18, { overtones: 5, dull: 1.8, attack: 0.6, release: 2 });
+for (const [t, g] of [[0, 0.9], [0.5, 0.4], [1, 0.9], [1.5, 0.4]]) tone(a, t, hz(83), g, ping, 2.4, 0.005);
+[60, 64, 67, 71, 74, 79, 83].forEach((m, i) => tone(a, 2 + i / 6, hz(m), 0.45 - i * 0.03, vibe, 3.2, 0.004));
+for (const m of [48, 55, 60, 64, 67, 71]) breath(a, 2, m, 3.6, 0.18, { overtones: 5, dull: 1.8, attack: 0.6, release: 2 });
 save('S_Sub_Chime', a, 0.42);
 
 metronome('S_Sub_Metronome', 4);

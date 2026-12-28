@@ -28,7 +28,7 @@ UWatermillComponent::UWatermillComponent()
 	LoadAssets(TEXT("Watermill"), Infos, PieceNames, BeatSeconds);
 
 	Grounds = {
-		{TEXT("Grass"), {0.1f, 0.22f, 0.025f}, LeafFinish},
+		{TEXT("Grass"), {0.13f, 0.27f, 0.03f}, LeafFinish},
 		{TEXT("Clover"), {0.05f, 0.26f, 0.06f}, LeafFinish},
 		{TEXT("Pebbles"), {0.36f, 0.33f, 0.28f}, StoneFinish}
 	};

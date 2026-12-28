@@ -191,12 +191,5 @@ void AWorkshopSet::AddLamp(USceneComponent* Wall, float Along)
 
 UMaterialInterface* AWorkshopSet::MakeWood(const FVector& Across, const FVector& Along, float PlankWidth, float Brightness)
 {
-	const FVector Grain = FVector(0.25) - Along * 0.238;	// 결을 따라서는 무늬가 천천히 바뀐다.
-	UMaterialInstanceDynamic* Wood = UMaterialInstanceDynamic::Create(WoodMaterial, this);
-	Wood->SetVectorParameterValue(TEXT("Across"), FLinearColor(Across));
-	Wood->SetVectorParameterValue(TEXT("Grain"), FLinearColor(Grain));
-	Wood->SetScalarParameterValue(TEXT("PlankWidth"), PlankWidth);
-	Wood->SetVectorParameterValue(TEXT("Dark"), FLinearColor(0.018f, 0.008f, 0.004f) * Brightness);
-	Wood->SetVectorParameterValue(TEXT("Light"), FLinearColor(0.12f, 0.05f, 0.02f) * Brightness);
-	return Wood;
+	return PuzzleVisuals::MakeWood(WoodMaterial, this, Across, Along, PlankWidth, Brightness);
 }

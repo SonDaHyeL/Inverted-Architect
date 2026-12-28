@@ -52,9 +52,9 @@ song(a, [
 save('S_Tree_Song', room(a, 0.45), 0.23);
 // 우듬지가 펼쳐질 때: 낮은 데서 자라 오르는 화음과 새소리
 a = new Float64Array(R * 6);
-[41, 48, 53, 57, 60, 65, 69, 72, 77, 81, 84, 89].forEach((m, i) => tone(a, i * 0.1 / beat, hz(m), 0.6 - i * 0.03, harp, 3.2, 0.003));
-for (const m of [29, 41, 53, 57, 60, 65]) breath(a, 0.4 / beat, m, 5, 0.2, { overtones: 7, dull: 1.5, attack: 1, release: 2.4 });
-for (const [t, m] of [[1.8, 96], [1.95, 99], [2.1, 96], [3, 101], [3.12, 98], [3.24, 101]]) breath(a, t / beat, m, 0.1, 0.14, { overtones: 1, attack: 0.02, release: 0.05, slide: -5 });
+[41, 48, 53, 57, 60, 65, 69, 72, 77, 81, 84, 89].forEach((m, i) => tone(a, i / 8, hz(m), 0.6 - i * 0.03, harp, 3.2, 0.003));
+for (const m of [29, 41, 53, 57, 60, 65]) breath(a, 0.5, m, 5, 0.2, { overtones: 7, dull: 1.5, attack: 1, release: 2.4 });
+for (const [t, m] of [[3, 96], [3.25, 99], [3.5, 96], [5, 101], [5.25, 98], [5.5, 101]]) breath(a, t, m, 0.1, 0.14, { overtones: 1, attack: 0.02, release: 0.05, slide: -5 });
 save('S_Tree_Chime', a, 0.42);
 
 metronome('S_Tree_Metronome', 4);

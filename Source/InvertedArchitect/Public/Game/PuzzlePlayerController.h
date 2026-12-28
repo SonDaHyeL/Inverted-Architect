@@ -6,6 +6,7 @@
 
 class AGravityCubeManager;
 class APuzzleCameraPawn;
+class AShelfSet;
 class SPuzzleScreen;
 enum class EPuzzleScreen : uint8;
 
@@ -22,6 +23,14 @@ public:
 	void Play();
 	/** GetPuzzleCubes의 번호로 큐브를 골라 시작한다. 이미 꺼낸 큐브면 하던 곳에서 이어진다. */
 	void PlayCube(int32 Index);
+	/** 큐브를 고르는 진열장으로 간다. */
+	void OpenShelf();
+	/** 지금 탁자에 있는 큐브. */
+	AGravityCubeManager* GetCube() const { return Cube; }
+#if !UE_BUILD_SHIPPING
+	/** 앞에서부터 Count개만 완성한 것으로 보여준다. 저장하지 않는다. */
+	void PretendDone(int32 Count);
+#endif
 
 protected:
 	virtual void BeginPlay() override;
@@ -29,12 +38,21 @@ protected:
 
 private:
 	void OpenMenu();
-	/** 큐브를 고르는 시작 화면으로 돌아간다. */
+	/** 시작 화면으로 돌아간다. */
 	void OpenTitle();
+	/** 진열장에서 공방의 시점으로 돌아온다. */
+	void LeaveShelf();
+	/** 가리킨 큐브를 앞으로 내고, 누르면 그 큐브를 시작한다. */
+	void TickShelf();
+	/** 화면이 어두워진 뒤에 Switch를 부르고 다시 밝아진다. */
+	void FadeTo(TFunction<void()> Switch);
+	void TickFade(float DeltaTime);
+	/** 월드 위치가 화면에서 차지하는 자리. 왼쪽 위가 (0, 0), 오른쪽 아래가 (1, 1)이다. */
+	FVector2D GetScreenSpot(const FVector& Location) const;
 	void PlayNextCube();
 	bool HasNextCube() const;
 	bool IsCubeDone(int32 Index) const { return DoneCubes.Contains(Index); }
-	/** 완성한 큐브를 기억해 시작 화면에 표시한다. */
+	/** 완성한 큐브를 기억해 진열장에 완성품으로 놓는다. */
 	void MarkCubeDone();
 	void Restart();
 	void Quit();
@@ -75,6 +93,14 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<AGravityCubeManager> Cube;
+
+	UPROPERTY()
+	TObjectPtr<AShelfSet> Shelf;
+
+	/** 어두워지는 중에만 있다. */
+	TFunction<void()> PendingSwitch;
+	float Fade = 0;
+	int32 HoveredCube = INDEX_NONE;
 
 	/** 시점을 맞춰 준 단계. 단계가 바뀌고 큐브가 멈추면 구멍 쪽으로 한 번 돌아간다. */
 	int32 FacedPhase = INDEX_NONE;

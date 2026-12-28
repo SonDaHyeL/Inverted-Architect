@@ -3,7 +3,8 @@
 const { Mesh, polar } = require('./mesh.js');
 Mesh.out = process.argv[2];
 require('fs').mkdirSync(Mesh.out, { recursive: true });
-const { makeRandom, curve, leaf, lobes, blob, meadow, pebbles } = require('./nature.js');
+const { makeRandom, curve, leaf, lobes, blob, moss, collar } = require('./nature.js');
+const { Sculpt } = require('./sculpt.js');
 const rng = makeRandom(41), { random, between } = rng;
 const make = name => new Mesh('SM_Tree_' + name);
 let m;
@@ -22,9 +23,11 @@ for (let i = 0; i < 5; i++) { const [x, y] = polar(24, i * 72 + 36); blob(m, [x,
 m = make('PartApple').lathe(smooth([[0, -34], [12, -40], [28, -36], [42, -10], [44, 10], [34, 28], [16, 32], [4, 24], [0, 22]]), 56, 45).tube(curve([[0, 0, 22, 4], [2, 0, 36, 3.4], [7, 0, 48, 4]], 4), 12); blob(m, [22, 0, 40], [16, 8, 3.4], 20); m.save();
 
 // 모든 면의 바탕: 이끼 풀, 조약돌, 떨어진 잎
-meadow(make('Grass'), rng, { count: 1050 }).save();
-pebbles(make('Pebbles'), rng, 24).save();
-m = make('Litter'); for (let i = 0; i < 34;) { const x = between(-27.5, 27.5), y = between(-27.5, 27.5); if (Math.hypot(x, y) < 24) continue; leaf(m, [x, y, 1.2], random() * 360, between(2.2, 3.4), between(1.3, 1.9), (h => t => h * Math.sin(t * 2.6))(between(0.2, 0.6)), { n: 5, tip: 0.1 }); i++; } m.save();
+moss(make('Grass'), rng).save();
+collar(make('Pebbles')).save();
+m = make('Litter');	// 떨어진 큰 잎
+for (const [x, y, d] of [[22, 25, 20], [-23, -26, 200], [25.6, -21, -70]]) leaf(m, [x, y, 1.5], d, 5.4, 3.2, t => 0.4 * Math.sin(t * 2.6), { tip: 0.2, cup: 0.05, n: 8 });
+m.save();
 
 // 1 도토리 나무의 싹. 뿌리가 원점이고 +x로 자란다.
 m = make('AcornNut').tube([[2.6, 0, 0.9, 1.1], [4.4, 0, 1, 1.75], [6, 0, 1, 1.5], [7.6, 0, 0.9, 0.5]], 16, [0, 0, 1], true).map(0, ([x, y, z]) => [x, y, 0.3 + z * 0.62]); m.save();
@@ -49,22 +52,59 @@ m = make('AppleBody'); { const f = m.v.length; m.lathe(smooth([[0, -3.4], [1.4, 
 m = make('AppleLeaf').tube(curve([[0, 0, 0.7, 0.42], [3, 0.3, 0.9, 0.36], [5.2, 0, 1, 0.32]], 4), 8, [0, 0, 1], true); leaf(m, [2.4, 0.2, 0.9], 52, 6, 3, t => 0.6 * Math.sin(t * 2.5), { tip: 0.1 }); m.save();
 m = make('AppleShine'); blob(m, [6.4, -1.8, 1.72], [1, 0.6, 0.22]); m.save();
 
-// 외장. +x가 앞, z가 위이다. 몸통은 z가 -50에서 50까지이다.
+// 외장. +x가 앞, z가 위이고 큐브 중심이 원점이다. y는 가져올 때 뒤집혀 앞에서 볼 때 오른쪽이 +y이다.
+const { clump, petals, cushion, box, pipe, put } = require('./diorama.js');
 const S = 5;
-// 풀 덮인 둔덕과 네 모서리를 타고 오르는 밑동
-m = make('CaseMound').lathe([[0, -74], [a => 66 + 3 * Math.sin(a * 3) + 2 * Math.sin(a * 7), -74], [a => 67 + 3 * Math.sin(a * 3) + 2 * Math.sin(a * 7), -70], [a => 60 + 3 * Math.sin(a * 3 + 1), -65], [a => 50 + 2 * Math.sin(a * 5), -59], [38, -54.5], [0, -53]], 96, 50).scaled(S).save();
-m = make('CaseTurf'); for (let i = 0; i < 900; i++) { const a = random() * 360, r = between(33, 64), z = r > 60 ? -67 : r > 50 ? -59 - (r - 50) * 0.7 : -54 - (r - 33) * 0.27; leaf(m, [...polar(r, a), z], random() * 360, between(1.8, 3.4), between(0.8, 1.3), (h => t => h * t * (1.6 - 0.6 * t))(between(3, 6)), { n: 3, tip: 0.2, cup: 0.1 }); } m.scaled(S).save();
-m = make('CaseTrunk');
-for (const [cx, cy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-	const c = 34, w = (k, a) => between(-a, a);
-	for (let k = 0; k < 5; k++) { const [ox, oy] = polar(k ? 3.6 : 0, k * 90 + 30), p = k * 1.3; m.tube(curve([[cx * (c + 24 + k * 2.4) * (k % 2 ? 1 : 0.82), cy * (c + 24 - k * 2) * (k % 2 ? 0.78 : 1), -71, 1.4], [cx * (c + 12), cy * (c + 12), -64, 3.4], [cx * (c + 3) + ox, cy * (c + 3) + oy, -48, 3.7], [cx * (c + 1.4) + ox * Math.cos(p), cy * (c + 1.4) + oy, -15 + w(k, 5), 3.1], [cx * (c + 1.6) + ox, cy * (c + 1.6) + oy * Math.cos(p), 20 + w(k, 5), 3], [cx * (c + 1) + ox * 0.8, cy * (c + 1) + oy * 0.8, 50, 3.6], [cx * (c - 8 + k * 3), cy * (c - 6 - k * 2), 64, 3], [cx * (c - 16 + k * 9), cy * (c - 20 + ((k * 7) % 5) * 7), 80, 1.2]], 5), 11, [cy, -cx, 0.05], true); }
+m = make('CaseMound').lathe([[0, -63], [67, -63], [70, -60.5], [70, -55], [67, -51.6], [0, -50.6]], 96, 50).scaled(S).save();
+m = make('CaseTurf'); for (const [r, a, s] of [[50, 8, 6], [47, 62, 9], [52, 100, 7], [48, 150, 8], [50, 190, 9], [48, 245, 8], [52, 290, 6], [49, 335, 8]]) cushion(m, [...polar(r, a), -51.4], s, 3, rng, 6); m.scaled(S).save();
+// 귀퉁이를 감고 오르는 뿌리. 땅에서 여러 갈래로 갈라지고, 끝은 큐브의 면으로 가늘게 휘어 붙는다.
+const bark = { ridges: 5, depth: 0.3, twist: 0.045 }, rootBark = { ridges: 4, depth: 0.22, twist: 0.05 };
+let clay = new Sculpt(0.62, 1.5);
+const root = points => clay.limb(points.map(([x, y, z, r]) => { const k = Math.min(1, 66.5 / Math.hypot(x, y)); return [x * k, y * k, z, r]; }), { bark: rootBark });	// 받침 밖으로는 나가지 않는다.
+// 귀퉁이마다 [방향, 오르는 높이들, 땅으로 뻗는 갈래의 각도와 길이]. 가운데 굵은 밑동 하나에서 모두 갈라진다.
+root([[60, 47, -53, 1.6], [51, 42, -49.5, 3.6], [42, 38.5, -42, 6], [37.5, 36, -29, 6], [36, 35, -13, 5], [35, 37.5, 3, 4.6], [36.5, 35, 20, 4.6], [35, 35.5, 36, 4.8], [31, 31, 49.5, 5.2], [21, 20.5, 53.5, 4], [14, 13, 56, 3]]);
+root([[37, 63, -53, 1.4], [38, 53, -50, 3], [38, 43, -43, 5], [37, 37, -30, 5]]); root([[66, 26, -53, 1.2], [56, 31, -51, 2.6], [46, 36, -46, 4.4], [39, 37, -34, 5]]);
+root([[34, 37, -22, 3.4], [22, 34, -13, 3], [14, 33, -3, 2.2], [9, 31, 6, 0.8]]);
+root([[62, -40, -53, 1.4], [52, -39, -50, 3.4], [42, -38, -43, 5.6], [37, -36.5, -30, 5.2], [35, -35.5, -15, 4.6], [36.5, -37, 1, 4.3], [35, -35, 18, 4.3], [36, -36, 35, 4.6], [31, -31, 49.5, 4.8], [21, -20.5, 53.5, 3.8], [14, -13, 56, 2.8]]);
+root([[35, -34, -13, 3.2], [33.5, -29, -4, 2.6], [31.5, -25, 6, 1]]);
+root([[42, -62, -53, 1.4], [40, -52, -50, 3], [38, -42, -43, 4.8], [36.5, -37, -30, 4.6], [32, -35, -14, 3.2], [24, -33, -4, 2.2], [17, -31, 1, 0.8]]);
+root([[-46, 61, -53, 1.4], [-41, 50, -49.5, 3.6], [-38, 41, -42, 6], [-36.5, 36, -28, 5.4], [-35.5, 35, -12, 4.7], [-37, 36.5, 4, 4.3], [-35, 35.5, 20, 4.3], [-36, 35, 36, 4.6], [-31, 31, 49.5, 4.8], [-21, 20.5, 53.5, 3.8], [-14, 13, 56, 2.8]]);
+root([[-34, 34.5, -8, 3.2], [-29.5, 33.5, 3, 2.4], [-24, 32, 12, 0.9]]);
+root([[-64, 40, -53, 1.4], [-53, 39, -50, 3], [-43, 38, -43, 5], [-37, 36, -30, 4.8]]); root([[-22, 62, -53, 1.2], [-29, 50, -50.5, 2.8], [-35, 41, -43, 4.4], [-36.5, 36.5, -30, 4]]);
+root([[-61, -46, -53, 1.6], [-51, -42, -49.5, 3.8], [-41, -38, -41, 6.2], [-37, -36, -28, 5.8], [-35, -37, -10, 4.8], [-36.5, -35, 8, 4.4], [-35, -35.5, 24, 4.2], [-35.5, -35, 37, 4.5], [-31, -31, 49.5, 4.8], [-21, -20.5, 53.5, 3.8], [-14, -13, 56, 2.8]]);
+root([[-40, -64, -53, 1.4], [-39, -53, -50, 3], [-38, -43, -43, 5], [-36, -37, -30, 4.8]]); root([[-67, -24, -53, 1.2], [-56, -30, -51, 2.6], [-45, -35, -45, 4.2], [-38, -36, -33, 4.6]]);
+clay.build(make('CaseRoots')).scaled(S).save();
+// 큐브 위에 앉은 줄기. 살짝 굽어 오르고, 밑동에서 갈라진 굵은 뿌리가 모서리를 넘어 흘러내리며, 위에서는 가지로 갈라진다. 뿌리와 가지는 줄기의 살에서 그대로 이어진다.
+clay = new Sculpt(0.66, 2.1);
+clay.limb([[0, 0, 44, 17], [1, 0.5, 54, 15.5], [2.4, 1.2, 64, 12.6], [1.6, 2.2, 76, 10.8], [-0.8, 1.2, 88, 10.6], [-1, 0, 98, 8.6], [0, 0, 106, 5]], { bark });
+for (const [a, reach, down, r, swing, high] of [[-18, 1.05, 21, 5.6, 12, 74], [46, 1.02, 34, 5.2, -9, 70], [88, 1.06, 27, 5.4, 14, 78], [131, 1.02, 14, 5.8, -8, 72], [176, 1.05, 30, 5, 10, 70], [222, 1.02, 22, 6, -12, 76], [268, 1.05, 31, 5.2, 9, 72], [312, 1.02, 10, 5.8, -10, 77]]) {
+	const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), edge = 30 / Math.max(Math.abs(c), Math.abs(s)), at = (f, z, w, side = 0) => [c * f - s * side, s * f + c * side, z, w];
+	root([at(5, high, r * 0.9), at(11.5, high - 9, r * 1.02), at(18, 59, r * 1.06, swing * 0.15), at(edge * 0.82, 53.4, r * 0.98, swing * 0.4), at(edge * reach, 50, r * 0.86, swing * 0.62), at(edge * reach + 2.8, 42, r * 0.72, swing * 0.75), at(edge * reach + 2, (42 + down) / 2, r * 0.52, swing * 0.62), at(edge * reach + 0.6, down, 0.8, swing * 1.1)]);
+	// 모서리를 넘기 전에 곁뿌리 하나가 갈라진다.
+	const f = Math.sign(swing) * -1; root([at(17, 60, r * 0.7, swing * 0.15), at(edge * 0.68, 53.5, r * 0.62, f * 6), at(edge * 0.9, 51, r * 0.46, f * 10.5), at(edge * 1.0, 47.5, 0.7, f * 14)]);
 }
-m.scaled(S).save();
-// 가지가 만나는 꼭대기의 나무 테두리
-m = make('CaseCrown').square([[30.5, 51], [36, 51], [38, 53], [37, 57], [33, 58], [30.5, 56], [30.5, 51]]); m.scaled(S).save();
-// 모서리를 타는 담쟁이
-m = make('CaseIvy'); for (const [cx, cy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 0; i < 46; i++) { const t = i / 46, a = t * 1200 + cx * 60 + cy * 30, [x, y] = polar(6.6, a); leaf(m, [cx * 35.5 + x, cy * 35.5 + y, -50 + t * 96], a + between(-60, 60), between(3, 4.6), 3, t => 1.4 * Math.sin(t * 2.4), { tip: 0, n: 5 }); } m.scaled(S).save();
-// 우듬지의 잎 뭉치 하나와 그 위의 꽃과 열매. 가운데가 원점이고 반지름은 약 20이다.
-m = make('CaseCanopy'); blob(m, [0, 0, 0], [15.5, 15.5, 13], 24); for (let i = 0; i < 430; i++) { const u = 1 - 2 * (i + 0.5) / 430, a = i * 137.508, k = Math.sqrt(1 - u * u), [x, y] = polar(k, a), r = between(14, 17.5); leaf(m, [x * r, y * r, u * r * 0.84], a + between(-40, 40), between(4.5, 7), between(3, 4.2), (h => t => h * t)(u * 5 + between(-1.4, 1.4)), { n: 4, tip: 0, cup: 0.15 }); } m.scaled(S).save();
-m = make('CaseBlossoms'); for (let i = 0; i < 15; i++) { const u = 0.95 - 1.5 * (i + 0.5) / 15, a = i * 137.508 + 20, k = Math.sqrt(1 - u * u), [x, y] = polar(k, a); for (let j = 0; j < 5; j++) { const f = m.v.length, [p, q] = polar(1.5, j * 72); blob(m, [0, 0, 0], [1.5, 1.5, 0.8], 8).map(f, v => { const t = [-Math.sin(a * Math.PI / 180), Math.cos(a * Math.PI / 180), 0], b = [-u * x / (k || 1), -u * y / (k || 1), k], n = [x, y, u]; return [0, 1, 2].map(c => n[c] * (20 + v[2]) * (c === 2 ? 0.86 : 1) + t[c] * (p + v[0]) + b[c] * (q + v[1])); }); } } m.scaled(S).save();
-m = make('CaseApples'); for (let i = 0; i < 6; i++) { const [x, y] = polar(between(13, 18), i * 61 + 10); blob(m, [x, y, between(-15, -8)], [3, 3, 2.8], 18); } m.scaled(S).save();
+for (const [a, far, z, low, r] of [[25, 32, 119, 82, 6], [80, 34, 114, 78, 5.2], [140, 32, 119, 86, 6], [200, 33, 114, 80, 5.4], [262, 34, 119, 84, 6], [322, 32, 114, 79, 5.4]]) {
+	const [x, y] = polar(1, a), [p, q] = polar(1, a + 90);
+	root([[x * 2, y * 2, low, r], [x * 9, y * 9, low + 10, r * 0.86], [x * 16 + p * 2.4, y * 16 + q * 2.4, low + 17, r * 0.68], [x * 24 + p * 1.4, y * 24 + q * 1.4, z - 11, r * 0.56], [x * far, y * far, z, r * 0.44]]);
+}
+root([[0, 0, 96, 7], [3, 2, 112, 4.6], [10, 4, 128, 3]]); root([[0, 0, 98, 6], [-6, -3, 114, 4.2], [-13, -5, 130, 3]]);
+clay.build(make('CaseTrunk')).scaled(S).save();
+// 줄기의 뿌리 사이에 난 작은 문과, 모서리의 뿌리에 매단 등불
+const DOOR = 11, DR = 8.4, DZ = -41.5, arch = (r, n = 20) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * i / n; return [DOOR + r * Math.cos(a), DZ + r * Math.sin(a)]; });
+const onTrunk = m => m.map(0, ([x, y, z]) => { const a = 15 * Math.PI / 180, r = (x - 33) * 0.62 + 23, w = (y - DOOR) * 0.62; return [r * Math.cos(a) - w * Math.sin(a), r * Math.sin(a) + w * Math.cos(a), (z + 51) * 0.62 + 53]; });
+m = make('CaseDoor'); { const from = m.v.length; m.prism([[DOOR - DR, -51], [DOOR + DR, -51], ...arch(DR).slice(0)], 14, 33.4).map(from, ([y, z, x]) => [x, y, z]); for (const o of [-4.2, 0, 4.2]) box(m, [33.6, DOOR + o, -43], [0.5, 1.9, 7.6 + (o ? 0 : 1)], 0.4); } onTrunk(m).scaled(S).save();
+m = make('CaseDoorway'); { const L = [[DOOR + DR + 1, -51], ...arch(DR + 1), [DOOR - DR - 1, -51]]; for (let i = 0; i < 11; i++) { const k = i / 10 * (L.length - 1), a = L[Math.floor(k)], b = L[Math.min(Math.floor(k) + 1, L.length - 1)], t = k % 1, y = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; blob(m, [33, y, z], [3, 2.6, 2.6], 16); } } onTrunk(m).scaled(S).save();
+m = make('CaseBrass'); blob(m, [34.8, DOOR - 5.2, -43], [1.1, 1.1, 1.1], 14); onTrunk(m);
+const LAMP = [47, 34, -21]; m.tube(curve([[37, 36, -12, 0.8], [43, 35, -9, 0.8], [47, 34, -13, 0.7]], 6), 10, [0, 1, 0.1]); m.lathe([[0, -13], [1.4, -13.4], [4.6, -16], [4.6, -17.2], [0, -17.2]], 6, 20, LAMP); m.lathe([[0, -25.6], [3.8, -25.6], [4.2, -24.4], [0, -24.4]], 6, 20, LAMP); for (let i = 0; i < 6; i++) { const [x, y] = polar(3.7, i * 60); m.tube([[LAMP[0] + x, LAMP[1] + y, -24.6, 0.4], [LAMP[0] + x, LAMP[1] + y, -17, 0.4]], 8, [1, 0, 0]); } m.scaled(S).save();
+m = make('CaseLamp'); m.lathe([[0, -24.6], [2.9, -24.4], [2.9, -17.2], [0, -17]], 12, 40, LAMP); m.scaled(S).save();
+// 우듬지의 잎 뭉치 하나. 가운데가 원점이다. 꽃과 사과는 뭉치에 하나씩 달아 쓴다.
+clump(make('CaseCanopy'), [0, 0, 0], [24, 24, 18], [[-0.12, 15], [0.22, 13], [0.55, 10], [0.82, 6]], 0.25).scaled(S).save();
+m = petals(make('CaseBlossom'), 5, 4.2, [3.9, 3.1, 1], { lift: 14 }).scaled(S).save();
+m = make('CaseHeart'); blob(m, [0, 0, 0.8], [2, 2, 1.4], 18); for (let i = 0; i < 6; i++) { const [x, y] = polar(2.5, i * 60); blob(m, [x, y, 1.5], [0.7, 0.7, 0.7], 10); } m.scaled(S).save();
+m = make('CaseApple').lathe(curve([[0, -5.6], [2.4, -6.4], [5, -5], [7, 0], [6.6, 3.6], [3.6, 5.6], [1, 4.6], [0, 4]], 5).map(([r, z]) => [Math.max(r, 0), z]), 40, 60).scaled(S).save();
+m = make('CaseStalk').tube(curve([[0, 0, 4, 0.7], [0.4, 0, 7, 0.6], [1.6, 0, 10, 0.8]], 4), 10, [0, 1, 0]).scaled(S).save();
+// 줄기를 쪼는 딱따구리. 발이 원점이고 부리가 -y를 본다.
+m = make('CaseBird'); blob(m, [0, 1, 3], [4, 3.8, 7], 24); blob(m, [0, 4, -5], [1.6, 1.4, 6], 14); for (const s of [1, -1]) blob(m, [s * 3.4, 2.4, 1.6], [1.4, 3, 6], 18); m.scaled(S).save();
+m = make('CaseBelly'); blob(m, [0, -1.6, 2.6], [2.9, 2.2, 5.4], 20); blob(m, [0, -1, 10], [3.4, 3.4, 3.2], 20); m.scaled(S).save();
+m = make('CaseCrest'); blob(m, [0, 0.4, 12.2], [3.2, 3.8, 2.2], 20); blob(m, [0, 3.8, 13.4], [1.5, 3.4, 1.7], 16); m.scaled(S).save();
+m = make('CaseBeak'); put(m, m => m.lathe([[1.5, 0], [1, 4], [0, 7.4]], 16, 60), [0, -3.6, 10], [0, -1, -0.06]); for (const s of [1, -1]) blob(m, [s * 2.7, -2.4, 10.8], [0.8, 0.9, 0.9], 12); m.scaled(S).save();

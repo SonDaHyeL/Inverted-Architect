@@ -26,6 +26,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
  * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, wait=초 는 기다리기,
  * grab=X:Y 는 화면의 그 픽셀을 왼쪽 버튼으로 잡기, drag=X:Y 는 거기까지 끌기, drop 은 놓기, click=X:Y 는 누르기,
  * exec=명령 은 콘솔 명령 실행, cube=번호 는 큐브 바꾸기 (0 시계, 1 오르골).
+ * shelf 는 진열장 열기, done=개수 는 앞에서부터 그만큼 완성한 것으로 보이기 (저장하지 않는다), point=X:Y 는 누르지 않고 가리키기.
  * 시작 화면은 건너뛴다. 첫 지시가 title 이면 그대로 둔다. shot 은 화면 저장, quit 은 종료.
  * shot=초 는 다음 지시를 바로 이어 하면서 그만큼 뒤에 화면을 저장한다. 움직이는 도중을 찍을 때 쓴다.
  */
@@ -50,7 +51,7 @@ private:
 	{
 		UWorld* World = WeakWorld.Get();
 		APlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;
-		AGravityCubeManager* Cube = World ? Cast<AGravityCubeManager>(UGameplayStatics::GetActorOfClass(World, AGravityCubeManager::StaticClass())) : nullptr;
+		AGravityCubeManager* Cube = Player ? CastChecked<APuzzlePlayerController>(Player)->GetCube() : nullptr;
 		APuzzleCameraPawn* Camera = Player ? Player->GetPawn<APuzzleCameraPawn>() : nullptr;
 		if (!Cube || !Camera)
 		{
@@ -61,7 +62,7 @@ private:
 		{
 			FSlateApplication::Get().ProcessApplicationActivationEvent(true);	// 창이 뒤에 있으면 버튼이 눌리지 않는다.
 		}
-		if (bGrabbing)
+		if (bGrabbing || bPointing)
 		{
 			// 실제 커서가 끼어들지 않도록 매 프레임 위치를 다시 알린다.
 			Hand = FMath::Vector2DInterpConstantTo(Hand, HandTarget, DeltaTime, 600.f);
@@ -155,8 +156,24 @@ private:
 			Send(*Player, FKey(*Token.RightChop(3)), IE_Released, 0);
 			Wait = 1.f;
 		}
+		else if (Token == TEXT("shelf"))
+		{
+			CastChecked<APuzzlePlayerController>(Player)->OpenShelf();
+			Wait = 1.f;
+		}
+		else if (Token.StartsWith(TEXT("done=")))
+		{
+			CastChecked<APuzzlePlayerController>(Player)->PretendDone(FCString::Atoi(*Token.RightChop(5)));
+		}
+		else if (Token.StartsWith(TEXT("point=")))
+		{
+			Hand = HandTarget = ParsePoint(Token.RightChop(6));
+			bPointing = true;
+			Wait = 1.f;
+		}
 		else if (Token.StartsWith(TEXT("grab=")))
 		{
+			bPointing = false;
 			Hand = HandTarget = ParsePoint(Token.RightChop(5));
 			SendMouse(*World, EKeys::Invalid);
 			bGrabbing = true;
@@ -297,6 +314,7 @@ private:
 	FVector2D Hand = FVector2D::ZeroVector;
 	FVector2D HandTarget = FVector2D::ZeroVector;
 	bool bGrabbing = false;
+	bool bPointing = false;
 	bool bStarted = false;
 };
 
@@ -304,6 +322,17 @@ static FAutoConsoleCommandWithWorldAndArgs GPuzzleAutoPlayCommand(
 	TEXT("Architect.Play"),
 	TEXT("퍼즐을 자동으로 진행한다. 예: Architect.Play c-X c-Z g+Y shot"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FPuzzleAutoPlay::Start));
+
+static FAutoConsoleCommandWithWorldAndArgs GPuzzleDoneCommand(
+	TEXT("Architect.Done"),
+	TEXT("앞에서부터 이만큼만 완성한 것으로 진열장에 보여준다. 저장하지 않는다. 예: Architect.Done 5"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (APuzzlePlayerController* Player = World ? Cast<APuzzlePlayerController>(World->GetFirstPlayerController()) : nullptr)
+		{
+			Player->PretendDone(Args.IsEmpty() ? 0 : FCString::Atoi(*Args[0]));
+		}
+	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GPuzzleSolveCommand(
 	TEXT("Architect.Solve"),

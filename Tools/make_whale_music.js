@@ -60,9 +60,9 @@ a = track();
 save('S_Whale_Song', room(sink(a, 2000), 0.6), 0.22);
 // 바다가 펼쳐질 때: 어미 고래가 길게 부르고 새끼가 대답한다
 a = new Float64Array(R * 7);
-call(a, 0.1, 47, 59, 2.6, 0.6); call(a, 2.5, 66, 76, 1.3, 0.32); call(a, 3.6, 71, 68, 1.6, 0.28);
-[52, 59, 64, 68, 71, 76, 80, 83, 88].forEach((m, i) => tone(a, (1 + i * 0.13) / beat, hz(m), 0.42 - i * 0.02, harp, 3.6, 0.005));
-for (const m of [40, 52, 59, 64, 68, 71]) breath(a, 0.8 / beat, m, 5.2, 0.2, { overtones: 5, dull: 1.8, attack: 1, release: 2.6 });
+call(a, 0, 47, 59, 2.6, 0.6); call(a, 3 * beat, 64, 76, 1.3, 0.32); call(a, 5 * beat, 71, 68, 1.6, 0.28);
+[52, 59, 64, 68, 71, 76, 80, 83, 88].forEach((m, i) => tone(a, 1 + i / 6, hz(m), 0.42 - i * 0.02, harp, 3.6, 0.005));
+for (const m of [40, 52, 59, 64, 68, 71]) breath(a, 1, m, 5.2, 0.2, { overtones: 5, dull: 1.8, attack: 1, release: 2.6 });
 save('S_Whale_Chime', a, 0.42);
 
 metronome('S_Whale_Metronome', 4);

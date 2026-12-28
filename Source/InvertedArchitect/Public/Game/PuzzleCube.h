@@ -7,7 +7,7 @@
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
 
-/** 시작 화면에서 큐브를 나누는 묶음. 몸통의 재질도 여기에 맞춘다. */
+/** 진열장에서 큐브를 나누는 묶음. 묶음마다 선반 한 단을 쓴다. 몸통의 재질도 여기에 맞춘다. */
 enum class EPuzzleTheme : uint8
 {
 	Workshop,	// 금속
@@ -22,10 +22,11 @@ enum class ESeaStyle : uint8
 	Pearl,	// 조가비와 진주가 박힌 모래빛 돌
 	Wreck,	// 쇠를 두른 낡은 널빤지
 	Submarine,	// 못을 박은 청록 철판
+	Temple,	// 금줄을 두른 청록 대리석
 	Whale	// 산호와 해초가 자란 푸른 돌
 };
 
-inline constexpr ESeaStyle AllSeaStyles[] = {ESeaStyle::Reef, ESeaStyle::Pearl, ESeaStyle::Wreck, ESeaStyle::Submarine, ESeaStyle::Whale};
+inline constexpr ESeaStyle AllSeaStyles[] = {ESeaStyle::Reef, ESeaStyle::Pearl, ESeaStyle::Wreck, ESeaStyle::Submarine, ESeaStyle::Temple, ESeaStyle::Whale};
 
 /** 공방에서 고를 수 있는 큐브 하나. 새 큐브는 GetPuzzleCubes에 한 줄을 더해 만든다. */
 struct FPuzzleCube

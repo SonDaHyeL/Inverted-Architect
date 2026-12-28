@@ -71,7 +71,7 @@ save('S_Box_Melody', room(a, 0.6), 0.29);
 
 // 뚜껑이 열릴 때 한 번 훑어 올리는 소리
 a = new Float64Array(R * 5);
-[67, 71, 74, 79, 83, 86, 91, 95, 98].forEach((m, i) => tone(a, i * 0.13, hz(m), 0.55 + i * 0.05, pluck, 3.2));
+[67, 71, 74, 79, 83, 86, 91, 95, 98].forEach((m, i) => tone(a, i / 4, hz(m), 0.55 + i * 0.05, pluck, 3.2));
 save('S_Box_Chime', a, 0.42);
 
 metronome('S_Box_Metronome', 3);

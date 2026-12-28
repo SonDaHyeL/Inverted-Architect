@@ -33,7 +33,6 @@ namespace
 	constexpr float SeedPause = 0.35f;		// 물이 닿은 씨앗이 자라는 동안 기다리는 시간
 	constexpr double WrapShrink = 0.2;		// 방울에 싸인 부품이 그 안에 들어가도록 줄어드는 정도
 	constexpr float MossSpeed = 0.25f;		// 이끼가 1초에 번지는 정도
-	constexpr float ClearSwayDegrees = 32.f;	// 완성품이 좌우로 도는 폭
 	constexpr float ClearSwaySpeed = 0.35f;
 	constexpr float AppearSeconds = 0.25f;
 	constexpr float HatchSeconds = 0.6f;		// 잠긴 구멍의 철문이 열리는 시간
@@ -56,9 +55,19 @@ namespace
 	constexpr float CaseStart = 6.f;
 	constexpr float SetDownStart = CaseStart + UCubeCaseComponent::NumSteps + 0.5f;
 	constexpr float FinaleSteps = 14.f;
+	constexpr int32 LowestClearNote = 64;	// 완성을 알리는 여섯 음이 시작하는 높이. 미디 번호이다.
+	constexpr int32 LowestCaseNote = 60;
+	constexpr int32 LowestLockNote = 67;
+	constexpr int32 HighestNote = 88;
+	constexpr int32 SampledNote = 76;		// Tools/make_common_music.js에서 합성한 음의 높이
+	constexpr float HushSteps = 16.f;		// 마지막 종이 울린 뒤 노래가 제 크기로 돌아오는 동안
 	constexpr float PutBackSeconds = 0.4f;
 	constexpr float OpenSeconds = 1.6f;		// 탁자에 놓인 뒤 뚜껑이 열리는 시간
 	constexpr float EntranceSeconds = 0.35f;
+	constexpr float ExhibitSettle = 4.f;	// 모형의 물이 다 흐르고 장식이 다 자랄 때까지
+	constexpr float ExhibitGray = 0.58f;	// 풀지 않은 모형에서 색을 빼는 정도
+	constexpr float ExhibitDim = 0.85f;
+	constexpr float ExhibitSpeed = 1.7f;	// 모형이 조립되는 빠르기
 	constexpr double CaseMargin = 3.5;		// 줄어든 유리 상자와 몸통의 사이
 	constexpr float MarkSpeed = 8.f;		// 긴 큐브가 누울 때 두 방향 표시가 크기를 바꾸는 빠르기
 	constexpr float LockedDim = 0.12f;		// 아직 잠긴 구멍의 테두리 밝기
@@ -86,6 +95,7 @@ namespace
 	const FLinearColor HatchColor(0.5f, 0.24f, 0.07f);
 	const FLinearColor RisesColor(0.95f, 0.06f, 0.02f);	// 다음 수에 솟을 해치의 등
 	const FLinearColor SinksColor(0.05f, 0.75f, 0.25f);	// 다음 수에 들어갈 해치의 등
+	const FLinearColor MarbleMossColor(0.02f, 0.21f, 0.11f);	// 해저 신전의 대리석에 번지는 이끼
 	const FLinearColor NacreColor(0.66f, 0.42f, 0.46f);	// 진주조개의 돌에 드러나는 자개
 	const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 	const FLinearColor SeaFrameColor(0.5f, 0.3f, 0.12f);	// 바다 묶음의 유리 상자는 놋쇠로 둘렀다.
@@ -225,16 +235,11 @@ AGravityCubeManager::AGravityCubeManager()
 	HatchDomeMesh = HatchDomeFinder.Object;
 	HatchLampsMesh = HatchLampsFinder.Object;
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> TurnFinder(TEXT("/Game/Audio/S_Turn.S_Turn"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> BiasFinder(TEXT("/Game/Audio/S_Bias.S_Bias"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> LandFinder(TEXT("/Game/Audio/S_Land.S_Land"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> LockFinder(TEXT("/Game/Audio/S_Lock.S_Lock"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> NoteFinder(TEXT("/Game/Audio/S_Note.S_Note"));
-	TurnSound = TurnFinder.Object;
-	BiasSound = BiasFinder.Object;
-	LandSound = LandFinder.Object;
-	LockSound = LockFinder.Object;
-	NoteSound = NoteFinder.Object;
+	for (const TCHAR* Theme : {TEXT("Workshop"), TEXT("Nature"), TEXT("Sea")})
+	{
+		const auto Find = [Theme](const TCHAR* Name) { return ConstructorHelpers::FObjectFinder<USoundBase>(*FString::Printf(TEXT("/Game/Audio/S_%s_%s.S_%s_%s"), Theme, Name, Theme, Name)).Object; };
+		ThemeSounds.Add({Find(TEXT("Turn")), Find(TEXT("Bias")), Find(TEXT("Land")), Find(TEXT("Lock")), Find(TEXT("Note"))});
+	}
 	static ConstructorHelpers::FObjectFinder<USoundBase> BubbleFinder(TEXT("/Game/Audio/S_Bubble.S_Bubble"));
 	BubbleSound = BubbleFinder.Object;
 }
@@ -242,6 +247,11 @@ AGravityCubeManager::AGravityCubeManager()
 const FPuzzleCube& AGravityCubeManager::GetCube() const
 {
 	return GetPuzzleCubes()[CubeIndex];
+}
+
+const FThemeSounds& AGravityCubeManager::GetSounds() const
+{
+	return ThemeSounds[static_cast<int32>(GetCube().Theme)];
 }
 
 void AGravityCubeManager::BeginPlay()
@@ -252,9 +262,13 @@ void AGravityCubeManager::BeginPlay()
 	Session = FPuzzleSession(Cube.Level);
 	Device = NewObject<UCubeDeviceComponent>(this, Cube.Device);
 	Device->SetupAttachment(CubeRoot);
+	if (bExhibit)
+	{
+		Device->SetSilent();
+	}
 	Device->RegisterComponent();
 	Device->SetVolume(Volume);
-	for (USoundBase* Sound : {TurnSound, BiasSound, LandSound, LockSound, NoteSound, BubbleSound})
+	for (USoundBase* Sound : {GetSounds().Turn.Get(), GetSounds().Bias.Get(), GetSounds().Land.Get(), GetSounds().Lock.Get(), GetSounds().Note.Get(), BubbleSound.Get()})
 	{
 		UGameplayStatics::PrimeSound(Sound);	// 처음 날 때 읽어 오느라 박자에 늦지 않게 한다.
 	}
@@ -316,8 +330,13 @@ void AGravityCubeManager::BeginPlay()
 		}
 		else
 		{
-			const FTransform Transform(FQuat::Identity, Location, FVector(CellSize * 0.9 / 100));
+			const FQuat Facing = Body && Body->bMarble ? FPuzzleOrientation::Align(FVector::UpVector, Out) : FQuat::Identity;
+			const FTransform Transform(Facing, Location, FVector(CellSize * 0.9 / 100));
 			BumpMeshes.Add(PuzzleVisuals::AddMesh(Body ? SeaMeshes[Body->BlockMesh].Get() : BlockMesh.Get(), CubeRoot, Transform, GetCoreMaterial(), bStep ? FMath::Lerp(PlainColor, Color, 0.45f) : Color, bStep ? StepFinish : Body ? Body->Finish : Cube.IsStone() ? StoneFinish : BumpFinish));
+			if (Body && Body->bMarble)
+			{
+				CastChecked<UMaterialInstanceDynamic>(BumpMeshes.Last()->GetMaterial(0))->SetScalarParameterValue(TEXT("Vein"), 1);
+			}
 		}
 		BumpHeights.Add(bStep || Bump.bSeed || Bump.bSunk ? 0.f : 1.f);
 		PopTimes.Add(-1000);
@@ -483,13 +502,202 @@ void AGravityCubeManager::BeginPlay()
 	bShownHatchesTurned = State.bHatchesTurned;
 	GrowingSeed = INDEX_NONE;
 	ShownPhase = State.CurrentPhase;
-	CubeRotation = FPuzzleOrientation::Align(DirVector(State.FloorDir), FVector::DownVector);
+	CubeRotation = FQuat(FVector::UpVector, FMath::DegreesToRadians(ExhibitYaw)) * FPuzzleOrientation::Align(DirVector(State.FloorDir), FVector::DownVector);
 	BiasRotation = FPuzzleOrientation::Align(FVector::UpVector, DirVector(State.BiasDir));
 	UpdateShowcase(0);
 	UpdateMarks(0);
 	UpdateTransforms();
 	UpdateColors();
 	UpdateTrails(0);
+	if (bExhibit)
+	{
+		Case->SetExhibit();
+		Standing = Case->GetStandingRotation(FRotator(0, -Case->GetViewYaw(), 0).RotateVector(ExhibitFront));
+		// 외장을 잠깐 다 붙여서 크기를 재고 되돌린다.
+		Case->SetSteps(UCubeCaseComponent::NumSteps);
+		Case->SetOpen(1);
+		Case->Animate(0, 0, 1);
+		FinishedBox = Case->GetExhibitBox(Standing);
+		Case->SetSteps(0);
+		Case->SetOpen(0);
+		Case->Animate(0, 0, 0);
+		Settling = ExhibitSettle;
+		TInlineComponentArray<ULightComponent*> Lights(this);
+		for (ULightComponent* Light : Lights)
+		{
+			Light->bAffectsWorld = false;	// 진열장의 조명만 받는다.
+			Light->MarkRenderStateDirty();
+		}
+	}
+}
+
+void AGravityCubeManager::SetExhibit(double Yaw, const FVector& FrontDirection)
+{
+	bExhibit = true;
+	Volume = 0;
+	ExhibitYaw = Yaw;
+	ExhibitFront = FrontDirection;
+}
+
+void AGravityCubeManager::FinishExhibit(bool bAssemble)
+{
+	bExhibitFinished = true;
+	const FPuzzleLevel& Level = Session.GetLevel();
+	ShownPhase = Level.NumPhases;
+	for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
+	{
+		if (Level.Parts[Index].Slot.IsSet())
+		{
+			ShownAssembled[Index] = true;
+			ShownWrapped[Index] = false;
+			ShownCells[Index] = FVector(Level.Parts[Index].Slot.GetValue());
+		}
+	}
+	ClearStart = 0;
+	ClearTime = bAssemble ? 0.01f : GetClearFinaleTime() + OpenSeconds;
+	Settling = ExhibitSettle;
+	SetExhibitActive(true);
+}
+
+void AGravityCubeManager::SetExhibitActive(bool bActive)
+{
+	SetActorTickEnabled(bActive);
+	Device->SetComponentTickEnabled(bActive);
+}
+
+FBox AGravityCubeManager::GetExhibitBox(bool bFinished) const
+{
+	if (!bFinished)
+	{
+		const FVector Half = GetHalfSize() - CellSize;
+		return FBox(-Half, Half).TransformBy(FTransform(CubeRotation));
+	}
+	const FVector Core = Standing.RotateVector(GetHalfSize() - CellSize).GetAbs();
+	return FinishedBox + FBox(-Core, Core);
+}
+
+void AGravityCubeManager::TickExhibit(float DeltaSeconds)
+{
+	const float End = GetClearFinaleTime() + OpenSeconds;
+	if (bExhibitFinished && ClearTime < End)
+	{
+		ClearTime = FMath::Min(ClearTime + DeltaSeconds * ExhibitSpeed, End);
+	}
+	else if (Settling <= 0)
+	{
+		if (!bExhibitFinished || IsHidden())
+		{
+			SetExhibitActive(false);
+			return;
+		}
+		Case->Animate(DeltaSeconds, Device->GetBeat(), Open);
+		CubeRoot->SetRelativeRotation(Standing * Case->GetCubeTumble());
+		return;
+	}
+	else
+	{
+		Settling -= DeltaSeconds;
+	}
+	PhaseTime += DeltaSeconds;
+	Entrance = 1;
+	UpdateShowcase(DeltaSeconds);
+	UpdateTransforms();
+	UpdateColors();
+	UpdateTrails(DeltaSeconds);
+	UpdateWater(DeltaSeconds);
+	UpdateBubbles(DeltaSeconds);
+	UpdateSeaScene(DeltaSeconds);
+	HideLooseThings();
+	FadeExhibitColors(static_cast<float>(1.0 - GetExhibitAlpha()));
+}
+
+void AGravityCubeManager::HideLooseThings()
+{
+	for (USceneComponent* Flow : {static_cast<USceneComponent*>(Water), static_cast<USceneComponent*>(Bubbles)})
+	{
+		if (Flow)
+		{
+			Flow->SetVisibility(false, true);
+		}
+	}
+	if (bExhibitFinished)
+	{
+		return;
+	}
+	// 테두리가 없으니 큐브에 면으로 닿지 않는 조각은 허공에 뜨고, 아래에 붙은 조각은 선반을 뚫는다.
+	const FVector Core = GetHalfSize() - CellSize;
+	const double Bottom = -CubeRotation.RotateVector(Core).GetAbs().Z;
+	for (const TArray<TObjectPtr<UStaticMeshComponent>>* Meshes : {&PartMeshes, &BumpMeshes, &HatchBases})
+	{
+		for (UStaticMeshComponent* Mesh : *Meshes)
+		{
+			if (!Mesh)
+			{
+				continue;
+			}
+			const FVector Place = Mesh->GetRelativeLocation();
+			const int32 NumOutside = (FMath::Abs(Place.X) > Core.X) + (FMath::Abs(Place.Y) > Core.Y) + (FMath::Abs(Place.Z) > Core.Z);
+			if (NumOutside > 1 || CubeRotation.RotateVector(Place).Z < Bottom)
+			{
+				Mesh->SetVisibility(false, true);
+			}
+		}
+	}
+	for (UStaticMeshComponent* Outline : StepOutlines)
+	{
+		if (Outline)
+		{
+			Outline->SetVisibility(false, true);
+		}
+	}
+	for (const FPuzzleTrail& Trail : Trails)
+	{
+		for (UStaticMeshComponent* Glow : Trail.Glows)
+		{
+			Glow->SetVisibility(false);
+		}
+		Trail.Light->SetVisibility(false);
+	}
+}
+
+void AGravityCubeManager::FadeExhibitColors(float Amount)
+{
+	if (FadedColors.IsEmpty())
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Shapes(this);
+		for (const UStaticMeshComponent* Shape : Shapes)
+		{
+			UMaterialInstanceDynamic* Material = Cast<UMaterialInstanceDynamic>(Shape->GetMaterial(0));
+			for (const TCHAR* Parameter : {TEXT("Color"), TEXT("MossColor")})
+			{
+				FLinearColor Color;
+				if (Material && Material->GetVectorParameterValue(FMaterialParameterInfo(Parameter), Color))
+				{
+					FadedColors.Add({Material, Parameter, Color, Color});
+				}
+			}
+		}
+	}
+	for (FFadedColor& Each : FadedColors)
+	{
+		UMaterialInstanceDynamic* Material = Each.Material.Get();
+		FLinearColor Now;
+		if (!Material || !Material->GetVectorParameterValue(FMaterialParameterInfo(Each.Parameter), Now))
+		{
+			continue;
+		}
+		if (!Now.Equals(Each.Shown, 1.e-4f))
+		{
+			Each.Original = Now;	// 그사이 제 색으로 다시 칠해졌다.
+		}
+		const float Gray = Each.Original.GetLuminance();
+		const FLinearColor Goal = FMath::Lerp(Each.Original, FLinearColor(Gray, Gray, Gray, Each.Original.A), ExhibitGray * Amount) * FMath::Lerp(1.f, ExhibitDim, Amount);
+		if (!Now.Equals(Goal, 1.e-4f))
+		{
+			Material->SetVectorParameterValue(Each.Parameter, Goal);
+		}
+		Each.Shown = Goal;
+	}
 }
 
 FLinearColor AGravityCubeManager::GetPartColor(int32 PartIndex) const
@@ -656,6 +864,7 @@ void AGravityCubeManager::UpdateSeaScene(float DeltaSeconds)
 		View.ToCamera = Camera->GetCameraLocation() - GetActorLocation();
 	}
 	View.bCleared = ClearTime > 0;
+	View.bBare = bExhibit;
 	SeaScene->UpdateScene(View, Device->GetBeat(), DeltaSeconds);
 }
 
@@ -761,6 +970,11 @@ UStaticMeshComponent* AGravityCubeManager::AddCoreBlock(const FIntVector& Cell)
 	{
 		CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetScalarParameterValue(TEXT("Nacre"), 1);
 		CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetVectorParameterValue(TEXT("MossColor"), NacreColor);
+	}
+	if (Body && Body->bMarble)
+	{
+		CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetScalarParameterValue(TEXT("Vein"), 1);
+		CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetVectorParameterValue(TEXT("MossColor"), MarbleMossColor);
 	}
 	return Block;
 }
@@ -1051,7 +1265,7 @@ void AGravityCubeManager::TurnHatches()
 	if (Session.GetLevel().HasHatch(ShownPhase))
 	{
 		bShownHatchesTurned = !bShownHatchesTurned;
-		PlayEffect(LandSound, 0.4f, 1.7f);
+		PlayEffect(GetSounds().Land, 0.4f, 1.7f);
 	}
 }
 
@@ -1062,6 +1276,7 @@ void AGravityCubeManager::StartRestore()
 	NextEvent = 0;
 	ClearTime = 0;
 	ClearStep = 0;
+	Device->SetHush(0);
 	LockTimes.Init(-1000, LockTimes.Num());
 	LandTimes.Init(-1000, LandTimes.Num());
 	TurnDelta = FPuzzleOrientation::Align(CubeRotation.RotateVector(DirVector(State.FloorDir)).GridSnap(1.0), FVector::DownVector);
@@ -1222,7 +1437,7 @@ void AGravityCubeManager::PlayNextEvents()
 			PhaseTime = 0;
 			if (ShownPhase < Level.NumPhases)
 			{
-				PlayNote(Event.Phase);
+				PlayNote();	// 방금 끼운 부품의 음 위에 한 음을 얹는다.
 			}
 			if (ShownPhase == Level.BiasUnlockPhase)
 			{
@@ -1237,6 +1452,11 @@ void AGravityCubeManager::PlayNextEvents()
 void AGravityCubeManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bExhibit)
+	{
+		TickExhibit(DeltaSeconds);
+		return;
+	}
 
 	if ((Stage == EStage::Falling || Stage == EStage::Pausing) && !bStageTimed)
 	{
@@ -1274,7 +1494,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 		{
 			bLatched = true;
 			const bool bCubeTurned = !TurnDelta.IsIdentity(1.e-3);
-			PlayEffect(bCubeTurned ? TurnSound : BiasSound, Events.IsEmpty() ? 0.5f : 1.f);
+			PlayEffect(bCubeTurned ? GetSounds().Turn : GetSounds().Bias, Events.IsEmpty() ? 0.5f : 1.f);
 		}
 		CubeRotation = FQuat::Slerp(FQuat::Identity, TurnDelta, Alpha) * TurnStart;
 		BiasRotation = FQuat::Slerp(FQuat::Identity, BiasDelta, Alpha) * BiasStart;
@@ -1362,7 +1582,7 @@ void AGravityCubeManager::LandPart(const FPuzzleEvent& Fall)
 	LandTimes[Fall.PartIndex] = GetWorld()->GetTimeSeconds();
 	LandImpacts[Fall.PartIndex] = Path.GetSafeNormal() * Strength;
 	Jolt(CubeRotation.RotateVector(Path.GetSafeNormal()), Strength);
-	PlayEffect(LandSound, 0.3f + 0.7f * Strength, FMath::Lerp(1.3f, 0.9f, Strength));
+	PlayEffect(GetSounds().Land, 0.3f + 0.7f * Strength, FMath::Lerp(1.3f, 0.9f, Strength));
 }
 
 void AGravityCubeManager::LockPart(int32 PartIndex)
@@ -1371,10 +1591,12 @@ void AGravityCubeManager::LockPart(int32 PartIndex)
 	const FPuzzleState& State = Session.GetState();
 	const EPuzzleDir Dir = Session.GetLevel().Parts[PartIndex].GetSlotGravity() == EPuzzleGravity::Normal ? State.FloorDir : State.BiasDir;
 	Jolt(CubeRotation.RotateVector(DirVector(Dir)) * (ShownWrapped[PartIndex] ? -1.0 : 1.0), 1.3f);
-	PlayEffect(LockSound);
+	PlayEffect(GetSounds().Lock);
+	LastNote = LowestLockNote - 1;
+	PlayNote(0.4f);
 	if (Session.GetLevel().Parts.ContainsByPredicate([Id = Session.GetLevel().Parts[PartIndex].Id](const FPuzzlePart& Part) { return Part.TurnedBy == Id; }))
 	{
-		PlayEffect(BiasSound);	// 다른 부품의 중력이 바뀐다.
+		PlayEffect(GetSounds().Bias);	// 다른 부품의 중력이 바뀐다.
 	}
 }
 
@@ -1389,32 +1611,44 @@ void AGravityCubeManager::TickClear(float DeltaSeconds)
 	if (ClearTime == 0)
 	{
 		ClearStart = Device->GetSecondsToBeat(ClearDelay);
+		ClearBeat = Device->GetBeat();
+		ClearGap = 0;
+		ClearGap = Device->GetBeatsToBar(ClearBeat + GetClearFinaleTime() / Device->GetBeatSeconds()) * 2.0;
+		LastNote = LowestClearNote - 1;
 		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
 		Standing = Case->GetStandingRotation(-FRotator(0, (Camera ? Camera->GetCameraRotation().Yaw : 0) + Case->GetViewYaw(), 0).Vector());
 	}
-	ClearTime += DeltaSeconds;
+	ClearTime = FMath::Max((Device->GetBeat() - ClearBeat) * Device->GetBeatSeconds(), UE_SMALL_NUMBER);
 	const float ClearInterval = GetClearInterval();
-	while (ClearStep < SlotParts.Num() && ClearTime >= ClearStart + ClearStep * ClearInterval)
+	const float Heard = ClearTime + 0.5f * FMath::Min(DeltaSeconds, 0.05f);	// 다음 프레임보다 지금이 박자에 가까우면 지금 낸다.
+	const int32 NumNotes = SlotParts.Num() + FMath::RoundToInt32(ClearGap);	// 마디를 기다리는 동안에도 구멍을 다시 돌며 이어서 울린다.
+	while (ClearStep < NumNotes && Heard >= ClearStart + ClearStep * ClearInterval)
 	{
-		LockTimes[SlotParts[ClearStep]] = GetWorld()->GetTimeSeconds();
-		PlayNote(ClearStep++);
+		LockTimes[SlotParts[ClearStep++ % SlotParts.Num()]] = GetWorld()->GetTimeSeconds();
+		PlayNote();
 	}
-	while (ClearStep >= SlotParts.Num() && ClearStep < SlotParts.Num() + UCubeCaseComponent::NumSteps && ClearTime >= ClearStart + (CaseStart + 1 + ClearStep - SlotParts.Num()) * ClearInterval)
+	while (ClearStep >= NumNotes && ClearStep < NumNotes + UCubeCaseComponent::NumSteps && Heard >= ClearStart + (CaseStart + ClearGap + 1 + ClearStep - NumNotes) * ClearInterval)
 	{
-		// 외장이 붙을 때마다 조금씩 높아지는 소리로 딱 걸린다.
-		PlayEffect(LockSound, 0.45f, 1.f + 0.06f * (ClearStep++ - SlotParts.Num()));
+		// 외장이 붙을 때마다 딱 걸리고, 여섯 음이 작게 한 번 더 올라간다.
+		if (ClearStep++ == NumNotes)
+		{
+			LastNote = LowestCaseNote - 1;
+		}
+		PlayEffect(GetSounds().Lock, 0.4f);
+		PlayNote(0.3f);
 	}
-	if (ClearTime < GetClearFinaleTime())
+	Device->SetHush(Heard < GetClearFinaleTime() ? 0.f : FMath::Clamp(2.f * (1.f - (ClearTime - GetClearFinaleTime()) / (HushSteps * ClearInterval)), 0.f, 1.f));
+	if (Heard < GetClearFinaleTime())
 	{
 		return;
 	}
-	if (ClearStep == SlotParts.Num() + UCubeCaseComponent::NumSteps)
+	if (ClearStep == NumNotes + UCubeCaseComponent::NumSteps)
 	{
 		++ClearStep;
-		PlayEffect(LandSound, 0.8f, 0.7f);
+		PlayEffect(GetSounds().Land, 0.8f, 0.7f);
 		Device->PlayChime();
 	}
-	ClearSpin = ClearSwayDegrees * FMath::Sin((ClearTime - GetClearFinaleTime()) * ClearSwaySpeed);
+	ClearSpin = Case->GetSwayDegrees() * FMath::Sin((ClearTime - GetClearFinaleTime()) * ClearSwaySpeed);
 }
 
 void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
@@ -1423,9 +1657,9 @@ void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
 	{
 		const float ClearInterval = GetClearInterval();
 		const float Step = (ClearTime - ClearStart) / ClearInterval;
-		Stand = FMath::Clamp(ClearTime / (ClearStart + CaseStart * ClearInterval), 0.f, 1.f);
-		CaseSteps = FMath::Clamp(Step - CaseStart, 0.f, static_cast<float>(UCubeCaseComponent::NumSteps));
-		SetDown = FMath::Clamp((Step - SetDownStart) / (FinaleSteps - SetDownStart), 0.f, 1.f);
+		Stand = FMath::Clamp(ClearTime / (ClearStart + (CaseStart + ClearGap) * ClearInterval), 0.f, 1.f);
+		CaseSteps = FMath::Clamp(Step - ClearGap - CaseStart, 0.f, static_cast<float>(UCubeCaseComponent::NumSteps));
+		SetDown = FMath::Clamp((Step - ClearGap - SetDownStart) / (FinaleSteps - SetDownStart), 0.f, 1.f);
 		Open = FMath::Clamp((ClearTime - GetClearFinaleTime()) / OpenSeconds, 0.f, 1.f);
 	}
 	else
@@ -1441,7 +1675,7 @@ void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
 	Case->SetOpen(Open);
 	Case->Animate(DeltaSeconds, Device->GetBeat(), Open);
 	Device->SetShowcase(CaseSteps, Open);
-	if (AWorkshopSet* Workshop = Cast<AWorkshopSet>(UGameplayStatics::GetActorOfClass(this, AWorkshopSet::StaticClass())))
+	if (AWorkshopSet* Workshop = bExhibit ? nullptr : Cast<AWorkshopSet>(UGameplayStatics::GetActorOfClass(this, AWorkshopSet::StaticClass())))
 	{
 		Workshop->SetDim(Case->GetRoomDim(Open));
 		Workshop->SetAway(Case->GetRoomAway(Open));
@@ -1450,14 +1684,15 @@ void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
 	const float Alpha = FMath::SmoothStep(0.f, 1.f, Stand);
 	const FVector Half = GetHalfSize();
 	CageRoot->SetRelativeScale3D(FMath::Lerp(FVector::OneVector, (Half - CellSize + CaseMargin) / (Half + 1.0), static_cast<double>(Alpha)));
-	CageRoot->SetVisibility(Alpha < 1.f || Case->KeepsCage(), true);
+	// 진열장에서는 유리 상자를 빼고, 외장의 모서리 장식으로 쓰일 때만 보인다.
+	CageRoot->SetVisibility((!bExhibit && Alpha < 1.f) || (Case->KeepsCage() && (!bExhibit || Alpha >= 1.f)), true);
 	for (UStaticMeshComponent* Mesh : CageMeshes)
 	{
 		SetColor(Mesh, FMath::Lerp(GetFrameColor(GetCube()), CageBrass, Alpha));
 	}
 	for (UStaticMeshComponent* Mesh : GlassMeshes)
 	{
-		Mesh->SetVisibility(Alpha < 0.9f);
+		Mesh->SetVisibility(!bExhibit && Alpha < 0.9f);
 	}
 	// 퍼즐을 풀 때만 필요한 표시는 접는다.
 	const FVector Marks(FMath::Max(1.f - Alpha, 0.001f));
@@ -1465,8 +1700,8 @@ void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
 	BiasShown = FMath::FInterpConstantTo(BiasShown, bNeedsBias ? 1.f : 0.f, DeltaSeconds, 1.f / BiasShowSeconds);
 	BiasRoot->SetRelativeScale3D(Marks * FMath::Max(FMath::SmoothStep(0.f, 1.f, BiasShown), 0.001f));
 	FloorRoot->SetRelativeScale3D(Marks);
-	BiasRoot->SetVisibility(Alpha < 1.f && BiasShown > 0, true);
-	FloorRoot->SetVisibility(Alpha < 1.f, true);
+	BiasRoot->SetVisibility(!bExhibit && Alpha < 1.f && BiasShown > 0, true);
+	FloorRoot->SetVisibility(!bExhibit && Alpha < 1.f, true);
 }
 
 void AGravityCubeManager::UpdateMarks(float DeltaSeconds)
@@ -1525,7 +1760,7 @@ float AGravityCubeManager::GetClearInterval() const
 
 float AGravityCubeManager::GetClearFinaleTime() const
 {
-	return ClearStart + FinaleSteps * GetClearInterval();
+	return ClearStart + (FinaleSteps + ClearGap) * GetClearInterval();
 }
 
 float AGravityCubeManager::GetGoldAlpha() const
@@ -1561,10 +1796,14 @@ void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Loudness, float Pi
 	UGameplayStatics::PlaySound2D(this, Sound, Loudness * Volume, Pitch);
 }
 
-void AGravityCubeManager::PlayNote(int32 Step) const
+void AGravityCubeManager::PlayNote(float Loudness)
 {
-	constexpr int32 Semitones[] = {0, 2, 4, 7, 9, 12};	// 펜타토닉이라 겹쳐도 어울린다.
-	PlayEffect(NoteSound, 0.6f, FMath::Pow(2.f, Semitones[FMath::Min<int32>(Step, UE_ARRAY_COUNT(Semitones) - 1)] / 12.f));
+	LastNote = Device->GetChordNote(Device->GetBeat(), LastNote + 1);
+	if (LastNote > HighestNote)
+	{
+		LastNote -= 12;
+	}
+	PlayEffect(GetSounds().Note, Loudness, FMath::Pow(2.f, (LastNote - SampledNote) / 12.f));
 }
 
 FVector AGravityCubeManager::CellToLocal(const FVector& Cell) const
@@ -1584,7 +1823,7 @@ void AGravityCubeManager::UpdateTransforms()
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	const double JoltAge = Now - JoltTime;
-	const FVector Lowered(0, 0, (AWorkshopSet::TableTop + Case->GetFootDepth()) * SetDown * SetDown);	// 점점 빨라지며 탁자에 닿는다.
+	const FVector Lowered(0, 0, bExhibit ? 0.0 : (AWorkshopSet::TableTop + Case->GetFootDepth()) * SetDown * SetDown);	// 점점 빨라지며 탁자에 닿는다.
 	CubeRoot->SetRelativeLocation(Lowered + JoltImpact * 2.0 * FMath::Sin(JoltAge * 35.0) * FMath::Exp(-JoltAge * 12.0));
 
 	const float PhaseAppear = ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.05f, 1.f) : 1.f;
@@ -1650,13 +1889,13 @@ void AGravityCubeManager::UpdateColors()
 	}
 	if (GetCube().IsStone())
 	{
-		// 부품을 끼울 때마다 이끼가 온몸으로 번진다.
+		// 부품을 끼울 때마다 이끼가 조금씩 번진다.
 		int32 NumFilled = 0;
 		for (const int32 Part : SlotParts)
 		{
 			NumFilled += ShownAssembled[Part] ? 1 : 0;
 		}
-		Moss = FMath::FInterpConstantTo(Moss, 0.15f + 0.85f * NumFilled / SlotParts.Num(), GetWorld()->GetDeltaSeconds(), MossSpeed);
+		Moss = FMath::FInterpConstantTo(Moss, 0.08f + 0.17f * NumFilled / SlotParts.Num(), GetWorld()->GetDeltaSeconds(), MossSpeed);
 		const auto SetMoss = [this](UStaticMeshComponent* Mesh) { CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetScalarParameterValue(TEXT("Moss"), Moss); };
 		for (UStaticMeshComponent* Mesh : CoreMeshes)
 		{

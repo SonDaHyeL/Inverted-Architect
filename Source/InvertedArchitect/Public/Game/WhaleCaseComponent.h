@@ -24,6 +24,7 @@ public:
 	/** 받침 없이 풀던 자리에 떠 있다. */
 	virtual double GetFootDepth() const override { return 105.0; }
 	virtual FQuat GetCubeTumble() const override { return Tumble; }
+	virtual FBox GetExhibitBox(const FQuat& Turn) const override;
 
 private:
 	/** 헤엄치는 고래 한 마리. */
@@ -36,6 +37,10 @@ private:
 
 	USceneComponent* AddRoot(USceneComponent* Parent);
 	UStaticMeshComponent* AddThing(const TCHAR* Mesh, USceneComponent* Parent, UMaterialInterface* Material, const FLinearColor& Color, const FPuzzleFinish& Finish, double Size = 1.0);
+	/** 모형에서는 산호가 핀 큐브 위로 고래 두 마리만 떠 있다. */
+	void AnimateExhibit(double Beat, double Open);
+	/** 꼬리와 지느러미를 젓는다. 어미는 네 박에 한 번, 새끼는 세 박에 한 번이다. */
+	static void Swim(const FWhale& Whale, bool bCalf, double Beat);
 	void UpdateWhales(double Beat, double Come);
 	void UpdateFriends(double Beat, double Come);
 	void UpdateBubbles(double Come);

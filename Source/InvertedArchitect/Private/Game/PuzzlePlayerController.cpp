@@ -5,6 +5,8 @@
 #include "Game/GravityCubeManager.h"
 #include "Game/PuzzleCameraPawn.h"
 #include "Game/PuzzleCube.h"
+#include "Game/ShelfSet.h"
+#include "Game/WorkshopSet.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -18,10 +20,14 @@ namespace
 	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
 	const TCHAR* VolumeKey = TEXT("Volume");
 	constexpr double ShowcaseSpeed = 10.0;
+	constexpr float FadeSeconds = 0.3f;
 	// 자동 풀이의 빠르기(초). 돌리는 동안의 시간은 세지 않는다.
 	constexpr float SolveShowSeconds = 1.3f;	// 기울여 보여주는 시간
 	constexpr float SolveRestSeconds = 0.6f;	// 돌린 뒤 쉬는 시간
 	constexpr float SolvePhaseSeconds = 1.8f;	// 다음 단계의 구멍으로 시점이 도는 시간
+	// 끝까지 풀 때는 기울여 보여주지 않고 바로 돌린다.
+	constexpr float SolveAllRestSeconds = 0.1f;
+	constexpr float SolveAllPhaseSeconds = 0.8f;
 
 	FString DoneKey(int32 Index)
 	{
@@ -46,6 +52,7 @@ void APuzzlePlayerController::BeginPlay()
 	Super::BeginPlay();
 
 	Cube = Cast<AGravityCubeManager>(UGameplayStatics::GetActorOfClass(this, AGravityCubeManager::StaticClass()));
+	Shelf = Cast<AShelfSet>(UGameplayStatics::GetActorOfClass(this, AShelfSet::StaticClass()));
 
 	SetShowMouseCursor(true);
 	FInputModeGameAndUI Mode;
@@ -68,6 +75,7 @@ void APuzzlePlayerController::BeginPlay()
 		CubeNames.Add(Each.Name);
 		CubeGroups.Add(static_cast<int32>(Each.Theme));
 	}
+	Shelf->SetDone(DoneCubes);
 
 	const auto SessionState = [this](bool (FPuzzleSession::*Query)() const)
 	{
@@ -90,9 +98,13 @@ void APuzzlePlayerController::BeginPlay()
 		.GroupNames({LOCTEXT("Workshop", "공방"), LOCTEXT("Nature", "자연"), LOCTEXT("Sea", "바다")})
 		.IsCubeDone([this](int32 Index) { return IsCubeDone(Index); })
 		.HasNextCube_UObject(this, &APuzzlePlayerController::HasNextCube)
-		.OnPickCube_UObject(this, &APuzzlePlayerController::PlayCube)
+		.HoveredCube_Lambda([this] { return HoveredCube; })
+		.GetCubeSpot([this](int32 Index) { return GetScreenSpot(Shelf->GetLabelPlace(Index)); })
+		.GetGroupSpot([this](int32 Index) { return GetScreenSpot(Shelf->GetSignPlace(Index)); })
+		.Fade_Lambda([this] { return Fade; })
+		.OnShelf_Lambda([this] { FadeTo([this] { OpenShelf(); }); })
 		.OnNextCube_UObject(this, &APuzzlePlayerController::PlayNextCube)
-		.OnTitle_UObject(this, &APuzzlePlayerController::OpenTitle)
+		.OnTitle_Lambda([this] { FadeTo([this] { OpenTitle(); }); })
 		.OnPlay_UObject(this, &APuzzlePlayerController::Play)
 		.OnRestart_UObject(this, &APuzzlePlayerController::Restart)
 		.OnQuit_UObject(this, &APuzzlePlayerController::Quit)
@@ -133,6 +145,7 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		return;
 	}
 
+	TickFade(DeltaTime);
 	// 엔진의 전환은 창을 모니터만 하게 만들어서 DefaultInput.ini에서 끄고 직접 바꾼다.
 	const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
 	if (!GIsEditor && (WasInputKeyJustPressed(EKeys::F11) || (bAlt && WasInputKeyJustPressed(EKeys::Enter))))
@@ -141,13 +154,22 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	}
 	Showcase = FMath::FInterpTo(Showcase, Cube->GetShowcaseAlpha(), static_cast<double>(DeltaTime), ShowcaseSpeed);
 	CameraPawn->SetShowcase(Showcase, Cube->GetShowcaseDistance(), Cube->GetShowcaseHeight());
-	Cube->SetTicking(Screen != EPuzzleScreen::Title);
+	Cube->SetTicking(Screen == EPuzzleScreen::Playing || Screen == EPuzzleScreen::Paused);
 	if (Cube->IsFinaleDone() && !IsCubeDone(Cube->GetCubeIndex()))
 	{
 		MarkCubeDone();
 	}
+	if (PendingSwitch)
+	{
+		return;	// 화면이 바뀌는 동안에는 조작을 받지 않는다.
+	}
 	if (WasInputKeyJustPressed(EKeys::Escape) && Screen != EPuzzleScreen::Title)
 	{
+		if (Screen == EPuzzleScreen::Shelf)
+		{
+			FadeTo([this] { OpenTitle(); });
+			return;
+		}
 		if (Screen == EPuzzleScreen::Paused)
 		{
 			Play();
@@ -156,6 +178,11 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		{
 			OpenMenu();
 		}
+	}
+	if (Screen == EPuzzleScreen::Shelf)
+	{
+		TickShelf();
+		return;
 	}
 	if (Screen != EPuzzleScreen::Playing)
 	{
@@ -352,6 +379,7 @@ void APuzzlePlayerController::Grab(const FVector2D& Mouse, bool bTurnBias)
 
 void APuzzlePlayerController::Play()
 {
+	LeaveShelf();
 	if (Screen == EPuzzleScreen::Title)
 	{
 		FacedPhase = INDEX_NONE;
@@ -363,6 +391,7 @@ void APuzzlePlayerController::Play()
 void APuzzlePlayerController::PlayCube(int32 Index)
 {
 	StopSolve();
+	LeaveShelf();
 	if (Cube->GetCubeIndex() != Index)
 	{
 		const double OldDistance = Cube->GetPlayDistance();
@@ -395,9 +424,100 @@ void APuzzlePlayerController::PlayNextCube()
 
 void APuzzlePlayerController::OpenTitle()
 {
+	LeaveShelf();
 	OpenMenu();
 	Screen = EPuzzleScreen::Title;
 }
+
+void APuzzlePlayerController::OpenShelf()
+{
+	StopSolve();
+	OpenMenu();
+	Screen = EPuzzleScreen::Shelf;
+	// 탁자의 큐브는 하던 그대로 멈춰 둔다. 음악은 이어진다.
+	Cube->SetActorTickEnabled(false);
+	Cube->SetActorHiddenInGame(true);
+	if (AWorkshopSet* Workshop = Cast<AWorkshopSet>(UGameplayStatics::GetActorOfClass(this, AWorkshopSet::StaticClass())))
+	{
+		Workshop->SetDim(0);	// 하늘빛은 진열장도 함께 쓴다. 큐브가 다시 움직이면 제 밝기로 돌아간다.
+	}
+	Shelf->SetDone(DoneCubes);
+	Shelf->SetShown(true);
+	SetViewTarget(Shelf);
+}
+
+void APuzzlePlayerController::LeaveShelf()
+{
+	if (Screen != EPuzzleScreen::Shelf)
+	{
+		return;
+	}
+	HoveredCube = INDEX_NONE;
+	CurrentMouseCursor = EMouseCursor::Default;
+	Shelf->SetShown(false);
+	Cube->SetActorHiddenInGame(false);
+	Cube->SetActorTickEnabled(true);
+	SetViewTarget(GetPawn());
+}
+
+void APuzzlePlayerController::TickShelf()
+{
+	FVector2D Mouse;
+	FVector Origin, Direction;
+	const bool bHasRay = GetMousePosition(Mouse.X, Mouse.Y) && DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, Origin, Direction);
+	HoveredCube = bHasRay ? Shelf->FindCube(Origin, Direction) : INDEX_NONE;
+	Shelf->SetHovered(HoveredCube);
+	CurrentMouseCursor = HoveredCube != INDEX_NONE ? EMouseCursor::Hand : EMouseCursor::Default;
+	if (HoveredCube != INDEX_NONE && WasInputKeyJustPressed(EKeys::LeftMouseButton))
+	{
+		FadeTo([this, Index = HoveredCube] { PlayCube(Index); });
+	}
+}
+
+void APuzzlePlayerController::FadeTo(TFunction<void()> Switch)
+{
+	if (!PendingSwitch)
+	{
+		PendingSwitch = MoveTemp(Switch);
+	}
+}
+
+void APuzzlePlayerController::TickFade(float DeltaTime)
+{
+	const float Step = FMath::Min(DeltaTime, 0.05f) / FadeSeconds;	// 바꾸느라 걸린 시간은 세지 않는다.
+	Fade = FMath::Clamp(Fade + (PendingSwitch ? Step : -Step), 0.f, 1.f);
+	if (PendingSwitch && Fade >= 1.f)
+	{
+		const TFunction<void()> Switch = MoveTemp(PendingSwitch);
+		PendingSwitch = nullptr;
+		Switch();
+	}
+}
+
+FVector2D APuzzlePlayerController::GetScreenSpot(const FVector& Location) const
+{
+	int32 Width = 0;
+	int32 Height = 0;
+	GetViewportSize(Width, Height);
+	FVector2D Spot(-1, -1);
+	if (!ProjectWorldLocationToScreen(Location, Spot, true) || Width <= 0 || Height <= 0)
+	{
+		return FVector2D(-1, -1);
+	}
+	return Spot / FVector2D(Width, Height);
+}
+
+#if !UE_BUILD_SHIPPING
+void APuzzlePlayerController::PretendDone(int32 Count)
+{
+	DoneCubes.Reset();
+	for (int32 Index = 0; Index < FMath::Min(Count, GetPuzzleCubes().Num()); ++Index)
+	{
+		DoneCubes.Add(Index);
+	}
+	Shelf->SetDone(DoneCubes);
+}
+#endif
 
 void APuzzlePlayerController::MarkCubeDone()
 {
@@ -445,6 +565,7 @@ void APuzzlePlayerController::ResetPhase()
 void APuzzlePlayerController::SetVolume(float NewVolume)
 {
 	Volume = FMath::Clamp(NewVolume, 0.f, 1.f);
+	Shelf->SetVolume(Volume);
 	if (Cube)
 	{
 		Cube->SetVolume(Volume);
@@ -582,7 +703,7 @@ void APuzzlePlayerController::TickSolve(float DeltaTime)
 		}
 	}
 	const FPuzzleMove Move = SolveMoves[SolveNext];
-	if (!bSolveShown)
+	if (!bSolveShown && !bSolveAll)
 	{
 		bSolveShown = true;
 		SolveWait = SolveShowSeconds;
@@ -599,7 +720,10 @@ void APuzzlePlayerController::TickSolve(float DeltaTime)
 	}
 	bSolveShown = false;
 	++SolveNext;
-	SolveWait = SolveNext == SolveMoves.Num() ? SolvePhaseSeconds : SolveRestSeconds;
+	const bool bLast = SolveNext == SolveMoves.Num();
+	SolveWait = bSolveAll
+		? (bLast ? SolveAllPhaseSeconds : SolveAllRestSeconds)
+		: (bLast ? SolvePhaseSeconds : SolveRestSeconds);
 }
 
 FText APuzzlePlayerController::GetSolveText() const

@@ -193,15 +193,19 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeGreatTree();
 	/** 열한 번째 큐브인 폭포섬. 수문과 씨앗이 함께 나온다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeWaterfallIsland();
-	/** 열두 번째 큐브인 산호초. 공기방울이 처음 나온다. */
+	/** 열두 번째 큐브인 사계절. 단계마다 계절이 바뀌고, 자연의 규칙이 모두 섞인다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeSeasons();
+	/** 열세 번째 큐브인 산호초. 공기방울이 처음 나온다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeCoralReef();
-	/** 열세 번째 큐브인 진주조개. 떠오르는 부품을 파란 부품으로 막아 세운다. */
+	/** 열네 번째 큐브인 진주조개. 떠오르는 부품을 파란 부품으로 막아 세운다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakePearlClam();
-	/** 열네 번째 큐브인 난파선. 방울을 터뜨리는 성게가 나온다. */
+	/** 열다섯 번째 큐브인 난파선. 방울을 터뜨리는 성게가 나온다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeShipwreck();
-	/** 열다섯 번째 큐브인 잠수함. 한 수마다 솟았다 들어가는 해치가 나온다. */
+	/** 열여섯 번째 큐브인 잠수함. 한 수마다 솟았다 들어가는 해치가 나온다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeSubmarine();
-	/** 열여섯 번째 큐브인 고래. 옆으로 길고, 바다의 규칙이 모두 섞인다. */
+	/** 열일곱 번째 큐브인 해저 신전. 먼저 끼운 부품이 올린 기둥이 다른 부품의 길을 만든다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeSeaTemple();
+	/** 열여덟 번째 큐브인 고래. 옆으로 길고, 바다의 규칙이 모두 섞인다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeWhale();
 
 private:

@@ -49,9 +49,9 @@ song(a, [
 save('S_Reef_Song', room(sink(a, 2200), 0.6), 0.22);
 // 산호 숲이 자랄 때: 물 위로 떠오르는 화음
 a = new Float64Array(R * 6);
-[39, 46, 51, 55, 58, 62, 63, 67, 70, 74, 75, 79, 82].forEach((m, i) => tone(a, i * 0.1 / beat, hz(m), 0.6 - i * 0.025, keys, 3.6, 0.006));
-for (const m of [51, 58, 63, 67, 70, 74]) breath(a, 0.8 / beat, m, 4.8, 0.2, { overtones: 5, dull: 1.8, attack: 0.9, release: 2.4 });
-for (const [t, m] of [[1.4, 87], [1.9, 91], [2.5, 94], [3.2, 98]]) tone(a, t / beat, hz(m), 0.24, glass, 2.6, 0.006);
+[39, 46, 51, 55, 58, 62, 63, 67, 70, 74, 75, 79, 82].forEach((m, i) => tone(a, i / 8, hz(m), 0.6 - i * 0.025, keys, 3.6, 0.006));
+for (const m of [51, 58, 63, 67, 70, 74]) breath(a, 1, m, 4.8, 0.2, { overtones: 5, dull: 1.8, attack: 0.9, release: 2.4 });
+for (const [t, m] of [[2, 87], [2.5, 91], [3, 94], [4, 98]]) tone(a, t, hz(m), 0.24, glass, 2.6, 0.006);
 save('S_Reef_Chime', a, 0.42);
 
 metronome('S_Reef_Metronome', 4);

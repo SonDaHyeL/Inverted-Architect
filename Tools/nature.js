@@ -37,24 +37,19 @@ const blob = (m, at, size, sides = 14) => {
 	for (let i = from; i < m.v.length; i++) { const [p, n] = m.v[i]; m.v[i] = [p.map((v, k) => at[k] + v * size[k]), unit(n.map((v, k) => v / size[k]))]; }	// 눌린 만큼 법선은 반대로 늘어난다.
 	return m;
 };
-// 끼운 면을 덮는 풀. 구멍의 가운데가 원점이고, 부품이 지나가도록 2보다 낮다.
-function meadow(m, { random, between }, { count = 1150, long = [1.8, 3.6], wide = [0.45, 0.8], high = [0.7, 1.8], hole = 11.6, half = 29.4 } = {}) {
-	for (let made = 0; made < count;) {
-		const x = between(-half, half), y = between(-half, half), r = Math.hypot(x, y);
-		if (r < hole + 0.4) continue;
-		const deg = random() * 360, l = between(...long), [dx, dy] = polar(1, deg), h = between(...high);
-		if (Math.max(Math.abs(x + dx * l), Math.abs(y + dy * l)) > half + 1 || Math.hypot(x + dx * l, y + dy * l) < hole) continue;
-		leaf(m, [x, y, 0.06], deg, l, between(...wide), t => h * Math.sin(t * 2.2), { n: 3, tip: 0.3 });
-		made++;
-	}
+// 끼운 면의 네 귀퉁이에 앉는 폭신한 이끼. 구멍의 가운데가 원점이고, 부품이 지나가도록 2보다 낮다.
+function moss(m, { between }) {
+	[[1, 1, 1], [-1, 1, 0.62], [-1, -1, 0.88], [1, -1, 0.7]].forEach(([sx, sy, s]) => {
+		for (const [x, y, r] of [[25, 25, 5.2], [20.4, 26.6, 3.6], [26.6, 20.2, 3.8], [16.8, 27.8, 2.2], [27.8, 16, 2.4]]) {
+			const k = r * s * between(0.92, 1.05), at = v => Math.min(30.2 - (30 - v) * s, 30.2 - k);
+			blob(m, [sx * at(x), sy * at(y), 0.1], [k, k, Math.min(1.7, 0.7 + k * 0.22)], 20);
+		}
+	});
 	return m;
 }
-// 구멍을 두르는 조약돌
-function pebbles(m, { between }, count = 22) {
-	for (let i = 0; i < count; i++) { const [x, y] = polar(11.7, i * 360 / count + between(-2, 2)), w = between(1.3, 1.75); blob(m, [x, y, 0.4], [w, w * between(0.7, 1), 1.1], 12); }
-	return m;
-}
+// 구멍을 두르는 매끈한 돌 테
+const collar = m => m.lathe([[10.9, 0], [12.7, 0], [12.7, 0.5], [12.2, 1.1], [11.4, 1.1], [10.9, 0.6], [10.9, 0]], 72, 60);
 // 다섯 배로 저장하는 외장에 쓰는 상자
 const box = (m, x0, x1, y0, y1, z0, z1) => m.prism([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1);
 
-module.exports = { makeRandom, curve, leaf, lay, lobes, blob, meadow, pebbles, box };
+module.exports = { makeRandom, curve, leaf, lay, lobes, blob, moss, collar, box };

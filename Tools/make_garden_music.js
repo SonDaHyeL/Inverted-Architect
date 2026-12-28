@@ -57,9 +57,9 @@ save('S_Garden_Song', room(a, 0.5), 0.22);
 
 // 온실이 열릴 때: 위로 피어나는 하프와 넓은 화음, 새소리
 a = new Float64Array(R * 6);
-[55, 59, 62, 67, 71, 74, 79, 83, 86, 91, 95].forEach((m, i) => tone(a, i * 0.08 / beat, hz(m), 0.6 - i * 0.03, pluck, 3, 0.002));
-for (const [m, g] of [[43, 1], [55, 0.6], [62, 0.5], [67, 0.45], [71, 0.4]]) breath(a, 0.6 / beat, m, 4.8, 0.3 * g, { overtones: 5, dull: 1.8, attack: 0.7, release: 2.4 });
-for (const [t, m] of [[1.5, 98], [1.66, 101], [1.82, 98], [2.7, 103], [2.82, 100], [2.94, 103], [3.06, 100]]) breath(a, t / beat, m, 0.11, 0.16, { overtones: 1, attack: 0.02, release: 0.05, slide: -5 });
+[55, 59, 62, 67, 71, 74, 79, 83, 86, 91, 95].forEach((m, i) => tone(a, i / 8, hz(m), 0.6 - i * 0.03, pluck, 3, 0.002));
+for (const [m, g] of [[43, 1], [55, 0.6], [62, 0.5], [67, 0.45], [71, 0.4]]) breath(a, 1, m, 4.8, 0.3 * g, { overtones: 5, dull: 1.8, attack: 0.7, release: 2.4 });
+for (const [t, m] of [[3, 98], [3.25, 101], [3.5, 98], [5, 103], [5.25, 100], [5.5, 103], [5.75, 100]]) breath(a, t, m, 0.11, 0.16, { overtones: 1, attack: 0.02, release: 0.05, slide: -5 });
 save('S_Garden_Chime', a, 0.42);
 
 metronome('S_Garden_Metronome', 4);

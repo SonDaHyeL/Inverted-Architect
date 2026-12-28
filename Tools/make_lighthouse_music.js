@@ -91,11 +91,11 @@ save('S_Lighthouse_Whistle', room(a, 0.55), 0.24);
 
 // 불이 켜질 때: 낮은 무적 소리 두 번과 파도
 a = new Float64Array(R * 6);
-for (const [from, seconds] of [[0, 1.3], [1.7, 2.2]]) {
-	for (const [m, g] of [[38, 1], [45, 0.6], [50, 0.4]]) reed(a, from / beat, m, seconds, 0.4 * g, { overtones: 9, dull: 1.15, attack: 0.12, release: 0.5, slide: -1, breath: 0.4 });
+for (const [from, seconds] of [[0, 2.4 * beat], [3, 4.6 * beat]]) {
+	for (const [m, g] of [[38, 1], [45, 0.6], [50, 0.4]]) reed(a, from, m, seconds, 0.4 * g, { overtones: 9, dull: 1.15, attack: 0.12, release: 0.5, slide: -1, breath: 0.4 });
 }
-surf(a, 0.6 / beat, 5, 0.9);
-for (const [t, m] of [[0, 86], [0.45, 81], [0.9, 78]]) tone(a, t / beat, hz(m), 0.25, bell, 2.5, 0.002);
+surf(a, 1, 5, 0.9);
+for (const [t, m] of [[0, 86], [1, 81], [2, 78]]) tone(a, t, hz(m), 0.25, bell, 2.5, 0.002);
 save('S_Lighthouse_Chime', a, 0.42);
 
 metronome('S_Lighthouse_Metronome', 3);

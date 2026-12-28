@@ -53,9 +53,9 @@ song(a, [
 save('S_Pond_Song', room(a, 0.55), 0.22);
 // 연꽃이 필 때: 물에서 떠오르는 화음과 종
 a = new Float64Array(R * 6);
-[45, 52, 57, 60, 64, 69, 72, 76, 81, 84, 88].forEach((m, i) => tone(a, i * 0.11 / beat, hz(m), 0.6 - i * 0.03, zither, 3.4, 0.003));
-for (const m of [45, 57, 64, 69, 72]) breath(a, 0.8 / beat, m, 4.8, 0.2, { overtones: 5, dull: 1.8, attack: 0.9, release: 2.4 });
-for (const [t, m] of [[1.4, 88], [1.9, 91], [2.5, 96], [3.2, 93]]) tone(a, t / beat, hz(m), 0.26, glass, 2.6, 0.004);
+[45, 52, 57, 60, 64, 69, 72, 76, 81, 84, 88].forEach((m, i) => tone(a, i / 8, hz(m), 0.6 - i * 0.03, zither, 3.4, 0.003));
+for (const m of [45, 57, 64, 69, 72]) breath(a, 1, m, 4.8, 0.2, { overtones: 5, dull: 1.8, attack: 0.9, release: 2.4 });
+for (const [t, m] of [[2, 88], [2.5, 91], [3, 96], [4, 93]]) tone(a, t, hz(m), 0.26, glass, 2.6, 0.004);
 save('S_Pond_Chime', a, 0.42);
 
 metronome('S_Pond_Metronome', 4);

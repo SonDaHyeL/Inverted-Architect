@@ -349,6 +349,34 @@ FPuzzleLevel FPuzzleLevel::MakeWaterfallIsland()
 	return Level;
 }
 
+FPuzzleLevel FPuzzleLevel::MakeSeasons()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 3, 2}, 0}, {{0, 2, 3}, 0}, {.Cell = {0, 1, 3}, .Phase = 0, .bSeed = true},
+		{{4, 2, 0}, 1}, {.Cell = {1, 1, 0}, .Phase = 1, .bSeed = true},
+		{{2, 4, 0}, 2}, {{2, 0, 1}, 2}, {{1, 0, 4}, 2}, {{2, 4, 2}, 2, TEXT("Maple")},
+		{{4, 2, 1}, 3}, {{4, 1, 2}, 3}, {{2, 3, 4}, 3}, {{2, 2, 0}, 3}, {{4, 4, 0}, 3}, {{2, 2, 4}, 3, TEXT("Snowflake")}, {.Cell = {3, 1, 4}, .Phase = 3, .bSeed = true}
+	};
+	Level.Springs = {
+		{{0, 1, 2}, EPuzzleDir::PosY, 0},
+		{{2, 1, 0}, EPuzzleDir::NegX, 1},
+		{{2, 4, 1}, EPuzzleDir::PosZ, 2, TEXT("Maple")},
+		{{3, 3, 4}, EPuzzleDir::PosY, 3, TEXT("Snowflake")}
+	};
+	Level.AddPart(TEXT("Blossom"), EPuzzleGravity::Normal, {4, 3, 0}, FIntVector(1, 2, 2), 0);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {0, 4, 0}, {}, 0);
+	Level.AddPart(TEXT("Firefly"), EPuzzleGravity::Biased, {3, 0, 0}, FIntVector(2, 2, 1), 1);
+	Level.AddPart(TEXT("Block"), EPuzzleGravity::Normal, {4, 0, 2}, {}, 1);
+	Level.AddPart(TEXT("Maple"), EPuzzleGravity::Biased, {3, 0, 4}, FIntVector(2, 1, 2), 2);
+	Level.AddPart(TEXT("Bear"), EPuzzleGravity::Normal, {0, 1, 2}, FIntVector(2, 3, 2), 2);
+	Level.AddPart(TEXT("Snowflake"), EPuzzleGravity::Biased, {4, 4, 2}, FIntVector(3, 2, 2), 3);
+	Level.AddPart(TEXT("Deer"), EPuzzleGravity::Normal, {2, 4, 1}, FIntVector(2, 2, 3), 3);
+	return Level;
+}
+
 FPuzzleLevel FPuzzleLevel::MakeCoralReef()
 {
 	FPuzzleLevel Level;
@@ -435,6 +463,28 @@ FPuzzleLevel FPuzzleLevel::MakeSubmarine()
 	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {2, 0, 1}, {}, 2);
 	Level.AddPart(TEXT("Drill"), EPuzzleGravity::Biased, {2, 0, 2}, FIntVector(3, 2, 2), 3);
 	Level.AddPart(TEXT("Propeller"), EPuzzleGravity::Normal, {0, 1, 0}, FIntVector(2, 2, 1), 3);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeSeaTemple()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{4, 2, 4}, 0}, {{4, 3, 2}, 0}, {.Cell = {3, 3, 0}, .Phase = 0, .bUrchin = true},
+		{{2, 1, 0}, 1}, {{3, 2, 4}, 1}, {{4, 3, 0}, 1}, {.Cell = {2, 3, 4}, .Phase = 1, .RaisedBy = TEXT("Laurel")},
+		{{4, 0, 2}, 2}, {.Cell = {1, 0, 2}, .Phase = 2, .bHatch = true},
+		{{0, 2, 1}, 3}, {{2, 4, 1}, 3}, {{3, 3, 4}, 3}, {{4, 4, 2}, 3}, {.Cell = {4, 3, 1}, .Phase = 3, .bHatch = true, .bSunk = true}, {{2, 4, 2}, 3, TEXT("Trident")}
+	};
+	Level.Vents = {{{0, 3, 2}, 0}, {{2, 3, 0}, 0}, {{2, 1, 4}, 1}, {{3, 4, 2}, 2}, {{2, 4, 3}, 3}};
+	Level.AddPart(TEXT("Amphora"), EPuzzleGravity::Normal, {2, 0, 0}, FIntVector(3, 2, 2), 0);
+	Level.AddPart(TEXT("Laurel"), EPuzzleGravity::Biased, {2, 0, 0}, FIntVector(2, 2, 1), 1);
+	Level.AddPart(TEXT("StoneFish"), EPuzzleGravity::Normal, {4, 1, 4}, FIntVector(2, 2, 3), 1);
+	Level.AddPart(TEXT("Medal"), EPuzzleGravity::Normal, {3, 1, 0}, FIntVector(2, 1, 2), 2);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {1, 0, 4}, {}, 2);
+	Level.AddPart(TEXT("Trident"), EPuzzleGravity::Biased, {4, 4, 1}, FIntVector(1, 2, 2), 3);
+	Level.AddPart(TEXT("Orb"), EPuzzleGravity::Normal, {4, 0, 4}, FIntVector(2, 3, 2), 3);
 	return Level;
 }
 

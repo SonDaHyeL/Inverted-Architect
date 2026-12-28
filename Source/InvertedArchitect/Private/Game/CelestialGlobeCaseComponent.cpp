@@ -209,9 +209,9 @@ void UCelestialGlobeCaseComponent::Animate(double DeltaSeconds, double Beat, dou
 	const double Spread = 1.0 - FMath::Pow(1.0 - Open, 3.0);
 	const double Drawn = FMath::SmoothStep(0.6, 1.0, Open);
 	const float Breath = 1.f + 0.15f * FMath::Sin(Beat * UE_DOUBLE_PI * 0.5);
-	SkyStars->SetVisibility(Open > 0);
+	SkyStars->SetVisibility(Open > 0 && !IsExhibit());
 	SkyStars->SetRelativeScale3D(FVector(FMath::Lerp(SkyStart, SkyScale, Spread)));
-	SkyLines->SetVisibility(Drawn > 0);
+	SkyLines->SetVisibility(Drawn > 0 && !IsExhibit());
 	SkyLines->SetRelativeScale3D(FVector(SkyScale));
 	SetColor(SkyStars, SkyStarColor * Breath);
 	SetColor(SkyLines, SkyLineColor * static_cast<float>(Drawn));

@@ -3,8 +3,8 @@
 const { Mesh, polar, unit } = require('./mesh.js');
 Mesh.out = process.argv[2];
 require('fs').mkdirSync(Mesh.out, { recursive: true });
-const { makeRandom, curve, leaf, lay, lobes } = require('./nature.js');
-const { random, between } = makeRandom(9);
+const { makeRandom, curve, leaf, lay, lobes, blob, moss, collar } = require('./nature.js');
+const rng = makeRandom(9), { between } = rng;
 
 // 부품. 파란 부품은 끝이 뾰족하고 노란 부품은 둥글다.
 let m = new Mesh('SM_Garden_PartSeed').lathe(curve([[0, -46], [22, -43], [40, -28], [46, -6], [40, 14], [24, 28], [0, 32]], 5).map(([r, z]) => [Math.max(r, 0), z]), 48, 60);
@@ -24,31 +24,16 @@ for (let i = 0; i < 40; i++) { const r = 24 * Math.sqrt(i / 40), a = i * 137.5; 
 m.save();
 new Mesh('SM_Garden_PartChrysalis').lathe([[0, -50], [6, -48], [10, -38], [26, -32], [33, -22], [28, -17], [36, -9], [31, -3], [36, 5], [29, 11], [30, 18], [21, 24], [18, 34], [0, 50]], 40, 38).save();
 
-// 끼운 면을 덮는 풀. 구멍의 가운데가 원점이고, 부품이 지나가도록 2보다 낮다.
-const HALF = 29.4, HOLE = 11.6;
-m = new Mesh('SM_Garden_Grass');
-for (let made = 0; made < 1150;) {
-	const x = between(-HALF, HALF), y = between(-HALF, HALF), r = Math.hypot(x, y);
-	if (r < HOLE + 0.4) continue;
-	const deg = random() * 360, long = between(1.8, 3.6), [dx, dy] = polar(1, deg), h = between(0.7, 1.8);
-	if (Math.max(Math.abs(x + dx * long), Math.abs(y + dy * long)) > 30.4 || Math.hypot(x + dx * long, y + dy * long) < HOLE) continue;
-	leaf(m, [x, y, 0.06], deg, long, between(0.45, 0.8), t => h * Math.sin(t * 2.2), { n: 3, tip: 0.3 });
-	made++;
-}
-m.save();
-// 풀 사이의 작은 꽃. 장치가 없는 네 귀퉁이에 모여 핀다.
-const DAISIES = [];
-for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const [x, y, s] of [[26, 25.6, 1.25], [22.4, 27, 0.9], [27.2, 21, 1]]) DAISIES.push([sx * (x + between(-0.5, 0.5)), sy * (y + between(-0.5, 0.5)), s]);
+// 끼운 면의 귀퉁이에 앉는 이끼와 그 위의 큰 데이지. 구멍의 가운데가 원점이다.
+moss(new Mesh('SM_Garden_Grass'), rng).save();
+const DAISIES = [[24.6, 24.2, 1], [-25.4, -24.6, 0.86]];
 m = new Mesh('SM_Garden_Daisies');
-for (const [x, y, s] of DAISIES) for (let i = 0; i < 8; i++) leaf(m, [x, y, 1.3], i * 45 + x * 9, 2 * s, 1.05 * s, t => 0.3 * Math.sin(t * 2.6), { n: 4, tip: 0.05 });
+for (const [x, y, s] of DAISIES) for (let i = 0; i < 9; i++) { const from = m.v.length, [c, d] = polar(1, i * 40); blob(m, [2.7 * s, 0, 1.6], [1.7 * s, 0.86 * s, 0.34], 12).map(from, ([p, q, z]) => [x + p * c - q * d, y + p * d + q * c, z]); }
 m.save();
 m = new Mesh('SM_Garden_DaisyHearts');
-for (const [x, y, s] of DAISIES) m.lathe([[0, 0.8], [0.66 * s, 0.9], [0.66 * s, 1.4], [0.36 * s, 1.75], [0, 1.85]], 14, 50, [x, y]);
+for (const [x, y, s] of DAISIES) blob(m, [x, y, 1.6], [1.25 * s, 1.25 * s, 0.6], 16);
 m.save();
-// 구멍을 두르는 조약돌
-m = new Mesh('SM_Garden_Pebbles');
-for (let i = 0; i < 22; i++) { const from = m.v.length, [x, y] = polar(11.7, i * 360 / 22 + between(-2, 2)), w = between(1.3, 1.75), a = between(0.7, 1); m.ball([0, 0, 0], 1, 12).map(from, ([p, q, r]) => [x + p * w, y + q * w * a, 0.4 + r * 1.1]); }
-m.save();
+collar(new Mesh('SM_Garden_Pebbles')).save();
 
 // 1 새싹 하나. 뿌리가 원점이고 +x로 자란다.
 m = new Mesh('SM_Garden_Sprout').tube(curve([[0, 0, 0.7, 0.5], [3, 0.4, 1, 0.42], [6.4, 0, 1.2, 0.34]], 5), 10, [0, 0, 1], true);
@@ -96,54 +81,60 @@ for (const [z, deg, long] of [[9, 20, 13], [13, 165, 13], [19, -25, 11], [23, 20
 m.save();
 // 꽃송이. 목이 원점이고 -y를 본다.
 const face = (mesh, from) => mesh.map(from, ([x, y, z]) => [x, -z, y]);
-m = new Mesh('SM_Garden_TallHeart').lathe([[0, -1.6], [5, -1], [6.4, 0.6], [5.6, 2], [0, 2.8]], 48, 40);
-for (let i = 1; i < 90; i++) { const r = 5.7 * Math.sqrt(i / 90); m.ball([...polar(r, i * 137.5), 2.8 - r * r * 0.026], 0.36, 6); }
+m = new Mesh('SM_Garden_TallHeart').lathe([[0, -1.8], [6, -1.4], [7.4, 0.6], [6.4, 2.6], [3.4, 2.2], [0, 1.8]], 48, 60);
+for (let i = 0; i < 18; i++) m.ball([...polar(5.9, i * 20), 2.3], 0.85, 10);
 face(m, 0).save();
 m = new Mesh('SM_Garden_TallPetals');
-for (const [n, z, long, off] of [[18, 0.5, 9.4, 0], [18, -0.1, 10.6, 10]]) for (let i = 0; i < n; i++) { const a = i * 20 + off; leaf(m, [...polar(5, a), z], a, long, 3.8, t => 1.6 * Math.sin(t * 2.2), { tip: 0.05, n: 8 }); }
+for (const [z, long, off] of [[0.6, 9.6, 0], [-0.4, 11, 12.86]]) for (let i = 0; i < 14; i++) { const from = m.v.length, [c, s] = polar(1, i * 360 / 14 + off); blob(m, [0, 0, 0], [long / 2, 2.5, 0.75], 16).map(from, ([x, y, w]) => { const r = 6 + long / 2 + x, k = y * (1 - Math.max(x, 0) / long); return [r * c - k * s, r * s + k * c, z + w + 0.012 * r * r - 0.6]; }); }
 face(m, 0).save();
 
-// 외장. +x가 앞, z가 위이고 큐브 중심이 원점이다.
-const SCALE = 5, box = (mesh, x0, x1, y0, y1, z0, z1) => mesh.prism([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1);
-// 벽 한 면의 창살. 칸 수와 같은 간격이라 안쪽의 정원을 가리지 않는다.
-m = new Mesh('SM_Garden_CaseFrame');
-for (const s of [-1, 1]) { box(m, s > 0 ? 29.6 : -33, s > 0 ? 33 : -29.6, -33, 33, 0.4, 4); box(m, -33, 33, s > 0 ? 29.6 : -33, s > 0 ? 33 : -29.6, 0.4, 4); box(m, s * 10 - 0.45, s * 10 + 0.45, -31, 31, 2.8, 3.8); box(m, -31, 31, s * 10 - 0.45, s * 10 + 0.45, 2.8, 3.8); }
+// 외장. +x가 앞, z가 위이고 큐브 중심이 원점이다. y는 가져올 때 뒤집혀 앞에서 볼 때 오른쪽이 +y이다.
+const { plate, cushion, petals: petalRing, rose, bigLeaf, box, pipe, put } = require('./diorama.js');
+const SCALE = 5, POST = 38, SIDES = [0, 90, 180, 270];
+const turned = (m, deg, fn) => { const from = m.v.length, c = Math.round(Math.cos(deg * Math.PI / 180)), s = Math.round(Math.sin(deg * Math.PI / 180)); fn(m); return m.map(from, ([x, y, z]) => [x * c - y * s, x * s + y * c, z]); };
+plate(new Mesh('SM_Garden_CaseBase'), 51, -47, -37, { round: 2.6 }).scaled(SCALE).save();
+// 온실의 뼈대: 기둥과 아래 도리, 면마다 하나씩 있는 둥근 아치, 위 도리
+m = new Mesh('SM_Garden_CasePosts');
+for (const x of [1, -1]) for (const y of [1, -1]) box(m, [x * POST, y * POST, 2], [2.5, 2.5, 39.5], 0.8);
+for (const d of SIDES) turned(m, d, m => box(m, [POST, 0, -35.2], [2.3, 37, 2], 0.7));
 m.scaled(SCALE).save();
-box(new Mesh('SM_Garden_CasePane'), -31, 31, -31, 31, 3.2, 3.4).scaled(SCALE).save();
-// 꼭대기의 흙과 풀. 가운데에는 해바라기가 돋을 구멍이 있다.
-m = new Mesh('SM_Garden_CaseSoil').panel(31.6, 12.2, 34.6, 36.4).scaled(SCALE).save();
-m = new Mesh('SM_Garden_CaseMeadow');
-for (let i = 0; i < 520;) {
-	const x = between(-30.5, 30.5), y = between(-30.5, 30.5); if (Math.hypot(x, y) < 13) continue;
-	leaf(m, [x, y, 36.2], random() * 360, between(1.6, 3), between(0.7, 1.1), (h => t => h * t * (1.6 - 0.6 * t))(between(3, 6.4)), { n: 4, tip: 0.2, cup: 0.1 }); i++;
-}
+m = new Mesh('SM_Garden_CaseArches');
+for (const d of SIDES) turned(m, d, m => m.tube(Array.from({ length: 41 }, (_, i) => { const a = Math.PI * i / 40, c = Math.cos(a), s = Math.sin(a); return [POST, 35 * Math.sign(c) * Math.pow(Math.abs(c), 0.62), 10 + 28 * Math.pow(s, 0.62), 0.95]; }), 12, [1, 0, 0]));
 m.scaled(SCALE).save();
-// 꽃잎처럼 열리는 지붕 한 짝. 처마의 경첩이 원점이고, 닫히면 -x로 기울어 꼭대기에서 만난다. 세로 폭은 가운데까지의 거리와 같다.
-const EAVE = 35.6, SIDE = curve([[0, 0], [1.4, 9], [6.4, 20], [16, 30], [27, 36], [EAVE, 40]], 5);
-const across = (k, f, lift = 0) => { const [x, z] = SIDE[k]; return [-x + lift * 0.6, (EAVE - x) * f, z + lift * 0.8]; };
-m = new Mesh('SM_Garden_CaseRoofFrame');
-for (const f of [-0.985, -0.5, 0, 0.5, 0.985]) m.tube(SIDE.map((_, k) => [...across(k, f), Math.abs(f) > 0.9 ? 0.75 : 0.5]).slice(0, Math.abs(f) === 0.5 ? 23 : undefined), 10, [0, 1, 0]);
-for (const k of [0, 8, 15]) m.tube([-0.985, -0.5, 0, 0.5, 0.985].map(f => [...across(k, f), k ? 0.45 : 0.9]), 10, [1, 0, 0]);
+m = new Mesh('SM_Garden_CaseEaves');
+for (const d of SIDES) turned(m, d, m => box(m, [POST, 0, 40.4], [2.9, 40.8, 2.2], 0.8));
+m.scaled(SCALE).save();
+m = new Mesh('SM_Garden_CaseBrass');
+for (const d of SIDES) turned(m, d, m => { const L = [[-35, -32.6], [35, -32.6], [35, 37.8], [-35, 37.8], [-35, -32.6]]; for (let i = 0; i < 4; i++) m.tube([[POST + 1.5, ...L[i], 0.55], [POST + 1.5, ...L[i + 1], 0.55]], 10, [1, 0, 0]); });
+m.scaled(SCALE).save();
+m = new Mesh('SM_Garden_CaseGlass'); for (const d of SIDES) turned(m, d, m => box(m, [POST - 0.6, 0, 2.6], [0.12, 35.6, 35.2], 0.05, 1)); m.scaled(SCALE).save();
+// 꽃잎처럼 열리는 지붕 한 짝. 처마의 경첩이 원점이고 닫히면 곧게 선다. 바깥이 +x이다.
+const WING = 36, RISE = 46, rim = Array.from({ length: 49 }, (_, i) => { const a = Math.PI * i / 48, c = Math.cos(a), s = Math.sin(a); return [WING * Math.sign(c) * Math.pow(Math.abs(c), 0.8), 1 + RISE * Math.pow(s, 0.86)]; });
+m = new Mesh('SM_Garden_CaseRoofFrame').tube(rim.map(([y, z]) => [0, y, z, 1.5]), 14, [1, 0, 0]);
+m.tube([[0, -WING, 1, 1.5], [0, WING, 1, 1.5]], 14, [1, 0, 0]).scaled(SCALE).save();
+m = new Mesh('SM_Garden_CaseRoofBars');
+for (const line of [[[0, 1], [0, RISE + 1]], [[0, 20], [-31, 29]], [[0, 20], [31, 29]], [[0, 20], [-20, 2]], [[0, 20], [20, 2]]]) m.tube(line.map(([y, z]) => [0.2, y, z, 0.7]), 10, [1, 0, 0]);
 m.scaled(SCALE).save();
 m = new Mesh('SM_Garden_CaseRoofPane');
-for (let k = 0; k + 1 < SIDE.length; k++) {
-	const q = [across(k, -0.985), across(k, 0.985), across(k + 1, 0.985), across(k + 1, -0.985)], n = unit([SIDE[k + 1][1] - SIDE[k][1], 0, SIDE[k + 1][0] - SIDE[k][0]]);
-	m.quad(q, Array(4).fill(n)); m.quad(q.map(([x, y, z]) => [x - n[0] * 0.1, y, z - n[2] * 0.1]), Array(4).fill(n.map(v => -v)));
-}
+for (let i = 0; i + 1 < rim.length; i++) for (const s of [1, -1]) m.tri([[0.1 * s, 0, 1], [0.1 * s, ...rim[i]], [0.1 * s, ...rim[i + 1]]], Array(3).fill([s, 0, 0]));
 m.scaled(SCALE).save();
-// 기둥을 타고 오르는 장미. 줄기와 잎, 꽃이 따로이다.
-const POSTS = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => [x * 34.5, y * 34.5]);
-const vine = (c, side) => Array.from({ length: 49 }, (_, i) => { const t = i / 48, a = side + t * 1000; const [x, y] = polar(4.2 - t * 0.6, a); return [c[0] + x, c[1] + y, -41 + t * 80]; });
+// 큐브 위의 꽃밭과 온실 바닥 네 귀의 이끼
+m = new Mesh('SM_Garden_CaseMoss');
+for (let i = 0; i < 9; i++) { const [x, y] = [(i % 3 - 1) * 19, (Math.floor(i / 3) - 1) * 19]; cushion(m, [x, y, 31], between(11, 13), between(4.5, 6.5), rng, 5); }
+for (const [x, y] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) cushion(m, [x * 31, y * 31, -37], 8.5, 7, rng, 5);
+m.scaled(SCALE).save();
+// 귀퉁이에 핀 큰 데이지
+const BLOOMS = [[34, 25, -30, 4.6, [1, 0.15, 0.25]], [34, -26, -31, 4, [1, -0.1, 0.3]], [25, 34, -31, 4.2, [0.1, 1, 0.3]], [-24, 34, -30, 4.4, [0, 1, 0.25]], [25, -34, -30, 4.2, [0.1, -1, 0.3]], [-25, -34, -31, 4.4, [0, -1, 0.3]]];
+m = new Mesh('SM_Garden_CaseDaisies'); for (const [x, y, z, r, out] of BLOOMS) put(m, m => petalRing(m, 9, r * 0.62, [r * 0.42, r * 0.2, r * 0.12], { lift: 8 }), [x, y, z], out); m.scaled(SCALE).save();
+m = new Mesh('SM_Garden_CaseHearts'); for (const [x, y, z, r, out] of BLOOMS) put(m, m => blob(m, [0, 0, r * 0.08], [r * 0.3, r * 0.3, r * 0.22], 18), [x, y, z], out); m.scaled(SCALE).save();
+// 기둥을 타고 오르는 굵은 장미
 m = new Mesh('SM_Garden_CaseVine');
 const roses = new Mesh('SM_Garden_CaseRoses');
-POSTS.forEach((c, k) => {
-	const line = vine(c, k * 77);
-	m.tube(line.map(p => [...p, 0.5]), 8, [1, 0, 0]);
-	line.forEach((p, i) => {
-		const deg = Math.atan2(p[1] - c[1], p[0] - c[0]) * 180 / Math.PI;
-		if (i % 2) leaf(m, p, deg + between(-50, 50), between(3, 4.4), 2.6, t => 1.2 * Math.sin(t * 2.4), { tip: 0.1, n: 5 });
-		if (i % 6 === 3) { const [x, y] = polar(1.4, deg), r = between(1.5, 2.1); roses.ball([p[0] + x, p[1] + y, p[2]], r * 0.8, 14); for (let j = 0; j < 7; j++) { const [u, v] = polar(r * 0.55, j * 137.5); roses.ball([p[0] + x + u * 0.8, p[1] + y + v * 0.8, p[2] + (j % 3 - 1) * r * 0.5], r * 0.55, 10); } }
-	});
+[[1, 1, 200], [1, -1, 20], [-1, 1, 110], [-1, -1, 290]].forEach(([sx, sy, start], k) => {
+	const at = t => { const [x, y] = polar(4.4 - t, start + t * 470); return [sx * POST + x, sy * POST + y, -36 + t * (k < 2 ? 62 : 54)]; };
+	m.tube(Array.from({ length: 41 }, (_, i) => [...at(i / 40), 1.05 - i / 40 * 0.45]), 12, [1, 0, 0], true);
+	const face = Math.atan2(sy, sx) * 180 / Math.PI;
+	[0.08, 0.22, 0.34, 0.5, 0.62, 0.78, 0.9, 1].forEach((t, i) => { const p = at(t); bigLeaf(m, p, face + (i % 2 ? 62 : -58) + between(-14, 14), between(7, 9), 5, 2.6); });
+	[[0.3, 5.4], [0.68, 4.8]].forEach(([t, r], i) => { const p = at(t), [x, y] = polar(5, face + (i ? 34 : -28)); put(roses, m => rose(m, r), [sx * POST + x, sy * POST + y, p[2]], [...polar(1, face + (i ? 34 : -28)), 0.25]); });
 });
-m.scaled(SCALE).save();
-roses.scaled(SCALE).save();
+m.scaled(SCALE).save(); roses.scaled(SCALE).save();

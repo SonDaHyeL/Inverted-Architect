@@ -63,9 +63,24 @@ void UCubeCaseComponent::SetSteps(double Steps)
 		const double Alpha = FMath::Clamp(Steps - Piece.Step, 0.0, 1.0);
 		Piece.Mesh->SetVisibility(Alpha > 0);
 		// 작게 나타났다가 점점 빨라지며 붙는다.
-		Piece.Mesh->SetRelativeLocation(Piece.Location + Piece.From * FlyDistance * (1.0 - FMath::Pow(Alpha, 2.5)));
+		Piece.Mesh->SetRelativeLocation(Piece.Location + Piece.From * FlyDistance * (bExhibit ? 0.35 : 1.0) * (1.0 - FMath::Pow(Alpha, 2.5)));
 		Piece.Mesh->SetRelativeScale3D(FVector(MeshScale * FMath::Lerp(0.05, 1.0, FMath::Min(Alpha * 2.5, 1.0))));
 	}
+}
+
+FBox UCubeCaseComponent::GetPieceBox(const UStaticMeshComponent& Piece, const FQuat& Turn) const
+{
+	return Piece.GetStaticMesh()->GetBoundingBox().TransformBy(Piece.GetComponentTransform().GetRelativeTransform(GetComponentTransform()) * FTransform(Turn));
+}
+
+FBox UCubeCaseComponent::GetExhibitBox(const FQuat& Turn) const
+{
+	FBox Box(ForceInit);
+	for (const FPiece& Piece : Pieces)
+	{
+		Box += GetPieceBox(*Piece.Mesh, Turn);
+	}
+	return Box;
 }
 
 FQuat UCubeCaseComponent::GetStandingRotation(const FVector& FrontDirection) const

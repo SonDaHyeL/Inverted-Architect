@@ -24,6 +24,8 @@ struct FSeaBody
 	bool bNacre = false;
 	/** 널빤지처럼 결이 있어 칸마다 누이는 방향을 바꾸는지. */
 	bool bTurnsBlocks = false;
+	/** 결이 흐르는 대리석인지. 돌기는 기둥이라 면에서 곧게 선다. */
+	bool bMarble = false;
 	/** 큐브 전체에 두르는 쇠붙이. 다섯 배로 저장되어 있다. */
 	TArray<FSeaTrim> Trims;
 };

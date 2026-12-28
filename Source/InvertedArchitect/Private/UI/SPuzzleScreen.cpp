@@ -8,6 +8,7 @@
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SConstraintCanvas.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -97,7 +98,15 @@ void SPuzzleScreen::Construct(const FArguments& Args)
 		SNew(SOverlay)
 		.Visibility(EVisibility::SelfHitTestInvisible)
 		+ SOverlay::Slot()[MakePlayingLayer(Args)]
+		+ SOverlay::Slot()[MakeShelfLayer(Args)]
 		+ SOverlay::Slot()[MakeMenuLayer(Args)]
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([Fade = Args._Fade] { return Fade.Get() > 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
+			.BorderBackgroundColor_Lambda([Fade = Args._Fade] { return FLinearColor(0, 0, 0, FMath::SmoothStep(0.f, 1.f, Fade.Get())); })
+		]
 	];
 }
 
@@ -144,7 +153,8 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 			MakeButton(LOCTEXT("Menu", "메뉴 (Esc)"), 13, Args._OnMenu)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(16)[Tools]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(16)
+		// 오른쪽 아래 도구 단추와 겹치지 않게 한 줄 위에 둔다.
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(16, 16, 16, 68)
 		[
 			SNew(SBox)
 			.Visibility(ShowWhen([IsFinaleDone] { return IsFinaleDone.Get(); }))
@@ -156,15 +166,104 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 				]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(12, 0, 0, 0)
 				[
-					MakeButton(TAttribute<FText>::CreateLambda([HasNextCube]
-					{
-						return HasNextCube.Get() ? LOCTEXT("NextCube", "다음 큐브") : LOCTEXT("ChooseCube", "큐브 고르기");
-					}), 20, FSimpleDelegate::CreateLambda([HasNextCube, OnNext = Args._OnNextCube, OnTitle = Args._OnTitle]
-					{
-						(HasNextCube.Get() ? OnNext : OnTitle).ExecuteIfBound();
-					}))
+					MakeButton(LOCTEXT("ToShelf", "진열장 보기"), 20, Args._OnShelf)
+				]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(12, 0, 0, 0)
+				[
+					SNew(SBox)
+					.Visibility(ShowWhen([HasNextCube] { return HasNextCube.Get(); }))
+					[
+						MakeButton(LOCTEXT("NextCube", "다음 큐브"), 20, Args._OnNextCube)
+					]
 				]
 			]
+		];
+}
+
+TSharedRef<SWidget> SPuzzleScreen::MakeShelfLayer(const FArguments& Args)
+{
+	const TSharedRef<SConstraintCanvas> Labels = SNew(SConstraintCanvas).Visibility(EVisibility::HitTestInvisible);
+	const auto AddLabel = [&Labels](TFunction<FVector2D(int32)> GetSpot, int32 Index, const TSharedRef<SWidget>& Label)
+	{
+		Labels->AddSlot()
+			.Anchors(TAttribute<FAnchors>::CreateLambda([GetSpot = MoveTemp(GetSpot), Index]
+			{
+				const FVector2D Spot = GetSpot(Index);
+				return FAnchors(Spot.X, Spot.Y);
+			}))
+			.Alignment(FVector2D(0.5, 0.5))
+			.AutoSize(true)
+			[Label];
+	};
+	// 풀지 않은 큐브는 어두운 이름표, 완성품은 놋쇠 이름표를 단다.
+	static const FSlateRoundedBoxBrush RawPlate(FLinearColor(0.02f, 0.012f, 0.008f, 0.92f), 4.f, Brass * 0.3f, 1.f);
+	static const FSlateRoundedBoxBrush DonePlate(FLinearColor(0.42f, 0.2f, 0.045f, 1.f), 4.f, FLinearColor(1.f, 0.68f, 0.3f), 1.f);
+	static const FSlateRoundedBoxBrush HoverPlate(FLinearColor(0.8f, 0.42f, 0.1f, 1.f), 4.f, FLinearColor(1.f, 0.85f, 0.55f), 1.5f);
+	const TAttribute<int32> Hovered = Args._HoveredCube;
+	const TFunction<bool(int32)> IsDone = Args._IsCubeDone;
+	const int32 NumCubes = Args._CubeNames.Num();
+	for (int32 Index = 0; Index < NumCubes; ++Index)
+	{
+		const TSharedRef<STextBlock> Name = MakeText(Args._CubeNames[Index], 13, Cream);
+		Name->SetColorAndOpacity(TAttribute<FSlateColor>::CreateLambda([Hovered, IsDone, Index]
+		{
+			return FSlateColor(IsDone(Index) || Hovered.Get() == Index ? FLinearColor(1.f, 0.95f, 0.85f) : Cream * 0.62f);
+		}));
+		AddLabel(Args._GetCubeSpot, Index, SNew(SBorder)
+			.BorderImage_Lambda([Hovered, IsDone, Index]() -> const FSlateBrush*
+			{
+				return Hovered.Get() == Index ? &HoverPlate : IsDone(Index) ? &DonePlate : &RawPlate;
+			})
+			.Padding(FMargin(12, 3))[Name]);
+	}
+	const auto CountDone = [IsDone, Groups = Args._CubeGroups](int32 Group)
+	{
+		FIntPoint Count(0, 0);
+		for (int32 Index = 0; Index < Groups.Num(); ++Index)
+		{
+			if (Group == INDEX_NONE || Groups[Index] == Group)
+			{
+				Count += FIntPoint(IsDone(Index) ? 1 : 0, 1);
+			}
+		}
+		return Count;
+	};
+	for (int32 Group = 0; Group < Args._GroupNames.Num(); ++Group)
+	{
+		AddLabel(Args._GetGroupSpot, Group, SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[MakeText(Args._GroupNames[Group], 22, Cream, TEXT("Bold"))]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 0)
+			[
+				MakeText(TAttribute<FText>::CreateLambda([CountDone, Group]
+				{
+					const FIntPoint Count = CountDone(Group);
+					return FText::Format(LOCTEXT("GroupDone", "{0} / {1}"), Count.X, Count.Y);
+				}), 14, Brass)
+			]);
+	}
+
+	return SNew(SOverlay)
+		.Visibility(ShowWhen([this] { return Screen.Get() == EPuzzleScreen::Shelf; }))
+		+ SOverlay::Slot()[Labels]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(28, 16)
+		[
+			SNew(SHorizontalBox)
+			.Visibility(EVisibility::HitTestInvisible)
+			+ SHorizontalBox::Slot().AutoWidth()[MakeText(LOCTEXT("Shelf", "진열장"), 26, Cream, TEXT("Bold"))]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom).Padding(16, 0, 0, 5)
+			[
+				MakeText(TAttribute<FText>::CreateLambda([CountDone]
+				{
+					const FIntPoint Count = CountDone(INDEX_NONE);
+					return Count.X == Count.Y
+						? LOCTEXT("ShelfFull", "모두 완성했습니다")
+						: FText::Format(LOCTEXT("ShelfCount", "완성 {0} / {1}"), Count.X, Count.Y);
+				}), 14, Brass)
+			]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(16)
+		[
+			MakeButton(LOCTEXT("BackToTitle", "처음으로 (Esc)"), 13, Args._OnTitle)
 		];
 }
 
@@ -177,43 +276,6 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 			.Padding(FMargin(0, 0, 0, 10))
 			.Visibility(ShowWhen([IsTitle, bTitle] { return IsTitle() == bTitle; }))[Content];
 	};
-	// 묶음마다 이름표를 하나씩 두고, 고른 묶음의 큐브만 펼친다.
-	const TSharedRef<SHorizontalBox> Tabs = SNew(SHorizontalBox);
-	const TSharedRef<SOverlay> Lists = SNew(SOverlay);
-	TArray<TSharedRef<SVerticalBox>> Cubes;
-	for (int32 Index = 0; Index < Args._GroupNames.Num(); ++Index)
-	{
-		const auto IsOpen = [this, Index] { return Group == Index; };
-		Tabs->AddSlot().FillWidth(1).Padding(Index > 0 ? 8 : 0, 0, 0, 0)
-		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()
-			[
-				MakeButton(Args._GroupNames[Index], 16, FSimpleDelegate::CreateLambda([this, Index] { Group = Index; }))
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
-			[
-				SNew(SBorder)
-				.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
-				.BorderBackgroundColor_Lambda([IsOpen] { return IsOpen() ? Brass : FLinearColor::Transparent; })
-				.Padding(FMargin(0, 3, 0, 0))
-			]
-		];
-		Cubes.Add(SNew(SVerticalBox).Visibility(ShowWhen(IsOpen)));
-		Lists->AddSlot()[Cubes.Last()];
-	}
-	for (int32 Index = 0; Index < Args._CubeNames.Num(); ++Index)
-	{
-		const TSharedRef<SVerticalBox>& List = Cubes[Args._CubeGroups[Index]];
-		const TAttribute<FText> Name = TAttribute<FText>::CreateLambda([Name = Args._CubeNames[Index], IsDone = Args._IsCubeDone, Index]
-		{
-			return IsDone(Index) ? FText::Format(LOCTEXT("DoneCube", "{0}  (완성)"), Name) : Name;
-		});
-		List->AddSlot().AutoHeight().Padding(0, List->NumSlots() > 0 ? 10 : 0, 0, 0)
-		[
-			MakeButton(Name, 20, FSimpleDelegate::CreateLambda([OnPick = Args._OnPickCube, Index] { OnPick.ExecuteIfBound(Index); }))
-		];
-	}
 	const auto ByScreen = [IsTitle](const FText& Title, const FText& Paused)
 	{
 		return TAttribute<FText>::CreateLambda([=] { return IsTitle() ? Title : Paused; });
@@ -222,7 +284,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 	const TAttribute<bool> IsFullscreen = Args._IsFullscreen;
 
 	return SNew(SBorder)
-		.Visibility_Lambda([this] { return Screen.Get() == EPuzzleScreen::Playing ? EVisibility::Collapsed : EVisibility::Visible; })
+		.Visibility_Lambda([this] { return Screen.Get() == EPuzzleScreen::Title || Screen.Get() == EPuzzleScreen::Paused ? EVisibility::Visible : EVisibility::Collapsed; })
 		.Cursor(EMouseCursor::Default)
 		.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
 		.BorderBackgroundColor_Lambda([IsTitle] { return FLinearColor(0, 0, 0, IsTitle() ? 0.35f : 0.6f); })
@@ -243,14 +305,11 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						OnlyWhen(true, SNew(SVerticalBox)
-							+ SVerticalBox::Slot().AutoHeight()[Tabs]
-							// 묶음을 바꿔도 아래의 버튼이 움직이지 않게 여섯 개만큼 자리를 둔다.
-							+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 0)[SNew(SBox).MinDesiredHeight(362)[Lists]])
+						OnlyWhen(true, MakeButton(LOCTEXT("Start", "시작"), 20, Args._OnShelf))
 					]
 					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("Resume", "계속하기"), 20, Args._OnPlay))]
 					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("Restart", "1단계부터 다시"), 20, Args._OnRestart))]
-					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("OtherCube", "다른 큐브 고르기"), 20, Args._OnTitle))]
+					+ SVerticalBox::Slot().AutoHeight()[OnlyWhen(false, MakeButton(LOCTEXT("OtherCube", "다른 큐브 고르기"), 20, Args._OnShelf))]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						MakeButton(LOCTEXT("Quit", "끝내기"), 20, Args._OnQuit)
