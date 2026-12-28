@@ -9,7 +9,7 @@
 #include "Game/CubeDeviceComponent.h"
 #include "Game/GravityCubeShared.h"
 #include "Game/PuzzleCube.h"
-#include "Game/SeaBody.h"
+#include "Game/CubeBody.h"
 #include "Game/SeaSceneComponent.h"
 #include "Game/TunnelComponent.h"
 #include "Game/WaterStreamComponent.h"

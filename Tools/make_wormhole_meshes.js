@@ -46,3 +46,7 @@ m = make('CaseSuit'); blob(m, [0, 0, 0], [6.4, 7, 7.4], 40); blob(m, [0, 0, 12.6
 m = make('CaseSuitArm'); m.tube(curve([[0, 0, 0, 3], [1, 6, 2, 2.8], [2, 8.6, 8, 2.6]], 6), 20, [1, 0, 0], true); m.ball([2.2, 9, 10], 3.1, 24); finish(m);
 m = make('CaseVisor'); blob(m, [3.6, 0, 13], [6.4, 6.8, 5.8], 44); finish(m);
 m = make('CaseSuitTrim'); { const f = m.v.length; torus(m, [0, 0, 5.8], 5, 1.2, 48, 12); } for (const [y, c] of [[-2, 0], [2, 0]]) blob(m, [6.2, y, 0.6], [0.8, 1.1, 1.1], 16); finish(m);
+
+m = make('CaseIsland'); rock(m, [0, 0, 0], [92, 92, 30], 2, 112, 0.13); finish(m);
+// 큐브의 몸통
+require('./alien_body.js').Wormhole(make);

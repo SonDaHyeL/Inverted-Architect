@@ -11,7 +11,7 @@
 #include "Game/GravityCubeShared.h"
 #include "Game/PuzzleCube.h"
 #include "Game/PuzzleVisuals.h"
-#include "Game/SeaBody.h"
+#include "Game/CubeBody.h"
 #include "Game/SeaSceneComponent.h"
 #include "Game/TunnelComponent.h"
 #include "Game/WarpComponent.h"
@@ -385,6 +385,16 @@ void AGravityCubeManager::UpdateColors()
 		if (Tunnel)
 		{
 			CoreMeshes[Index]->SetVisibility(!Level.IsTunnelCell(CoreCells[Index], ShownPhase));
+		}
+	}
+	if (!TrimLights.IsEmpty())
+	{
+		// 부품을 끼운 면의 등이 번쩍이며 켜진다. 부품이 없는 면은 완성할 때 켜진다.
+		const FCubeTrim& Trim = *GetBody()->Trims.FindByPredicate([](const FCubeTrim& Each) { return Each.Place == ECubeTrim::Lights; });
+		for (const TPair<int32, int32>& Light : TrimLights)
+		{
+			const float On = Light.Value == INDEX_NONE ? GoldAlpha : ShownAssembled[Light.Value] ? 1.f + 3.f * GetFlash(Light.Value) : 0.f;
+			PuzzleVisuals::SetColor(TrimMeshes[Light.Key], Trim.Color * FMath::Lerp(0.045f, 1.f, On));
 		}
 	}
 	if (GetCube().IsStone())

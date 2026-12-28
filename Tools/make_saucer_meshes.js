@@ -83,3 +83,6 @@ m = make('CaseLambDark'); for (const s of [1, -1]) blob(m, [18.1, s * 2.7, 10], 
 m = make('CaseBeam').lathe([[14.5, 0], [38, 100]], 72, 60).map(0, ([x, y, z]) => [z, y, -x]).save();
 m = make('CaseSpot'); torus(m, [0, 0, G + 1], 30, 0.7, 112, 10); finish(m);
 m = make('CaseEmitter'); blob(m, [0, 0, -40], [14.5, 14.5, 2.4], 48); finish(m);
+
+// 큐브의 몸통
+require('./alien_body.js').Saucer(make);

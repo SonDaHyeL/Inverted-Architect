@@ -61,3 +61,6 @@ m = make('CasePadLamps'); m.lathe([[67.4, -80.8], [67, -79.4], [65, -78.8], [63,
 m = make('CaseFlame'); smooth(m, [[0, -46], [5, -38], [13, -25], [18.5, -12], [18, -2], [14, 3], [0, 4]], 64, 8, 80); finish(m);
 m = make('CaseFlameCore'); smooth(m, [[0, -24], [9, -20.5], [16.5, -14], [20.4, -6], [18.6, 1], [14, 4], [0, 5]], 64, 8, 80); finish(m);
 m = make('CasePuff'); for (const [x, y, z, r] of [[0, 0, 0, 12], [9, 3, -2, 8], [-8, 5, -1, 8.6], [1, -9, -2, 8], [-1, 2, 8, 8]]) m.ball([x, y, z], r, 44); finish(m);
+
+// 큐브의 몸통
+require('./alien_body.js').Rocket(make);

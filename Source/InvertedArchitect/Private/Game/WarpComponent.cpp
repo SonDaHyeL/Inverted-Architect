@@ -10,6 +10,7 @@ namespace
 	constexpr float GlareSeconds = 0.7f;
 	constexpr float DimSpeed = 6.f;
 	constexpr float ClosedBrightness = 0.18f;
+	constexpr double PadLift = 1.8;		// 받침이 몸통의 장식을 덮는 높이
 	constexpr double SpinSpeed = 55.0;		// 초당 도는 각도
 	constexpr double GlareSpin = 420.0;		// 부품이 지나갈 때 더해지는 빠르기
 
@@ -48,7 +49,7 @@ void UWarpComponent::Build(const FPuzzleLevel& Level, double NewCellSize)
 					Out = FVector(PuzzleDirToVector(Dir));
 				}
 			}
-			Mouth.Root = PuzzleVisuals::AddPivot(this, FTransform(FRotationMatrix::MakeFromZ(Out).ToQuat(), (FVector(Cell) - (FVector(Level.GridSize) - 1.0) * 0.5) * CellSize));
+			Mouth.Root = PuzzleVisuals::AddPivot(this, FTransform(FRotationMatrix::MakeFromZ(Out).ToQuat(), (FVector(Cell) - (FVector(Level.GridSize) - 1.0) * 0.5) * CellSize + Out * PadLift));
 			PuzzleVisuals::AddMesh(PadMesh, Mouth.Root, Unit, SurfaceMaterial, PadColor, PadFinish);
 			Mouth.Swirl = PuzzleVisuals::AddMesh(SwirlMesh, Mouth.Root, Unit, SurfaceMaterial, GlowColor, GlowFinish);
 			for (int32 Index = 0; Index < 2; ++Index)

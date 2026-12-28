@@ -7,7 +7,7 @@
 #include "Game/CubeDeviceComponent.h"
 #include "Game/GravityCubeShared.h"
 #include "Game/PuzzleCube.h"
-#include "Game/SeaBody.h"
+#include "Game/CubeBody.h"
 #include "Game/SeaSceneComponent.h"
 #include "Game/TunnelComponent.h"
 #include "Game/WarpComponent.h"
@@ -111,13 +111,13 @@ AGravityCubeManager::AGravityCubeManager()
 	MetalMaterial = MetalFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> StoneFinder(TEXT("/Game/Materials/M_Stone.M_Stone"));
 	StoneMaterial = StoneFinder.Object;
-	for (const TCHAR* Name : SeaBody::GetMeshNames())
+	for (const TCHAR* Name : CubeBody::GetMeshNames())
 	{
-		SeaMeshes.Add(Name, ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Meshes/%s.%s"), Name, Name)).Object);
+		BodyMeshes.Add(Name, ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Meshes/%s.%s"), Name, Name)).Object);
 	}
-	for (const TCHAR* Name : SeaBody::GetMaterialNames())
+	for (const TCHAR* Name : CubeBody::GetMaterialNames())
 	{
-		SeaMaterials.Add(Name, ConstructorHelpers::FObjectFinder<UMaterialInterface>(*FString::Printf(TEXT("/Game/Materials/%s.%s"), Name, Name)).Object);
+		BodyMaterials.Add(Name, ConstructorHelpers::FObjectFinder<UMaterialInterface>(*FString::Printf(TEXT("/Game/Materials/%s.%s"), Name, Name)).Object);
 	}
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> UrchinFinder(TEXT("/Game/Meshes/SM_Urchin.SM_Urchin"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HatchBaseFinder(TEXT("/Game/Meshes/SM_SeaHatchBase.SM_SeaHatchBase"));

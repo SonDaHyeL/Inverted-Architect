@@ -13,7 +13,7 @@ class USeaSceneComponent;
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
 struct FPuzzleCube;
-struct FSeaBody;
+struct FCubeBody;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USoundBase;
@@ -278,7 +278,9 @@ private:
 	/** 몸통과 돌기의 재질. 큐브의 묶음에 맞춘다. */
 	UMaterialInterface* GetCoreMaterial() const;
 	/** 바다 묶음의 큐브가 아니면 null. */
-	const FSeaBody* GetSeaBody() const;
+	const FCubeBody* GetBody() const;
+	/** 몸통의 장식을 붙인다. Faces는 부품 Id별로 구멍이 난 면이다. */
+	void AddTrims(const TMap<FName, EPuzzleDir>& Faces);
 	/** 구멍이나 겉면의 칸에서 바깥을 보는 방향. */
 	FVector GetSurfaceOut(const FIntVector& Cell) const;
 	/** 해치는 한 수마다 뒤집힌다. */
@@ -467,6 +469,11 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> CoreMeshes;
+	/** 몸통에 붙은 장식. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> TrimMeshes;
+	/** 면마다 켜지는 장식. TrimMeshes의 순번과 그 면에 끼우는 부품의 순번이다. */
+	TArray<TPair<int32, int32>> TrimLights;
 	/** CoreMeshes와 같은 순서. */
 	TArray<FLinearColor> CoreColors;
 	TArray<FIntVector> CoreCells;
@@ -590,12 +597,12 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> StoneMaterial;
 
-	/** 바다 묶음의 몸통에 쓰는 모델과 재질. */
+	/** CubeBody의 몸통에 쓰는 모델과 재질. */
 	UPROPERTY()
-	TMap<FName, TObjectPtr<UStaticMesh>> SeaMeshes;
+	TMap<FName, TObjectPtr<UStaticMesh>> BodyMeshes;
 
 	UPROPERTY()
-	TMap<FName, TObjectPtr<UMaterialInterface>> SeaMaterials;
+	TMap<FName, TObjectPtr<UMaterialInterface>> BodyMaterials;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> UrchinMesh;

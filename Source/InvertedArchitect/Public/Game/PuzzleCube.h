@@ -29,6 +29,19 @@ enum class ESeaStyle : uint8
 
 inline constexpr ESeaStyle AllSeaStyles[] = {ESeaStyle::Reef, ESeaStyle::Pearl, ESeaStyle::Wreck, ESeaStyle::Submarine, ESeaStyle::Temple, ESeaStyle::Whale};
 
+/** 외계 묶음의 큐브마다 다른 몸통의 모습. CubeBody가 쓴다. */
+enum class EAlienStyle : uint8
+{
+	Rocket,	// 둥근 창과 환기구가 달린 선체
+	Saucer,	// 미스터리 서클이 빛나는 진줏빛 금속
+	Rover,	// 주황 줄눈에 바퀴와 사다리를 매단 짐칸
+	Robot,	// 단추와 계기, 톱니바퀴가 달린 장난감
+	Station,	// 태양 전지판과 철골을 두른 모듈
+	Wormhole	// 별자리를 금으로 새긴 별하늘 돌
+};
+
+inline constexpr EAlienStyle AllAlienStyles[] = {EAlienStyle::Rocket, EAlienStyle::Saucer, EAlienStyle::Rover, EAlienStyle::Robot, EAlienStyle::Station, EAlienStyle::Wormhole};
+
 /** 공방에서 고를 수 있는 큐브 하나. 새 큐브는 GetPuzzleCubes에 한 줄을 더해 만든다. */
 struct FPuzzleCube
 {
@@ -45,6 +58,7 @@ struct FPuzzleCube
 	FLinearColor ClearedColor;
 	EPuzzleTheme Theme = EPuzzleTheme::Workshop;
 	ESeaStyle Sea = ESeaStyle::Reef;
+	EAlienStyle Alien = EAlienStyle::Rocket;
 
 	bool IsStone() const { return Theme == EPuzzleTheme::Nature || Theme == EPuzzleTheme::Sea; }
 };

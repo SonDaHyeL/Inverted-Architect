@@ -45,3 +45,6 @@ m = make('CaseBase').lathe([[0, -52], [79, -52], [82, -49], [82, -42], [80, -38.
 const cushion = (m, at, deg, k = 1) => { const f = m.v.length; surface(m, (u, v) => { const x = 2 * u - 1, y = 2 * v - 1, e = Math.pow((1 - x * x) * (1 - y * y), 0.42), pinch = 1 - 0.1 * (1 - x * x) * Math.abs(y) - 0; return [21 * k * x * (1 - 0.1 * (1 - y * y)), 19 * k * y * (1 - 0.1 * (1 - x * x)), 7.4 * k * e]; }, 36, 36, [0, 0, 1]); surface(m, (u, v) => { const x = 2 * u - 1, y = 2 * v - 1, e = Math.pow((1 - x * x) * (1 - y * y), 0.42); return [21 * k * x * (1 - 0.1 * (1 - y * y)), 19 * k * y * (1 - 0.1 * (1 - x * x)), -5 * k * e]; }, 36, 36, [0, 0, -1]); const [c, s] = polar(1, deg); return m.map(f, ([x, y, z]) => [at[0] + x * c - y * s, at[1] + x * s + y * c, at[2] + z]); };
 m = make('CaseCushion'); cushion(m, [4, 58, -31.6], 24); finish(m);
 m = make('CaseCushion2'); cushion(m, [-16, -56, -31.6], -18, 1.02); finish(m);
+
+// 큐브의 몸통
+require('./alien_body.js').Robot(make);

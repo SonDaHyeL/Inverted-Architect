@@ -2,7 +2,9 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Game/PuzzleVisuals.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -22,6 +24,25 @@ namespace
 		{TEXT("SM_Wormhole_CaseRockA"), {8, 82, 60}, 1.0}, {TEXT("SM_Wormhole_CaseRockB"), {-8, 56, 88}, 0.6},
 		{TEXT("SM_Wormhole_CaseRockB"), {18, 96, -34}, 1.05}, {TEXT("SM_Wormhole_CaseRockA"), {4, -104, 34}, 0.7}};
 
+	constexpr double DomeStart = 40.0;		// 고리 안의 소용돌이에서 퍼져 나온다.
+	constexpr double DomeRadius = 800.0;	// 물러난 카메라까지 감싼다.
+	constexpr double IslandDepth = 120.0;
+	constexpr int32 NumBeltRocks = 18;
+	constexpr int32 NumStreaks = 36;
+	constexpr double StreakSpan = 1100.0;	// 빛줄기가 지나는 길이
+	constexpr double StreakSpeed = 1500.0;
+
+	struct FPlanetPlace
+	{
+		FVector Location;
+		double Size;
+		FLinearColor Color;
+		double Spin;
+	};
+	const FPlanetPlace PlanetPlaces[] = {
+		{{-330, -300, -40}, 150.0, {0.1f, 0.34f, 0.5f}, 2.0}, {{-260, 330, -120}, 62.0, {0.62f, 0.2f, 0.3f}, -5.0}, {{-420, -120, 260}, 44.0, {0.5f, 0.42f, 0.7f}, 6.0}};
+	const FLinearColor StreakColor(0.75f, 0.45f, 1.6f);
+	const FLinearColor BeltColor(0.17f, 0.13f, 0.24f);
 	const FLinearColor StoneColor(0.045f, 0.04f, 0.16f);
 	const FLinearColor GoldColor(0.75f, 0.45f, 0.1f);
 	const FLinearColor LampColor(0.05f, 0.75f, 0.38f);
@@ -42,6 +63,12 @@ namespace
 	const FPuzzleFinish VisorFinish{0.4f, 0.08f, 0.f};
 	const FPuzzleFinish GlowFinish{0.f, 0.3f, 1.2f};
 	const FPuzzleFinish DiscFinish{0.f, 0.5f, 0.9f};
+
+	/** 늘 같은 자리에서 나오는 0~1의 어지러운 값. */
+	double Scatter(int32 Index, double Seed)
+	{
+		return FMath::Frac(FMath::Abs(FMath::Sin((Index + 1) * Seed) * 43758.5453));
+	}
 }
 
 UWormholeCaseComponent::UWormholeCaseComponent()
@@ -49,6 +76,14 @@ UWormholeCaseComponent::UWormholeCaseComponent()
 	LoadMeshes({TEXT("SM_Wormhole_CaseRing"), TEXT("SM_Wormhole_CaseGold"), TEXT("SM_Wormhole_CaseLamps"), TEXT("SM_Wormhole_CaseClamps"), TEXT("SM_Wormhole_CaseTrim"), TEXT("SM_Wormhole_CaseBase"),
 		TEXT("SM_Wormhole_CaseSwirl"), TEXT("SM_Wormhole_CaseDisc"), TEXT("SM_Wormhole_CaseRibbon"), TEXT("SM_Wormhole_CaseRockA"), TEXT("SM_Wormhole_CaseRockB"), TEXT("SM_Wormhole_CasePlanet"),
 		TEXT("SM_Wormhole_CasePlanetRing"), TEXT("SM_Wormhole_CaseSuit"), TEXT("SM_Wormhole_CaseSuitArm"), TEXT("SM_Wormhole_CaseVisor"), TEXT("SM_Wormhole_CaseSuitTrim")});
+	for (const TCHAR* Name : {TEXT("SM_Whale_SeaDome"), TEXT("SM_Ball"), TEXT("SM_Wormhole_CaseIsland"), TEXT("SM_Wormhole_CaseRockA"), TEXT("SM_Wormhole_CaseRockB"), TEXT("SM_Wormhole_CasePlanetRing"), TEXT("SM_Wormhole_CasePlanet")})
+	{
+		SkyMeshes.Add(Name, ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Meshes/%s.%s"), Name, Name)).Object);
+	}
+	for (const TCHAR* Name : {TEXT("M_Galaxy"), TEXT("M_Surface"), TEXT("M_Stone"), TEXT("M_Glow")})
+	{
+		SkyMaterials.Add(Name, ConstructorHelpers::FObjectFinder<UMaterialInterface>(*FString::Printf(TEXT("/Game/Materials/%s.%s"), Name, Name)).Object);
+	}
 }
 
 void UWormholeCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double FaceDistance)
@@ -92,7 +127,99 @@ void UWormholeCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double 
 	}
 	SwirlLight = PuzzleVisuals::AddLight(Still, FVector(34, 0, 0), FLinearColor(0.62f, 0.3f, 1.f), 110.f);
 	CubeLight = PuzzleVisuals::AddLight(Still, FVector(90, 40, 50), FLinearColor(1.f, 0.92f, 0.85f), 130.f);	// 공방이 어두워져도 큐브의 앞면이 보이게 한다.
+	BuildGalaxy();
 	Animate(0, 0, 0);
+}
+
+void UWormholeCaseComponent::BuildGalaxy()
+{
+	const auto AddThing = [this](const TCHAR* Mesh, const TCHAR* Material, USceneComponent* Parent, const FLinearColor& Color, const FPuzzleFinish& Finish)
+	{
+		UStaticMeshComponent* Made = PuzzleVisuals::AddMesh(SkyMeshes[Mesh], Parent, FTransform::Identity, SkyMaterials[Material], Color, Finish);
+		Made->SetCastShadow(false);
+		return Made;
+	};
+	Dome = AddThing(TEXT("SM_Whale_SeaDome"), TEXT("M_Galaxy"), Still, FLinearColor::White, {});
+	Island = AddThing(TEXT("SM_Wormhole_CaseIsland"), TEXT("M_Stone"), Still, BeltColor, SoftFinish);
+	for (const FPlanetPlace& Place : PlanetPlaces)
+	{
+		Drifters.Add(AddPivot(Place.Location, FRotator(18, 0, 14), Still));
+		AddThing(TEXT("SM_Ball"), TEXT("M_Stone"), Drifters.Last(), Place.Color, SoftFinish)->SetRelativeScale3D(FVector(Place.Size / 100.0));
+	}
+	// 가장 큰 행성에는 고리를 두른다. 작은 행성의 고리를 같은 비율로 키워 쓴다.
+	const double RingScale = PlanetPlaces[0].Size / SkyMeshes[TEXT("SM_Wormhole_CasePlanet")]->GetBoundingBox().GetSize().X;
+	AddThing(TEXT("SM_Wormhole_CasePlanetRing"), TEXT("M_Surface"), Drifters[0], FLinearColor(0.42f, 0.34f, 0.6f), SoftFinish)->SetRelativeScale3D(FVector(RingScale));
+	for (int32 Index = 0; Index < NumBeltRocks; ++Index)
+	{
+		Drifters.Add(AddPivot(FVector::ZeroVector, FRotator::ZeroRotator, Still));
+		const TCHAR* Mesh = Index % 2 ? TEXT("SM_Wormhole_CaseRockA") : TEXT("SM_Wormhole_CaseRockB");
+		const double Size = 9.0 + 20.0 * FMath::Pow(Scatter(Index, 12.9898), 2.0);
+		AddThing(Mesh, TEXT("M_Stone"), Drifters.Last(), BeltColor, SoftFinish)->SetRelativeScale3D(FVector(Size / SkyMeshes[Mesh]->GetBoundingBox().GetSize().X));
+	}
+	for (int32 Index = 0; Index < NumStreaks; ++Index)
+	{
+		Streaks.Add(AddThing(TEXT("SM_Ball"), TEXT("M_Glow"), Still, StreakColor, {}));
+		Streaks.Last()->SetRelativeScale3D(FVector(1.5 + 1.2 * Scatter(Index, 3.7), 0.014, 0.014));
+	}
+	// 은하 쪽에서 드는 분홍빛과 반대쪽의 푸른빛
+	const TTuple<FVector, FLinearColor> Places[] = {{FVector(120, 260, 230), FLinearColor(1.f, 0.62f, 0.82f)}, {FVector(230, -300, 40), FLinearColor(0.42f, 0.55f, 1.f)}};
+	for (const TTuple<FVector, FLinearColor>& Place : Places)
+	{
+		SkyLights.Add(PuzzleVisuals::AddLight(Still, Place.Get<0>(), Place.Get<1>(), 1100.f));
+		SkyLights.Last()->SetSpecularScale(0.35f);
+	}
+}
+
+double UWormholeCaseComponent::GetRoomDim(double Open) const
+{
+	return 0.88 * Grow(Open, 0.1, 0.5);
+}
+
+double UWormholeCaseComponent::GetRoomAway(double Open) const
+{
+	return FMath::Clamp((Open - 0.2) / 0.5, 0.0, 1.0);
+}
+
+void UWormholeCaseComponent::AnimateGalaxy(double DeltaSeconds, double Open)
+{
+	Travelled = Open > 0 ? Travelled + DeltaSeconds : 0;
+	const double Swallow = IsExhibit() ? 0.0 : Grow(Open, 0.15, 0.6);
+	const double Arrive = IsExhibit() ? 0.0 : Grow(Open, 0.45, 0.55);
+	Dome->SetVisibility(Swallow > 0);
+	Dome->SetRelativeScale3D(FVector(FMath::Lerp(DomeStart, DomeRadius, FMath::Pow(Swallow, 3.0)) / 100.0));
+	// 바위섬은 탁자가 사라진 자리로 떠오른다.
+	Island->SetVisibility(Arrive > 0);
+	Island->SetRelativeLocation(FVector(0, 0, -IslandDepth - 260.0 * (1.0 - Arrive)));
+	Island->SetRelativeScale3D(FVector(0.2));	// 외장은 다섯 배로 저장한다.
+	for (int32 Index = 0; Index < Drifters.Num(); ++Index)
+	{
+		USceneComponent* Drifter = Drifters[Index];
+		Drifter->SetVisibility(Arrive > 0, true);
+		SetSize(Drifter, Arrive);
+		if (Index < UE_ARRAY_COUNT(PlanetPlaces))
+		{
+			Drifter->SetRelativeRotation(FRotator(18, 0, 14).Quaternion() * FRotator(0, PlanetPlaces[Index].Spin * Travelled, 0).Quaternion());
+			continue;
+		}
+		// 바위들은 기울어진 띠를 이루어 고리의 뒤로 돈다. 앞을 지날 때는 낮게 돌아 큐브를 가리지 않는다.
+		const double Turn = Travelled * 0.05 + UE_DOUBLE_TWO_PI * (Index + 0.6 * Scatter(Index, 78.233)) / NumBeltRocks;
+		const double Radius = 215.0 + 70.0 * Scatter(Index, 39.42);
+		Drifter->SetRelativeLocation(FVector(Radius * FMath::Cos(Turn), Radius * 1.25 * FMath::Sin(Turn), -Radius * 0.42 * FMath::Cos(Turn) - 20.0 + 40.0 * (Scatter(Index, 5.31) - 0.5)));
+		Drifter->SetRelativeRotation(FRotator(Travelled * (6.0 + Index % 5), Travelled * 9.0 + Index * 50.0, 0));
+	}
+	// 건너가는 동안 빛줄기가 고리 안에서 카메라 쪽으로 쏟아진다.
+	const double Rush = IsExhibit() || Open >= 1.0 ? 0.0 : FMath::Sin(UE_DOUBLE_PI * FMath::Clamp((Open - 0.12) / 0.76, 0.0, 1.0));
+	for (int32 Index = 0; Index < Streaks.Num(); ++Index)
+	{
+		const double Along = FMath::Frac(Scatter(Index, 12.9898) + Travelled * StreakSpeed / StreakSpan);
+		const double Angle = UE_DOUBLE_TWO_PI * Scatter(Index, 78.233);
+		const double Radius = 58.0 + (70.0 + 190.0 * Scatter(Index, 39.42)) * Along;
+		Streaks[Index]->SetVisibility(Rush > 0.01);
+		Streaks[Index]->SetRelativeLocation(FVector(-420.0 + StreakSpan * Along, Radius * FMath::Cos(Angle), Radius * FMath::Sin(Angle)));
+		PuzzleVisuals::SetColor(Streaks[Index], StreakColor * static_cast<float>(Rush * FMath::Sin(UE_DOUBLE_PI * Along)));
+	}
+	SkyLights[0]->SetIntensity(static_cast<float>(6500.0 * Arrive));
+	SkyLights[1]->SetIntensity(static_cast<float>(4200.0 * Arrive));
 }
 
 void UWormholeCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
@@ -130,4 +257,5 @@ void UWormholeCaseComponent::Animate(double DeltaSeconds, double Beat, double Op
 	DiverArm->SetRelativeRotation(FRotator(0, 0, Open * 22.0 * FMath::SmoothStep(0.0, 0.5, Bar) * (1.0 - FMath::SmoothStep(4.5, 5.0, Bar)) * FMath::Sin(Beat * UE_DOUBLE_TWO_PI)));
 	SwirlLight->SetIntensity(static_cast<float>(Gate) * (45.f + 15.f * Pulse));
 	CubeLight->SetIntensity(static_cast<float>(40.0 * Gate));
+	AnimateGalaxy(DeltaSeconds, Open);
 }

@@ -120,6 +120,7 @@ void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
 			}
 		};
 		HideAll(CoreMeshes);
+		HideAll(TrimMeshes);
 		HideAll(PartMeshes);
 		HideAll(SlotRoots);
 		HideAll(SlotCovers);

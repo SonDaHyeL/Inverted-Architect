@@ -10,7 +10,7 @@
 #include "Game/GravityCubeShared.h"
 #include "Game/PuzzleCube.h"
 #include "Game/PuzzleVisuals.h"
-#include "Game/SeaBody.h"
+#include "Game/CubeBody.h"
 #include "Game/SeaSceneComponent.h"
 #include "Game/TunnelComponent.h"
 #include "Game/WarpComponent.h"
@@ -31,7 +31,6 @@ namespace
 	const FLinearColor HatchColor(0.5f, 0.24f, 0.07f);
 	const FLinearColor MarbleMossColor(0.02f, 0.21f, 0.11f);	// 해저 신전의 대리석에 번지는 이끼
 	const FLinearColor NacreColor(0.66f, 0.42f, 0.46f);	// 진주조개의 돌에 드러나는 자개
-	const FLinearColor SpaceBumpColor(0.075f, 0.06f, 0.2f);	// 밝은 몸통 위에서 도드라지는 남보라
 	const FPuzzleFinish NormalFinish{0.9f, 0.3f, 0.12f};
 	const FPuzzleFinish BiasedFinish{0.7f, 0.22f, 0.25f};
 	const FPuzzleFinish LightFinish{0.f, 0.35f, 2.2f};	// 혜성처럼 빛으로 된 부품
@@ -40,7 +39,7 @@ namespace
 	const FPuzzleFinish StoneFinish{0.f, 0.85f, 0.03f};
 	const FPuzzleFinish UrchinFinish{0.f, 0.35f, 0.02f};
 	const FPuzzleFinish LampFinish{0.f, 0.3f, 2.2f};
-	constexpr double TrimScale = 0.2;		// 쇠붙이는 다섯 배로 저장한다.
+	constexpr double TrimScale = 0.2;		// 몸통의 장식은 다섯 배로 저장한다.
 	const FPuzzleFinish BumpFinish{0.85f, 0.38f, 0.02f};
 	const FPuzzleFinish StepFinish{0.85f, 0.38f, 0.12f};
 	const FPuzzleFinish GateFinish{0.6f, 0.35f, 0.35f};
@@ -99,8 +98,8 @@ void AGravityCubeManager::BeginPlay()
 		const bool bStep = !Bump.RaisedBy.IsNone();
 		const FVector Location = CellToLocal(FVector(Bump.Cell));
 		const FVector Out = GetSurfaceOut(Bump.Cell);
-		const FSeaBody* Body = GetSeaBody();
-		const FLinearColor PlainColor = Body ? Body->BlockColor : Cube.IsStone() ? StoneBumpColor : Cube.Theme == EPuzzleTheme::Space ? SpaceBumpColor : BumpColor;
+		const FCubeBody* Body = GetBody();
+		const FLinearColor PlainColor = Body ? Body->BlockColor : Cube.IsStone() ? StoneBumpColor : BumpColor;
 		const FLinearColor Color = Key ? GravityColor(Key->Gravity) : PlainColor;
 		HatchBases.Add(nullptr);
 		HatchLamps.Add(nullptr);
@@ -129,7 +128,7 @@ void AGravityCubeManager::BeginPlay()
 		{
 			const FQuat Facing = Body && Body->bMarble ? FPuzzleOrientation::Align(FVector::UpVector, Out) : FQuat::Identity;
 			const FTransform Transform(Facing, Location, FVector(CellSize * 0.9 / 100));
-			BumpMeshes.Add(PuzzleVisuals::AddMesh(Body ? SeaMeshes[Body->BlockMesh].Get() : BlockMesh.Get(), CubeRoot, Transform, GetCoreMaterial(), bStep ? FMath::Lerp(PlainColor, Color, 0.45f) : Color, bStep ? StepFinish : Body ? Body->Finish : Cube.IsStone() ? StoneFinish : BumpFinish));
+			BumpMeshes.Add(PuzzleVisuals::AddMesh(Body ? BodyMeshes[Body->BlockMesh].Get() : BlockMesh.Get(), CubeRoot, Transform, Body && Body->BlockMaterial ? BodyMaterials[Body->BlockMaterial].Get() : GetCoreMaterial(), bStep ? FMath::Lerp(PlainColor, Color, 0.45f) : Color, bStep ? StepFinish : Body ? Body->BlockMaterial ? StoneFinish : Body->Finish : Cube.IsStone() ? StoneFinish : BumpFinish));
 			if (Body && Body->bMarble)
 			{
 				CastChecked<UMaterialInstanceDynamic>(BumpMeshes.Last()->GetMaterial(0))->SetScalarParameterValue(TEXT("Vein"), 1);
@@ -160,10 +159,6 @@ void AGravityCubeManager::BeginPlay()
 		SeaScene->SetupAttachment(CubeRoot);
 		SeaScene->RegisterComponent();
 		SeaScene->Build(Cube.Sea, Level, CellSize, Blocks);
-		for (const FSeaTrim& Trim : GetSeaBody()->Trims)
-		{
-			PuzzleVisuals::AddMesh(SeaMeshes[Trim.Mesh], CubeRoot, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(TrimScale)), SurfaceMaterial, Trim.Color, Trim.Finish);
-		}
 	}
 	if (!Level.Springs.IsEmpty())
 	{
@@ -224,6 +219,7 @@ void AGravityCubeManager::BeginPlay()
 			}
 		}
 	}
+	AddTrims(Faces);
 	Case->Build(Faces, (Level.GridSize.X - 2) * CellSize * 0.5);
 	for (const TPair<FName, EPuzzleDir>& Face : Faces)
 	{
@@ -365,13 +361,46 @@ void AGravityCubeManager::AddTrail(int32 PartIndex)
 
 UMaterialInterface* AGravityCubeManager::GetCoreMaterial() const
 {
-	const FSeaBody* Body = GetSeaBody();
-	return Body ? SeaMaterials[Body->Material].Get() : GetCube().IsStone() ? StoneMaterial.Get() : MetalMaterial.Get();
+	const FCubeBody* Body = GetBody();
+	return Body ? BodyMaterials[Body->Material].Get() : GetCube().IsStone() ? StoneMaterial.Get() : MetalMaterial.Get();
 }
 
-const FSeaBody* AGravityCubeManager::GetSeaBody() const
+const FCubeBody* AGravityCubeManager::GetBody() const
 {
-	return GetCube().Theme == EPuzzleTheme::Sea ? &SeaBody::Get(GetCube().Sea) : nullptr;
+	return CubeBody::Find(GetCube());
+}
+
+void AGravityCubeManager::AddTrims(const TMap<FName, EPuzzleDir>& Faces)
+{
+	const FCubeBody* Body = GetBody();
+	if (!Body)
+	{
+		return;
+	}
+	const FPuzzleLevel& Level = Session.GetLevel();
+	const auto Add = [&](const FCubeTrim& Trim, const FTransform& Transform)
+	{
+		TrimMeshes.Add(PuzzleVisuals::AddMesh(BodyMeshes[Trim.Mesh], CubeRoot, Transform, SurfaceMaterial, Trim.Color, Trim.Finish));
+	};
+	for (const FCubeTrim& Trim : Body->Trims)
+	{
+		if (Trim.Place == ECubeTrim::Whole)
+		{
+			Add(Trim, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(TrimScale)));
+			continue;
+		}
+		for (const EPuzzleDir Dir : AllPuzzleDirs)
+		{
+			const FVector Out = DirVector(Dir);
+			Add(Trim, FTransform(FRotationMatrix::MakeFromZ(Out).ToQuat(), Out * (Level.GridSize.X - 2) * CellSize * 0.5, FVector(TrimScale)));
+			if (Trim.Place == ECubeTrim::Lights)
+			{
+				const FName* Key = Faces.FindKey(Dir);
+				TrimLights.Emplace(TrimMeshes.Num() - 1, Key ? Level.Parts.IndexOfByPredicate([Key](const FPuzzlePart& Part) { return Part.Id == *Key; }) : INDEX_NONE);
+				TrimMeshes.Last()->SetCastShadow(false);
+			}
+		}
+	}
 }
 
 FVector AGravityCubeManager::GetSurfaceOut(const FIntVector& Cell) const
@@ -427,9 +456,9 @@ UStaticMesh* AGravityCubeManager::GetPartMesh(const FPuzzlePart& Part) const
 
 UStaticMeshComponent* AGravityCubeManager::AddCoreBlock(const FIntVector& Cell)
 {
-	const FSeaBody* Body = GetSeaBody();
-	const FTransform Transform(Body ? SeaBody::GetFacing(GetCube().Sea, Cell) : FQuat::Identity, CellToLocal(FVector(Cell)), FVector(CellSize * 0.995 / 100));
-	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(Body ? SeaMeshes[Body->CoreMesh].Get() : CoreMesh.Get(), CubeRoot, Transform, GetCoreMaterial(), Body ? SeaBody::GetColor(GetCube(), Cell) : GetCube().Color, Body ? Body->Finish : GetCube().IsStone() ? StoneFinish : CoreFinish);
+	const FCubeBody* Body = GetBody();
+	const FTransform Transform(Body ? CubeBody::GetFacing(GetCube(), Cell) : FQuat::Identity, CellToLocal(FVector(Cell)), FVector(CellSize * 0.995 / 100));
+	UStaticMeshComponent* Block = PuzzleVisuals::AddMesh(Body ? BodyMeshes[Body->CoreMesh].Get() : CoreMesh.Get(), CubeRoot, Transform, GetCoreMaterial(), CubeBody::GetColor(GetCube(), Cell), Body ? Body->Finish : GetCube().IsStone() ? StoneFinish : CoreFinish);
 	// 솔질 결이나 돌의 무늬가 옆 칸으로 이어지게 한다.
 	CastChecked<UMaterialInstanceDynamic>(Block->GetMaterial(0))->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Cell.X, Cell.Y, Cell.Z));
 	if (Body && Body->bNacre)
@@ -461,7 +490,7 @@ void AGravityCubeManager::BuildCore()
 					// 칸 사이의 틈이 겉면의 칸 수를 보여준다.
 					CoreMeshes.Add(AddCoreBlock(Cell));
 					CoreCells.Add(Cell);
-					CoreColors.Add(GetSeaBody() ? SeaBody::GetColor(GetCube(), Cell) : GetCube().Color);
+					CoreColors.Add(CubeBody::GetColor(GetCube(), Cell));
 				}
 			}
 		}
