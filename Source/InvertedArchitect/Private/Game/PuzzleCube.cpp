@@ -20,8 +20,12 @@
 #include "Game/PearlClamComponent.h"
 #include "Game/PondCaseComponent.h"
 #include "Game/PondComponent.h"
+#include "Game/RobotCaseComponent.h"
+#include "Game/RobotComponent.h"
 #include "Game/RocketCaseComponent.h"
 #include "Game/RocketComponent.h"
+#include "Game/RoverCaseComponent.h"
+#include "Game/RoverComponent.h"
 #include "Game/SaucerCaseComponent.h"
 #include "Game/SaucerComponent.h"
 #include "Game/SeasonsCaseComponent.h"
@@ -32,6 +36,8 @@
 #include "Game/ShipwreckComponent.h"
 #include "Game/SteamTrainCaseComponent.h"
 #include "Game/SteamTrainComponent.h"
+#include "Game/StationCaseComponent.h"
+#include "Game/StationComponent.h"
 #include "Game/SubmarineCaseComponent.h"
 #include "Game/SubmarineComponent.h"
 #include "Game/WaterfallIslandCaseComponent.h"
@@ -40,6 +46,8 @@
 #include "Game/WatermillComponent.h"
 #include "Game/WhaleCaseComponent.h"
 #include "Game/WhaleComponent.h"
+#include "Game/WormholeCaseComponent.h"
+#include "Game/WormholeComponent.h"
 
 #define LOCTEXT_NAMESPACE "PuzzleCube"
 
@@ -269,6 +277,51 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("SaucerGoal4", "마지막으로 빛을 내는 렌즈를 끼우세요. 파란 블록이 받침이 됩니다")
 			},
 			FLinearColor(0.42f, 0.36f, 0.62f), FLinearColor(0.58f, 0.5f, 0.84f), EPuzzleTheme::Space	// 연보라 금속
+		},
+		{
+			TEXT("Rover"), LOCTEXT("Rover", "탐사차"), FPuzzleLevel::MakeRover(),
+			URoverComponent::StaticClass(), URoverCaseComponent::StaticClass(),
+			{
+				LOCTEXT("RoverGoal1", "초록빛 웜홀 둘은 서로 이어져 있습니다. 파란 드릴을 한쪽으로 떨어뜨리면 다른 쪽에서 나와 계속 떨어집니다"),
+				LOCTEXT("RoverGoal2", "노란 부품도 웜홀을 지나갑니다. 나오는 자리를 먼저 보고 큐브를 돌리세요. 한 번 돌릴 때 한 번만 지날 수 있습니다"),
+				LOCTEXT("RoverGoal3", "보라색 수정은 아직 끼울 수 없습니다. 파란 깃발을 먼저 끼우면 차단기가 내려갑니다"),
+				LOCTEXT("RoverGoal4", "노란 접시를 끼우면 점선 자리에 디딤돌이 솟습니다. 붉은 전조등은 그 디딤돌에 걸어 끼우세요")
+			},
+			FLinearColor(0.46f, 0.34f, 0.5f), FLinearColor(0.64f, 0.5f, 0.72f), EPuzzleTheme::Space	// 따뜻한 연보라 금속
+		},
+		{
+			TEXT("Robot"), LOCTEXT("Robot", "로봇"), FPuzzleLevel::MakeRobot(),
+			URobotComponent::StaticClass(), URobotCaseComponent::StaticClass(),
+			{
+				LOCTEXT("RobotGoal1", "이번에는 통로와 웜홀이 함께 있습니다. 노란 손을 둘 다 지나게 해서 끼우세요"),
+				LOCTEXT("RobotGoal2", "통로의 한쪽 입구가 닫혀 있습니다. 파란 렌치를 먼저 끼우면 보라색 안테나가 지나갈 길이 열립니다"),
+				LOCTEXT("RobotGoal3", "심장의 구멍은 바깥이 막혀 있습니다. 반대편 입구로 들어가 통로 안쪽에서 끼우세요"),
+				LOCTEXT("RobotGoal4", "태엽을 끼울 차례입니다. 노란 블록과 파란 태엽이 서로를 받쳐 줍니다"),
+				LOCTEXT("RobotGoal5", "마지막으로 눈을 켜 주세요. 파란 블록도 웜홀을 지나갈 수 있습니다")
+			},
+			FLinearColor(0.5f, 0.34f, 0.48f), FLinearColor(0.72f, 0.52f, 0.68f), EPuzzleTheme::Space	// 분홍빛이 도는 연보라 금속
+		},
+		{
+			TEXT("Station"), LOCTEXT("Station", "우주 정거장"), FPuzzleLevel::MakeStation(),
+			UStationComponent::StaticClass(), UStationCaseComponent::StaticClass(),
+			{
+				LOCTEXT("StationGoal1", "파란 전지판을 통로와 웜홀로 차례차례 보내세요"),
+				LOCTEXT("StationGoal2", "노란 새싹을 먼저 끼우면 디딤돌이 솟아, 붉은 둥근 창이 멈춰 설 자리가 생깁니다"),
+				LOCTEXT("StationGoal3", "파란 로봇팔이 통로의 뚜껑을 엽니다. 보라색 셔틀은 그 입구로 날아 들어가 안쪽에서 끼우세요"),
+				LOCTEXT("StationGoal4", "마지막은 도킹 고리입니다. 파란 블록을 받침으로 놓으세요")
+			},
+			FLinearColor(0.32f, 0.38f, 0.6f), FLinearColor(0.48f, 0.55f, 0.84f), EPuzzleTheme::Space	// 푸른빛이 도는 금속
+		},
+		{
+			TEXT("Wormhole"), LOCTEXT("Wormhole", "웜홀"), FPuzzleLevel::MakeWormhole(),
+			UWormholeComponent::StaticClass(), UWormholeCaseComponent::StaticClass(),
+			{
+				LOCTEXT("WormholeGoal1", "외계의 규칙이 모두 모였습니다. 파란 고리 열쇠를 끼워야 보라색 수정이 지나갈 통로가 열립니다"),
+				LOCTEXT("WormholeGoal2", "노란 헬멧을 끼우면 디딤돌이 솟습니다. 붉은 구슬은 그 뒤에 웜홀과 통로로 보내세요"),
+				LOCTEXT("WormholeGoal3", "바늘의 구멍은 통로 안쪽에서만 끼울 수 있습니다. 노란 블록과 순서를 맞추세요"),
+				LOCTEXT("WormholeGoal4", "마지막 렌즈를 끼우면 다른 은하로 가는 문이 열립니다")
+			},
+			FLinearColor(0.27f, 0.22f, 0.52f), FLinearColor(0.55f, 0.48f, 0.84f), EPuzzleTheme::Space	// 짙은 남보라 금속
 		}
 	};
 	return Cubes;

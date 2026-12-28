@@ -32,7 +32,7 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
 for name in import_all('Audio/*.wav', '/Game/Audio'):
     wave = U.load_asset('/Game/Audio/' + name)
     # 음악의 겹만 되풀이한다. 효과음까지 되풀이하면 한 번 난 소리가 그치지 않는다.
-    once = name.endswith(('_Chime', '_Bubble', '_Turn', '_Bias', '_Land', '_Lock', '_Note'))
+    once = name.endswith(('_Chime', '_Bubble', '_Turn', '_Bias', '_Land', '_Lock', '_Note', '_Warp', '_Tunnel'))
     wave.set_editor_property('looping', not once)
     if not once:
         # 아직 안 들리는 겹도 같은 자리에서 계속 돌아야 박자가 맞는다.

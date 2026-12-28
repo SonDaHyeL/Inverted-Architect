@@ -3,6 +3,7 @@
 #include "Puzzle/PuzzleOrientation.h"
 #include "Puzzle/PuzzleSession.h"
 #include "Puzzle/PuzzleSolver.h"
+#include "Sound/SoundWave.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -238,6 +239,51 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> RoverSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(PosY), Bias(PosZ), Bias(NegY), Bias(PosX), Bias(PosY)},
+			{Cube(PosX), Cube(NegZ), Cube(NegX), Cube(PosZ), Cube(PosY), Cube(NegZ), Cube(NegY)},
+			{Bias(NegZ), Bias(PosY), Bias(PosX), Bias(NegY), Bias(PosZ), Bias(PosX), Bias(NegZ), Bias(NegX), Bias(PosZ)},
+			{Cube(NegX), Cube(NegZ), Cube(NegY), Cube(PosX), Cube(PosZ), Cube(NegX), Cube(PosY), Cube(NegZ), Cube(NegY), Cube(PosZ), Cube(PosX)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> RobotSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(PosY), Cube(PosZ), Cube(NegX), Cube(NegZ), Cube(NegY), Cube(NegZ), Cube(PosY), Cube(PosZ), Cube(NegY)},
+			{Bias(PosX), Bias(PosZ), Bias(NegX), Bias(NegZ), Bias(NegX), Bias(PosZ), Bias(PosX), Bias(PosZ), Bias(PosX), Bias(NegZ), Bias(NegX)},
+			{Cube(NegX), Cube(PosZ), Cube(PosY), Cube(NegZ), Cube(PosX), Cube(NegY), Cube(NegZ), Cube(PosY), Cube(PosZ)},
+			{Cube(PosX), Cube(PosZ), Cube(NegX), Bias(PosY), Bias(PosX), Bias(PosZ), Bias(NegX), Bias(NegZ), Cube(NegY), Cube(NegZ), Bias(NegY), Bias(PosZ)},
+			{Cube(PosX), Bias(NegY), Bias(NegZ), Cube(PosZ), Bias(PosY), Cube(PosY), Cube(NegZ), Cube(NegY), Bias(NegX), Cube(NegX), Cube(PosY)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> StationSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(PosX), Bias(PosZ), Bias(NegX), Bias(PosZ), Bias(PosX), Bias(NegZ), Bias(NegX)},
+			{Cube(NegY), Cube(NegZ), Cube(PosY), Cube(PosZ), Cube(NegY), Cube(PosZ), Cube(PosX), Cube(PosZ), Cube(NegX), Cube(NegZ), Cube(PosX)},
+			{Bias(PosY), Bias(PosX), Bias(PosZ), Bias(NegY), Bias(NegX), Bias(PosY), Bias(PosX), Bias(NegY), Bias(NegX), Bias(NegZ)},
+			{Cube(PosY), Cube(NegX), Bias(PosY), Bias(PosZ), Bias(NegX), Bias(PosZ), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(NegX), Cube(NegZ)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> WormholeSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(PosY), Bias(PosZ), Bias(NegY), Bias(PosX), Bias(NegZ), Bias(NegX), Bias(NegZ), Bias(PosX), Bias(PosZ), Bias(PosY), Bias(NegZ), Bias(NegY)},
+			{Cube(PosX), Cube(PosZ), Cube(NegY), Cube(NegZ), Cube(NegX), Cube(PosZ), Cube(PosX), Cube(NegZ), Cube(NegX), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(NegX)},
+			{Cube(PosZ), Cube(NegY), Cube(PosX), Cube(PosZ), Bias(PosX), Bias(PosZ), Bias(PosY), Bias(PosZ), Cube(NegX), Cube(NegZ), Bias(NegX), Bias(NegZ)},
+			{Cube(NegX), Bias(NegX), Cube(NegY), Cube(PosZ), Cube(NegX), Cube(PosZ), Bias(PosZ), Bias(PosY), Bias(NegZ), Cube(PosX), Cube(NegZ)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -260,7 +306,11 @@ namespace PuzzleTests
 			{TEXT("Wreck"), FPuzzleLevel::MakeShipwreck(), WreckSolution()}, {TEXT("Submarine"), FPuzzleLevel::MakeSubmarine(), SubmarineSolution()},
 			{TEXT("Temple"), FPuzzleLevel::MakeSeaTemple(), TempleSolution()}, {TEXT("Whale"), FPuzzleLevel::MakeWhale(), WhaleSolution()},
 			{TEXT("Rocket"), FPuzzleLevel::MakeRocket(), RocketSolution()},
-			{TEXT("Saucer"), FPuzzleLevel::MakeSaucer(), SaucerSolution()}};
+			{TEXT("Saucer"), FPuzzleLevel::MakeSaucer(), SaucerSolution()},
+			{TEXT("Rover"), FPuzzleLevel::MakeRover(), RoverSolution()},
+			{TEXT("Robot"), FPuzzleLevel::MakeRobot(), RobotSolution()},
+			{TEXT("Station"), FPuzzleLevel::MakeStation(), StationSolution()},
+			{TEXT("Wormhole"), FPuzzleLevel::MakeWormhole(), WormholeSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -766,6 +816,65 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 	}
 
 	{
+		// 웜홀에 들어간 부품은 짝에서 나와 같은 방향으로 계속 떨어지고, 한 조작에 한 번만 지난다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Walls = {Unreachable};
+		Level.Wormholes = {{{0, 1, 2}, {4, 3, 3}, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 1, 4}), MakePart(EPuzzleGravity::Biased, {0, 4, 4})};
+		Level.StartBias = PosY;
+		TArray<FPuzzleEvent> Events;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level, &Events);
+		TestEqual(TEXT("The part comes out of the other hole"), State.PartCells[0], FIntVector(4, 3, 0));
+		TestTrue(TEXT("Fall, warp, fall"), Events.Num() == 3 && Events[1].Type == EPuzzleEventType::PartWarped && Events[1].To == FIntVector(4, 3, 3) && Events[2].From == FIntVector(4, 3, 3));
+
+		// 위아래로 놓인 웜홀에서도 끝없이 떨어지지 않는다.
+		Level.Wormholes = {{{0, 1, 1}, {0, 1, 3}, 0}};
+		State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("A part warps only once a move"), State.PartCells[0], FIntVector(0, 1, 0));
+
+		// 짝에 부품이 있으면 그냥 지나간다.
+		Level.Wormholes = {{{0, 1, 2}, {0, 4, 4}, 0}};
+		State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("A covered exit lets the part pass by"), State.PartCells[0], FIntVector(0, 1, 0));
+	}
+
+	{
+		// 웜홀이 열린 단계는 웜홀이 없으면 풀 수 없다. 웜홀은 면 위의 칸에만 있고, 다른 것과 겹치지 않는다.
+		for (const FStage& Stage : AllStages())
+		{
+			FPuzzleSession Session(Stage.Level);
+			for (const TArray<FPuzzleMove>& Moves : Stage.Solution)
+			{
+				const int32 Phase = Session.GetState().CurrentPhase;
+				if (Session.GetLevel().Wormholes.ContainsByPredicate([Phase](const FPuzzleWormhole& Each) { return Each.Phase == Phase; }))
+				{
+					FPuzzleLevel Level = Stage.Level;
+					Level.Wormholes.Reset();
+					TestFalse(FString::Printf(TEXT("%s phase %d needs its wormhole"), Stage.Name, Phase + 1), FPuzzleSolver::FindSolution(Level, Session.GetState()).IsSet());
+				}
+				for (const FPuzzleMove& Move : Moves)
+				{
+					Session.TryMove(Move);
+				}
+			}
+			for (const FPuzzleWormhole& Wormhole : Stage.Level.Wormholes)
+			{
+				for (const FIntVector& Cell : {Wormhole.A, Wormhole.B})
+				{
+					int32 NumTouching = 0;
+					for (const EPuzzleDir Dir : AllPuzzleDirs)
+					{
+						NumTouching += Stage.Level.IsCore(Cell + PuzzleDirToVector(Dir)) ? 1 : 0;
+					}
+					TestEqual(TEXT("The wormhole sits on a face"), NumTouching, 1);
+					TestFalse(TEXT("No bump on a wormhole"), Stage.Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Phase == Wormhole.Phase && Bump.Cell == Cell; }));
+				}
+			}
+		}
+	}
+
+	{
 		// 통로가 뚫린 단계는 통로가 없으면 풀 수 없다.
 		for (const FStage& Stage : AllStages())
 		{
@@ -1101,6 +1210,29 @@ bool FPuzzleDragTest::RunTest(const FString&)
 	TestTrue(TEXT("Leaning the drag decides"), Upward && Downward && Upward->Turn != Downward->Turn);
 	TestTrue(TEXT("Pulling straight down decides in the end"), FindOnTop({2, 40}, -24, 0).IsSet());
 	TestTrue(TEXT("A low view still responds"), FindOnTop({20, -2}, -8).IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleSoundsTest, "InvertedArchitect.Puzzle.Sounds", PuzzleTests::Flags)
+bool FPuzzleSoundsTest::RunTest(const FString&)
+{
+	// 효과음이 되풀이되게 저장되면 한 번 난 소리가 그치지 않고 겹쳐 쌓인다.
+	TArray<FString> Names = {TEXT("S_Bubble"), TEXT("S_Warp"), TEXT("S_Tunnel")};
+	for (const TCHAR* Theme : {TEXT("Workshop"), TEXT("Nature"), TEXT("Sea"), TEXT("Space")})
+	{
+		for (const TCHAR* Name : {TEXT("Turn"), TEXT("Bias"), TEXT("Land"), TEXT("Lock"), TEXT("Note")})
+		{
+			Names.Add(FString::Printf(TEXT("S_%s_%s"), Theme, Name));
+		}
+	}
+	for (const FString& Name : Names)
+	{
+		const USoundWave* Sound = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s.%s"), *Name, *Name));
+		if (TestNotNull(*Name, Sound))
+		{
+			TestFalse(*(Name + TEXT(" plays once")), Sound->bLooping);
+		}
+	}
 	return true;
 }
 

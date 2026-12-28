@@ -46,7 +46,11 @@ namespace
 		{TEXT("Temple"), 4, TEXT("Am D Am G C G D Em Am D G Am")},
 		{TEXT("Whale"), 4, TEXT("E B C#m A E G#m A B C#m G#m A B")},
 		{TEXT("Rocket"), 4, TEXT("F C Dm Bb F C Bb C Gm Bb F C")},
-		{TEXT("Saucer"), 4, TEXT("G Em C D G B Em C Am D G D")}
+		{TEXT("Saucer"), 4, TEXT("G Em C D G B Em C Am D G D")},
+		{TEXT("Rover"), 4, TEXT("D E Bm A D E G A Bb C D D")},
+		{TEXT("Robot"), 4, TEXT("C Em F Fm C D F G Am Em F Fm")},
+		{TEXT("Station"), 4, TEXT("A F#m D Dm A C#m F G D E F G")},
+		{TEXT("Wormhole"), 4, TEXT("Em Cm Em Cm G Eb Bm C Em Cm Am B")}
 	};
 }
 

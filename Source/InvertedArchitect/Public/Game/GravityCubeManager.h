@@ -8,6 +8,7 @@
 
 class UBubbleComponent;
 class UTunnelComponent;
+class UWarpComponent;
 class USeaSceneComponent;
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
@@ -272,6 +273,7 @@ private:
 	void UpdateWater(float DeltaSeconds);
 	void UpdateBubbles(float DeltaSeconds);
 	void UpdateTunnel(float DeltaSeconds);
+	void UpdateWarps(float DeltaSeconds);
 	void UpdateSeaScene(float DeltaSeconds);
 	/** 몸통과 돌기의 재질. 큐브의 묶음에 맞춘다. */
 	UMaterialInterface* GetCoreMaterial() const;
@@ -356,6 +358,11 @@ private:
 	bool bShownHatchesTurned = false;
 	/** 물이 닿기를 기다리는 씨앗. 없으면 INDEX_NONE. */
 	int32 GrowingSeed = INDEX_NONE;
+	/** 웜홀을 지나는 중인 부품과 나올 칸. 없으면 INDEX_NONE. */
+	int32 WarpingPart = INDEX_NONE;
+	FVector WarpExit = FVector::ZeroVector;
+	/** 들어가며 줄었다가 나오며 다시 커지는 크기. */
+	double WarpSize = 1;
 	int32 ShownPhase = 0;
 	float PhaseTime = 0;
 	/** 완성품이 좌우로 천천히 도는 각도. */
@@ -482,6 +489,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTunnelComponent> Tunnel;
 
+	/** 웜홀이 있는 큐브에만 있다. */
+	UPROPERTY()
+	TObjectPtr<UWarpComponent> Warps;
+
 	/** 바다 묶음의 큐브에만 있다. */
 	UPROPERTY()
 	TObjectPtr<USeaSceneComponent> SeaScene;
@@ -604,4 +615,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> BubbleSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> WarpSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> TunnelSound;
 };

@@ -14,6 +14,7 @@
 #include "Game/SeaBody.h"
 #include "Game/SeaSceneComponent.h"
 #include "Game/TunnelComponent.h"
+#include "Game/WarpComponent.h"
 #include "Game/WaterStreamComponent.h"
 #include "Game/WorkshopSet.h"
 #include "Kismet/GameplayStatics.h"
@@ -73,7 +74,7 @@ void AGravityCubeManager::UpdateTrails(float DeltaSeconds)
 		{
 			UStaticMeshComponent* Glow = Trail.Glows[Index];
 			const FVector Goal = Index ? Trail.Glows[Index - 1]->GetRelativeLocation() : Head;
-			Glow->SetRelativeLocation(Index && DeltaSeconds > 0 ? FMath::VInterpTo(Glow->GetRelativeLocation(), Goal, DeltaSeconds, TrailFollowSpeed) : Goal);
+			Glow->SetRelativeLocation(Index && DeltaSeconds > 0 && Trail.PartIndex != WarpingPart ? FMath::VInterpTo(Glow->GetRelativeLocation(), Goal, DeltaSeconds, TrailFollowSpeed) : Goal);
 			const float Left = 1.f - static_cast<float>(Index) / NumTrailGlows;
 			// 멈춰 있으면 꼬리가 머리에 겹치므로 끈다.
 			Glow->SetVisibility(bVisible && (Index == 0 || FVector::Dist(Glow->GetRelativeLocation(), Head) > 1.5));
@@ -81,7 +82,7 @@ void AGravityCubeManager::UpdateTrails(float DeltaSeconds)
 			PuzzleVisuals::SetColor(Glow, Color * (Index ? 1.5f * Left * Left : bAssembled ? 0.35f : 0.7f));
 		}
 
-		if (bVisible && Moved.Size() > 0.3 && Now - Trail.LastSparkTime > SparkInterval)
+		if (bVisible && Moved.Size() > 0.3 && Trail.PartIndex != WarpingPart && Now - Trail.LastSparkTime > SparkInterval)
 		{
 			const int32 Index = Trail.NextSpark;
 			Trail.NextSpark = (Index + 1) % NumTrailSparks;
@@ -168,6 +169,25 @@ void AGravityCubeManager::UpdateTunnel(float DeltaSeconds)
 		}
 	}
 	Tunnel->Show(Level, ShownPhase, Level.IsTunnelOpen(ShownPhase, Cells, ShownAssembled), Guests, DeltaSeconds);
+}
+
+void AGravityCubeManager::UpdateWarps(float DeltaSeconds)
+{
+	if (!Warps)
+	{
+		return;
+	}
+	const FPuzzleLevel& Level = Session.GetLevel();
+	TArray<FVector> Resting;
+	for (int32 Index = 0; Index < ShownCells.Num(); ++Index)
+	{
+		if (Level.IsActive(Index, ShownPhase) && Landed[Index] && Index != WarpingPart)
+		{
+			Resting.Add(ShownCells[Index]);
+		}
+	}
+	const bool bShown = ShownPhase < Level.NumPhases;
+	Warps->Show(ShownPhase, bShown ? (ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.f, 1.f) : 1.f) : 0.f, Resting, DeltaSeconds);
 }
 
 void AGravityCubeManager::UpdateSeaScene(float DeltaSeconds)
@@ -324,6 +344,10 @@ void AGravityCubeManager::UpdateTransforms()
 		if (!Session.GetLevel().Parts[Index].Slot.IsSet() && Stand > 0)
 		{
 			PartMeshes[Index]->SetRelativeScale3D(PartMeshes[Index]->GetRelativeScale3D() * FMath::Max(1.f - Stand * 1.5f, 0.f));	// 완성품에 쓰이지 않는 받침은 사라진다.
+		}
+		if (Index == WarpingPart)
+		{
+			PartMeshes[Index]->SetRelativeScale3D(PartMeshes[Index]->GetRelativeScale3D() * WarpSize);
 		}
 		if (Bubbles)
 		{

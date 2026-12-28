@@ -10,6 +10,7 @@
 #include "Game/SeaBody.h"
 #include "Game/SeaSceneComponent.h"
 #include "Game/TunnelComponent.h"
+#include "Game/WarpComponent.h"
 #include "Game/WaterStreamComponent.h"
 #include "Game/WorkshopSet.h"
 #include "Kismet/GameplayStatics.h"
@@ -25,6 +26,7 @@ using namespace GravityCube;
 namespace
 {
 	constexpr float AssemblePause = 0.25f;
+	constexpr float WarpSeconds = 0.24f;	// 웜홀로 들어가 다른 쪽으로 나오는 시간
 	constexpr float MinHurry = 0.6f;		// 박자에 맞추느라 서둘러도 원래 시간의 이만큼은 걸린다.
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
 	constexpr float SweepSpeed = 6.f;		// 물에 떠밀리거나 방울에 싸여 떠오르는 빠르기 (칸/초)
@@ -133,6 +135,10 @@ AGravityCubeManager::AGravityCubeManager()
 	}
 	static ConstructorHelpers::FObjectFinder<USoundBase> BubbleFinder(TEXT("/Game/Audio/S_Bubble.S_Bubble"));
 	BubbleSound = BubbleFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> WarpFinder(TEXT("/Game/Audio/S_Warp.S_Warp"));
+	WarpSound = WarpFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> TunnelFinder(TEXT("/Game/Audio/S_Tunnel.S_Tunnel"));
+	TunnelSound = TunnelFinder.Object;
 }
 
 const FPuzzleCube& AGravityCubeManager::GetCube() const
@@ -291,6 +297,8 @@ void AGravityCubeManager::StartRestore()
 	ShownWrapped = State.Wrapped;
 	bShownHatchesTurned = State.bHatchesTurned;
 	GrowingSeed = INDEX_NONE;
+	WarpingPart = INDEX_NONE;
+	WarpSize = 1;
 	ShownPhase = State.CurrentPhase;
 	UpdateColors();
 	StartTurning(RestoreSeconds);
@@ -331,7 +339,7 @@ void AGravityCubeManager::TimeStage()
 	bStageTimed = true;
 	if (Stage == EStage::Pausing)
 	{
-		StageDuration = GrowingSeed != INDEX_NONE ? FitToBeat(SeedPause) : AssemblePause;
+		StageDuration = GrowingSeed != INDEX_NONE ? FitToBeat(SeedPause) : WarpingPart != INDEX_NONE ? WarpSeconds : AssemblePause;
 		return;
 	}
 	// 첫 부품은 온 박자에 끼워서, 그때 시작하는 음악이 메트로놈을 그대로 이어받게 한다.
@@ -363,6 +371,12 @@ void AGravityCubeManager::PlayNextEvents()
 		ShownGrown[GrowingSeed] = true;
 		GrowingSeed = INDEX_NONE;
 	}
+	if (WarpingPart != INDEX_NONE)
+	{
+		ShownCells[WarpingPart] = WarpExit;
+		WarpingPart = INDEX_NONE;
+		WarpSize = 1;
+	}
 	if (NextEvent >= Events.Num())
 	{
 		Stage = EStage::Idle;
@@ -381,6 +395,16 @@ void AGravityCubeManager::PlayNextEvents()
 			Landed[Event.PartIndex] = false;
 		}
 		Stage = EStage::Falling;
+		return;
+	}
+	if (Type == EPuzzleEventType::PartWarped)
+	{
+		const FPuzzleEvent& Event = Events[NextEvent++];
+		WarpingPart = Event.PartIndex;
+		WarpExit = FVector(Event.To);
+		Warps->Flash();
+		PlayEffect(WarpSound, 0.8f);
+		Stage = EStage::Pausing;
 		return;
 	}
 	if (Type == EPuzzleEventType::PartWrapped)
@@ -521,6 +545,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 
 	case EStage::Falling:
 	{
+		const auto IsInTunnel = [this](const FVector& Cell) { return Session.GetLevel().IsTunnelCell(FIntVector(FMath::RoundToInt32(Cell.X), FMath::RoundToInt32(Cell.Y), FMath::RoundToInt32(Cell.Z)), ShownPhase); };
 		for (int32 Index = 0; Index < FallSeconds.Num(); ++Index)
 		{
 			const FPuzzleEvent& Event = FallingNow[Index];
@@ -528,7 +553,14 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 			const FVector From(Event.From);
 			const FVector To(Event.To);
 			const double Moved = bGliding ? SweepDistance(Share * GetMoveSeconds(Event)) / FVector::Dist(From, To) : FMath::Square(Share);
+			const bool bWasInside = IsInTunnel(ShownCells[Event.PartIndex]);
 			ShownCells[Event.PartIndex] = Share < 1.f ? FMath::Lerp(From, To, Moved) : To;
+			// 입구보다 깊이 들어갈 때, 또는 안에 서 있던 부품이 빠져나올 때 난다. 입구에 바로 끼워지는 부품은 내지 않는다.
+			const bool bInside = IsInTunnel(ShownCells[Event.PartIndex]);
+			if (bInside != bWasInside && (bInside ? !ShownCells[Event.PartIndex].Equals(To, 0.5) : IsInTunnel(From)))
+			{
+				PlayEffect(TunnelSound, 0.8f);
+			}
 			if (!Landed[Event.PartIndex] && Share >= 1.f)
 			{
 				Landed[Event.PartIndex] = true;
@@ -543,6 +575,15 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	}
 
 	case EStage::Pausing:
+		if (WarpingPart != INDEX_NONE && bStageTimed)
+		{
+			const double Share = FMath::Min(StageTime / StageDuration, 1.f);
+			WarpSize = FMath::Max(FMath::Abs(1.0 - 2.0 * Share), 0.05);
+			if (Share >= 0.5)
+			{
+				ShownCells[WarpingPart] = WarpExit;
+			}
+		}
 		if (bDone)
 		{
 			PlayNextEvents();
@@ -559,6 +600,7 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	UpdateWater(DeltaSeconds);
 	UpdateBubbles(DeltaSeconds);
 	UpdateTunnel(DeltaSeconds);
+	UpdateWarps(DeltaSeconds);
 	UpdateSeaScene(DeltaSeconds);
 
 	if (Stage == EStage::Idle && Pending.IsSet())
@@ -578,6 +620,10 @@ void AGravityCubeManager::LandPart(const FPuzzleEvent& Fall)
 	if (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartWrapped && Events.ContainsByPredicate([&Fall](const FPuzzleEvent& Event) { return Event.Type == EPuzzleEventType::PartWrapped && Event.PartIndex == Fall.PartIndex; }))
 	{
 		return;	// 방울이 받아 준다.
+	}
+	if (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartWarped && Events[NextEvent].PartIndex == Fall.PartIndex)
+	{
+		return;	// 멈추지 않고 웜홀로 들어간다.
 	}
 	if (Fall.Type == EPuzzleEventType::PartFloated && Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartPopped)
 	{

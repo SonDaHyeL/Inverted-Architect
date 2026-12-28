@@ -107,15 +107,34 @@ save('S_Sea_Lock', e, 0.8);
 e = blank(2); ring(e, 0, 1, pitched([[1, 1, 2.8], [1.004, 0.4, 2.6], [2.76, 0.12, 6], [4, 0.06, 9]]), { attack: 0.006 });
 save('S_Sea_Note', e, 0.55);
 
-// 우주: 전자음처럼 둥글고, 뒤에 우주선의 공기가 빠지는 소리가 남는다.
-e = blank(0.6); ring(e, 0, 1, [[130.8, 1, 11], [131.9, 0.6, 10], [392, 0.3, 22]], { attack: 0.004, bend: 7 }); rustle(e, 0, 0.7, 12, 500, 2600, 0.03);
-save('S_Space_Turn', e, 0.68);
-e = blank(0.5); ring(e, 0, 1, [[523.3, 1, 22], [1046.5, 0.25, 30]], { attack: 0.003, bend: -5 }); ring(e, 0.09, 0.6, [[784, 1, 22], [1568, 0.2, 30]], { attack: 0.003, bend: -5 });
-save('S_Space_Bias', e, 0.42);
-e = blank(0.6); ring(e, 0, 1, [[73, 1, 12], [147, 0.45, 20], [294, 0.15, 14]], { attack: 0.003, bend: 9 }); rustle(e, 0, 0.6, 60, 150, 1500, 0.002);
-save('S_Space_Land', e, 0.72);
-e = blank(0.8); ring(e, 0, 1, [[196, 1, 22], [587.3, 0.4, 26], [1175, 0.12, 16]], { attack: 0.002, bend: 3 }); rustle(e, 0, 0.8, 140, 700, 5000); rustle(e, 0.05, 0.4, 9, 2500, 7500, 0.03);
-save('S_Space_Lock', e, 0.8);
-// 유리 건반 둘이 아주 조금 어긋나 반짝인다.
-e = blank(2); ring(e, 0, 1, pitched([[1, 1, 3], [1.0035, 0.7, 2.7], [2.001, 0.22, 4.5], [3, 0.08, 8], [5.99, 0.04, 16]]), { attack: 0.004 });
-save('S_Space_Note', e, 0.52);
+// 외계: 무중력에 뜬 유리와 별빛. 한 번 울리고 메아리로 멀어진다. 어느 노래에도 어울리도록 라와 미만 쓴다.
+const LA = 220, MI = 329.63;
+// gap(초)마다 점점 작고 어두워지는 메아리
+function faraway(a, gap, amount) {
+	const d = Math.round(gap * R), end = Math.round(0.08 * R);
+	let lp = 0;
+	for (let i = d; i < a.length; i++) { lp += 0.3 * (a[i - d] - lp); a[i] += amount * lp; }
+	for (let i = 0; i < end; i++) a[a.length - 1 - i] *= i / end;
+	return a;
+}
+// 큐브: 묵직한 것이 둥실 돌아간다. 가장 자주 나는 소리라 한 가지 소리만 낸다.
+e = blank(0.7); ring(e, 0, 1, [[LA / 2, 1, 9], [LA, 0.5, 12], [MI, 0.12, 16]], { attack: 0.008, bend: 1.5 });
+save('S_Space_Turn', e, 0.5);
+// 중력 화살표: 유리 막대를 두 번 두드린다.
+e = blank(1.2); ring(e, 0, 1, [[MI * 2, 1, 9], [MI * 4, 0.16, 15]], { attack: 0.004 }); ring(e, 0.09, 0.8, [[LA * 4, 1, 7], [LA * 8, 0.1, 14]], { attack: 0.004 });
+save('S_Space_Bias', faraway(e, 0.18, 0.45), 0.34);
+// 부딪힘: 조약돌이 유리에 톡 닿는다.
+e = blank(0.4); ring(e, 0, 1, [[LA * 2, 1, 24], [MI * 4, 0.3, 40], [LA, 0.45, 26]], { attack: 0.002, bend: 1 });
+save('S_Space_Land', e, 0.46);
+// 끼워짐: 폭 들어가 맞물리면 별이 차례로 켜진다.
+e = blank(1.6); ring(e, 0, 1, [[LA / 2, 1, 14], [LA, 0.6, 18], [LA * 2, 0.25, 20]], { attack: 0.003, bend: 3 }); [[0.05, MI * 2], [0.11, LA * 4], [0.17, MI * 4], [0.23, LA * 8]].forEach(([t, f], i) => ring(e, t, 0.42 - i * 0.07, [[f, 1, 6], [f * 2, 0.08, 12]], { attack: 0.004 }));
+save('S_Space_Lock', faraway(e, 0.19, 0.42), 0.66);
+// 화음에 맞춰 높이를 바꿔 내는 별빛
+e = blank(2.2); ring(e, 0, 1, pitched([[1, 1, 2.6], [2, 0.16, 5], [3, 0.05, 9]]), { attack: 0.006 });
+save('S_Space_Note', faraway(e, 0.24, 0.35), 0.48);
+// 웜홀: 쏙 빨려들었다가 다른 쪽에서 퐁 튀어나와 메아리로 사라진다.
+e = blank(1.3); bubble(e, 0, LA * 4, LA, 0.75, 22); bubble(e, 0.12, LA, MI * 2, 1, 15); ring(e, 0.14, 0.4, [[MI * 4, 1, 6], [LA * 8, 0.35, 8]], { attack: 0.01 });
+save('S_Warp', faraway(e, 0.2, 0.45), 0.42);
+// 통로: 빈 관 속을 슈웅 지나간다.
+e = blank(0.9); rustle(e, 0, 1.6, 11, 450, 1900, 0.06); bubble(e, 0.02, LA * 1.5, MI * 2, 0.32, 12); ring(e, 0.03, 0.16, [[LA, 1, 9], [MI * 2, 0.4, 9]], { attack: 0.05 });
+save('S_Tunnel', faraway(e, 0.11, 0.45), 0.36);

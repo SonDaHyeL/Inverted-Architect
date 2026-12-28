@@ -119,6 +119,14 @@ struct FPuzzleTunnel
 	int32 Phase = 0;
 };
 
+/** 짝을 이루는 웜홀 한 쌍. 떨어지던 부품이 한쪽에 들어가면 다른 쪽에서 나와 같은 방향으로 계속 떨어진다. 부품마다 한 조작에 한 번만 지나고, 나갈 곳에 부품이 있으면 빈 칸과 같다. 정해진 Phase 동안에만 열려 있다. */
+struct FPuzzleWormhole
+{
+	FIntVector A = FIntVector::ZeroValue;
+	FIntVector B = FIntVector::ZeroValue;
+	int32 Phase = 0;
+};
+
 /** 변하지 않는 레벨 정의. */
 struct FPuzzleLevel
 {
@@ -144,6 +152,8 @@ struct FPuzzleLevel
 	TArray<FPuzzleVent> Vents;
 	/** Phase마다 하나까지. 단단한 속이 있는 큐브에만 둔다. */
 	TArray<FPuzzleTunnel> Tunnels;
+	/** Phase마다 한 쌍까지. 겉면의 칸에만 둔다. */
+	TArray<FPuzzleWormhole> Wormholes;
 	TArray<FPuzzlePart> Parts;
 
 	bool IsInside(const FIntVector& Cell) const { return Cell.GetMin() >= 0 && (GridSize - Cell).GetMin() > 0; }
@@ -164,6 +174,13 @@ struct FPuzzleLevel
 
 	/** 그 Phase에 뚫려 있는 통로. 없으면 null. */
 	const FPuzzleTunnel* FindTunnel(int32 Phase) const { return Tunnels.FindByPredicate([Phase](const FPuzzleTunnel& Tunnel) { return Tunnel.Phase == Phase; }); }
+
+	/** 그 Phase에 이 칸의 웜홀이 이어지는 칸. 웜홀이 없으면 비어 있다. */
+	TOptional<FIntVector> FindWormholeExit(const FIntVector& Cell, int32 Phase) const
+	{
+		const FPuzzleWormhole* Wormhole = Wormholes.FindByPredicate([&](const FPuzzleWormhole& Each) { return Each.Phase == Phase && (Each.A == Cell || Each.B == Cell); });
+		return Wormhole ? (Wormhole->A == Cell ? Wormhole->B : Wormhole->A) : TOptional<FIntVector>();
+	}
 
 	/** 그 Phase에 통로가 지나는 속 칸인지. 통로가 막혔는지는 따지지 않는다. */
 	INVERTEDARCHITECT_API bool IsTunnelCell(const FIntVector& Cell, int32 Phase) const;
@@ -233,6 +250,14 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeRocket();
 	/** 스무 번째 큐브인 비행접시. 다른 부품이 통로의 뚜껑을 열어 준다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeSaucer();
+	/** 스물한 번째 큐브인 탐사차. 짝을 이루는 웜홀이 처음 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeRover();
+	/** 스물두 번째 큐브인 로봇. 통로와 웜홀이 함께 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeRobot();
+	/** 스물세 번째 큐브인 우주 정거장. 통로와 웜홀에 디딤돌과 뚜껑이 더해진다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeStation();
+	/** 스물네 번째 큐브인 웜홀. 외계의 규칙이 모두 섞인다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeWormhole();
 
 private:
 	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);
@@ -266,6 +291,7 @@ enum class EPuzzleEventType : uint8
 	PartSwept,	// 물에 떠밀렸다.
 	PartFloated,	// 방울에 싸여 떠올랐다.
 	PartWrapped,	// 방울에 싸였다.
+	PartWarped,	// 웜홀로 들어가 다른 쪽으로 나왔다.
 	PartPopped,	// 성게에 닿아 방울이 터졌다. To는 성게의 칸이다.
 	SeedGrown,	// PartIndex는 FPuzzleLevel::Bumps의 번호이다.
 	PartAssembled,

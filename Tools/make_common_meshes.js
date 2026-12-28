@@ -1,6 +1,6 @@
 // 모든 큐브가 함께 쓰는 모델을 만든다: node Tools/make_common_meshes.js <출력 폴더>
 // 한 칸이 100이고 가운데가 원점이다.
-const { Mesh, unit } = require('./mesh.js');
+const { Mesh, polar, unit } = require('./mesh.js');
 Mesh.out = process.argv[2];
 require('fs').mkdirSync(Mesh.out, { recursive: true });
 
@@ -97,9 +97,13 @@ for (const z of [-40, -22]) m.lathe([[36, z - 3], [37.6, z - 2], [37.6, z + 2], 
 m.ring(17, 23, 32, 38, 48).lathe([[5, 20], [5, 36], [0, 39]], 20, 40); for (let i = 0; i < 4; i++) { const c = Math.cos(i * Math.PI / 2 + 0.78), s = Math.sin(i * Math.PI / 2 + 0.78); rod(m, [0, 0, 35], [20 * c, 20 * s, 35], 2.6); rod(m, [20 * c, 20 * s, 34], [22 * c, 22 * s, 20], 2); }
 m.save();
 
-// 우주 큐브를 꿰뚫는 통로. 한 칸을 채우는 100 단위이고 z가 통로의 축이다. 입구(Mouth, Rim)는 겉면이 z = 0이다.
+// 외계 큐브를 꿰뚫는 통로. 한 칸을 채우는 100 단위이고 z가 통로의 축이다. 입구(Mouth, Rim)는 겉면이 z = 0이다.
 m = new Mesh('SM_TunnelTube').lathe([[46, 50], [46, 30], [47.5, 27], [47.5, -27], [46, -30], [46, -50]], 96, 25); m.save();
 m = new Mesh('SM_TunnelMouth').panel(49.6, 45, -6, 0.6); m.save();
 m = new Mesh('SM_TunnelRim').lathe([[53, 0], [52, 2.4], [49.5, 4.2], [47, 4.4], [44.6, 3], [43.6, 0.5], [43.6, -9]], 96, 60); m.save();
 m = new Mesh('SM_TunnelBand').lathe([[47, 5], [44.6, 3.6], [43.8, 0], [44.6, -3.6], [47, -5]], 96, 60); m.save();
+// 겉면에 떠 있는 웜홀. 한 칸을 채우는 100 단위이고 +z가 바깥이다. 겉면은 z = -50이다.
+m = new Mesh('SM_WarpPad').lathe([[46, -50], [45, -45], [41, -42.5], [36, -43], [34, -46], [33, -49], [0, -49]], 80, 45); m.save();
+m = new Mesh('SM_WarpSwirl'); for (let k = 0; k < 3; k++) { const f = m.v.length; m.tube(Array.from({ length: 33 }, (_, i) => { const t = i / 32, a = k * 120 + 230 * t; return [...polar(3 + 28 * t, a), 0, 0.6 + 4.6 * Math.sin(Math.PI * Math.pow(t, 0.75))]; }), 12, [0, 0, 1], true); m.map(f, ([x, y, z]) => [x, y, -47 + z * 0.5]); } m.save();
+m = new Mesh('SM_WarpHoop').lathe(Array.from({ length: 15 }, (_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / 14; return [47.5 + 2.3 * Math.cos(a), 2.3 * Math.sin(a)]; }), 88, 70); m.save();
 m = new Mesh('SM_TunnelShutter').lathe([[0, -3], [47, -3], [47, 0], [30, 1], [28, 4], [0, 6]], 72, 30); m.save();

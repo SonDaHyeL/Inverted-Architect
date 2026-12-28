@@ -13,6 +13,7 @@
 #include "Game/SeaBody.h"
 #include "Game/SeaSceneComponent.h"
 #include "Game/TunnelComponent.h"
+#include "Game/WarpComponent.h"
 #include "Game/WaterStreamComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -64,7 +65,7 @@ void AGravityCubeManager::BeginPlay()
 	}
 	Device->RegisterComponent();
 	Device->SetVolume(Volume);
-	for (USoundBase* Sound : {GetSounds().Turn.Get(), GetSounds().Bias.Get(), GetSounds().Land.Get(), GetSounds().Lock.Get(), GetSounds().Note.Get(), BubbleSound.Get()})
+	for (USoundBase* Sound : {GetSounds().Turn.Get(), GetSounds().Bias.Get(), GetSounds().Land.Get(), GetSounds().Lock.Get(), GetSounds().Note.Get(), BubbleSound.Get(), WarpSound.Get(), TunnelSound.Get()})
 	{
 		UGameplayStatics::PrimeSound(Sound);	// 처음 날 때 읽어 오느라 박자에 늦지 않게 한다.
 	}
@@ -194,6 +195,13 @@ void AGravityCubeManager::BeginPlay()
 		Tunnel->RegisterComponent();
 		Tunnel->Build(Level, CellSize);
 	}
+	if (!Level.Wormholes.IsEmpty())
+	{
+		Warps = NewObject<UWarpComponent>(this);
+		Warps->SetupAttachment(CubeRoot);
+		Warps->RegisterComponent();
+		Warps->Build(Level, CellSize);
+	}
 
 	// 바닥 표시는 공방에 고정되고, 편향 표시는 큐브와 함께 돈다.
 	// 크기와 자리는 UpdateMarks가 큐브의 자세에 맞춘다.
@@ -296,6 +304,8 @@ void AGravityCubeManager::BeginPlay()
 	ShownWrapped = State.Wrapped;
 	bShownHatchesTurned = State.bHatchesTurned;
 	GrowingSeed = INDEX_NONE;
+	WarpingPart = INDEX_NONE;
+	WarpSize = 1;
 	ShownPhase = State.CurrentPhase;
 	CubeRotation = FQuat(FVector::UpVector, FMath::DegreesToRadians(ExhibitYaw)) * FPuzzleOrientation::Align(DirVector(State.FloorDir), FVector::DownVector);
 	BiasRotation = FPuzzleOrientation::Align(FVector::UpVector, DirVector(State.BiasDir));
@@ -305,6 +315,7 @@ void AGravityCubeManager::BeginPlay()
 	UpdateColors();
 	UpdateTrails(0);
 	UpdateTunnel(0);
+	UpdateWarps(0);
 	if (bExhibit)
 	{
 		Case->SetExhibit();
