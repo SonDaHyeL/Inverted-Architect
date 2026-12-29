@@ -25,7 +25,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
  * c/g + 방향: 그 면이 바닥/편향 방향이 되도록 돌린다.
  * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, wait=초 는 기다리기,
  * grab=X:Y 는 화면의 그 픽셀을 왼쪽 버튼으로 잡기, drag=X:Y 는 거기까지 끌기, drop 은 놓기, click=X:Y 는 누르기,
- * exec=명령 은 콘솔 명령 실행, cube=번호 는 큐브 바꾸기 (0 시계, 1 오르골).
+ * exec=명령 은 콘솔 명령 실행, cube=번호 는 큐브 바꾸기 (0 시계, 1 오르골), again 은 '다시 하기'.
  * shelf 는 진열장 열기, done=개수 는 앞에서부터 그만큼 완성한 것으로 보이기 (저장하지 않는다. 시작 화면이면 그 마지막 큐브를 탁자에 올린다), point=X:Y 는 누르지 않고 가리키기.
  * 시작 화면은 건너뛴다. 첫 지시가 title 이면 그대로 둔다. shot 은 화면 저장, quit 은 종료.
  * film=초 는 그동안 모든 프레임을 저장한다. 깜빡임을 찾을 때 쓴다.
@@ -170,6 +170,11 @@ private:
 		else if (Token == TEXT("shelf"))
 		{
 			CastChecked<APuzzlePlayerController>(Player)->OpenShelf();
+			Wait = 1.f;
+		}
+		else if (Token == TEXT("again"))
+		{
+			CastChecked<APuzzlePlayerController>(Player)->Restart();
 			Wait = 1.f;
 		}
 		else if (Token.StartsWith(TEXT("done=")))

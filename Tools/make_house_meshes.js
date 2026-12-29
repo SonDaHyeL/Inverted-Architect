@@ -11,7 +11,8 @@ m = make('PartGumdrop'); gumdrop(m, 38, 74, [0, 0, -37]); m.save();
 m = make('PartCane'); { const P = curve([[0, 0, 50], [0, 0, 24], [0, 0, -14], [0, 7, -34], [0, 20, -41], [0, 32, -33], [0, 34, -18]], 8), path = P.map(p => [p[0], p[1] - 12, p[2]]); m.tube(path.map((p, i) => [...p, i < 3 ? 2 + i * 2.6 : 9.4]), 24, [1, 0, 0], true); wind(m, path.slice(4), 9.4, 5, 2.6); } m.save();
 m = make('PartWindow'); m.lathe([[0, -9], [37, -9], [42, -5], [42, 8], [38, 13], [33, 13], [30, 9], [30, 3], [0, 3]], 88, 40); box(m, [0, 0, 6], [31, 3.6, 5], 2.4, 3); box(m, [0, 0, 6], [3.6, 31, 5], 2.4, 3); m.save();
 m = make('PartIcicle'); m.lathe([[0, -40], [a => 30 + 4 * Math.cos(a * 6), -40], [a => 35 + 4 * Math.cos(a * 6), -30], [a => 31 + 3 * Math.cos(a * 6), -20], [24, -14], [16, 8], [8, 32], [0, 50]], 144, 60); m.save();
-m = make('PartHeartCookie'); puff(m, heart(42), 11, { back: 11, flat: 0.3, nu: 128, nv: 16 }); m.tube(along(heart(30), 2.8, 128).map(p => [p[0], p[1], 11.5, p[3]]), 12, [0, 0, 1]); m.save();
+m = make('PartHeartCookie'); puff(m, heart(42), 11, { back: 11, flat: 0.3, nu: 128, nv: 16 }); m.tube(along(heart(30), 2.8, 128).map(p => [p[0], p[1], 11.5, p[3]]), 12, [0, 0, 1]);
+m.map(0, ([x, y, z]) => [-y, x, z]); m.save();	// 완성한 집에서 똑바로 서게 눕혀 둔다.
 m = make('PartStar'); { const f = m.v.length; puff(m, star(47, 0.27), 13, { back: 13, flat: 0.45, nu: 160, nv: 18 }); m.map(f, ([x, y, z]) => [x, z, y]); } m.save();
 
 makePieces(make, ['Collar', 'Bead', 'Heart', 'Star', 'Stick', 'Cookie', 'Sweet', 'Kiss']);

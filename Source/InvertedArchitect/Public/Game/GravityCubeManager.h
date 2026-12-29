@@ -117,6 +117,8 @@ public:
 	void RequestReset();
 	/** 첫 단계부터 다시 시작한다. */
 	void RequestRestart();
+	/** 이미 완성한 큐브를 연출 없이 완성품으로 탁자에 놓는다. 스폰을 막 끝냈을 때만 부른다. ViewYaw는 보는 방향이다. */
+	void ShowFinished(double ViewYaw);
 
 	/** 중력 회전을 쓸 수 있는지. 아직 잠겨 있거나 움직일 편향 부품이 없으면 안내를 띄운다. */
 	bool CheckBiasUsable();
@@ -154,6 +156,8 @@ public:
 	double GetPlayDistance() const;
 
 	void SetVolume(float NewVolume);
+	/** 곧 다른 큐브로 바뀔 때 노래를 서서히 줄인다. */
+	void FadeMusicAway() const;
 	/** 음악이 비어 있는 동안 메트로놈을 들려줄지. */
 	void SetTicking(bool bTicking) const;
 	/** 바꾼 소리 크기를 들려준다. */

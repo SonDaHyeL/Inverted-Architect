@@ -21,7 +21,9 @@ public:
 	/** 켜져 있는 동안 자유롭게 둘러본다. 끄면 그 자리에 멈춘다. */
 	void SetLookingAround(bool bEnabled);
 	void Orbit(float YawDegrees, float PitchDegrees);
+	/** 완성품을 보는 동안에는 완성품에 다가가거나 물러난다. 퍼즐을 풀 때의 거리는 그대로 남는다. */
 	void Zoom(float Steps);
+	void ResetShowcaseZoom();
 	/** 음수면 다가간다. */
 	void StepBack(double Distance);
 	/** Alpha가 1이면 Distance만큼 물러나 탁자에 놓인 완성품의 Height를 화면 가운데에 둔다. */
@@ -56,6 +58,12 @@ private:
 	bool bLookingAround = false;
 	double AsideShift = 0;
 	double AsideBack = 0;
+	bool bShowcase = false;
+	/** 다가가지 않았을 때 완성품을 보는 거리. */
+	double ShowcaseReach = 0;
+	/** 휠로 완성품에 다가간 거리와, 그것을 부드럽게 따라가는 값. */
+	double ShowcaseZoom = 0;
+	double ShownZoom = 0;
 	/** 둘러보지 않을 때 머무는 시점. */
 	FRotator View;
 

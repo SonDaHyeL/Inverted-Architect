@@ -159,33 +159,31 @@ function boing(a, at, from, to, gain, { decay = 14, wobble = 0, rate = 15, slide
 		a[start + i] += gain * (Math.sin(turn) + 0.18 * Math.sin(2 * turn) * Math.exp(-t * 20) + 0.08 * Math.sin(3 * turn) * Math.exp(-t * 35)) * Math.min(1, t / 0.003) * Math.exp(-t * decay) * Math.min(1, (n - i) / (0.02 * R));
 	}
 }
-// 큐브: 젤리를 뽁 누른다. 가장 자주 나는 소리라 짧게 한 번만 낸다.
-e = blank(0.28); boing(e, 0, DO * 1.3, SOL * 2, 1, { decay: 21, slide: 38 });
-save('S_Candy_Turn', e, 0.46);
+// 큐브: 알사탕 하나가 딱 부딪힌다. 박자에 맞춰 나므로 뒤를 끌지 않고 한 번에 끝낸다.
+e = blank(0.1); ring(e, 0, 1, [[SOL * 4, 1, 60], [SOL * 9.2, 0.25, 110], [SOL, 0.45, 75]], { attack: 0.0012 });
+save('S_Candy_Turn', e, 0.32);
 // 중력 화살표: 사탕 두 알이 부딪힌다.
 e = blank(0.6); ring(e, 0, 1, [[SOL * 4, 1, 22], [SOL * 9.2, 0.18, 40]]); ring(e, 0.07, 0.75, [[DO * 8, 1, 17], [DO * 18.4, 0.14, 36]]);
 save('S_Candy_Bias', e, 0.32);
-// 부딪힘: 마시멜로가 뽀용 튄다.
-e = blank(0.5); boing(e, 0, SOL * 1.5, DO * 2, 1, { decay: 10, wobble: 2.4, rate: 13 }); ring(e, 0, 0.35, [[DO / 2, 1, 26]], { attack: 0.004, bend: 4 });
-save('S_Candy_Land', e, 0.52);
+// 부딪힘: 초콜릿 조각이 나무 접시에 톡 놓인다.
+e = blank(0.4); [[0, 1], [0.085, 0.34], [0.135, 0.14]].forEach(([t, g]) => ring(e, t, g, [[DO, 1, 32], [DO * 2.76, 0.5, 48], [DO * 5.4, 0.18, 85]], { attack: 0.0015, bend: 1 }));
+save('S_Candy_Land', e, 0.5);
 // 끼워짐: 뽁 들어가고 설탕이 또르르 반짝인다.
 e = blank(1.1); bubble(e, 0, DO, SOL * 2, 1, 26); ring(e, 0, 0.6, [[DO / 2, 1, 18]], { attack: 0.003, bend: 3 }); [[0.07, DO * 4], [0.13, SOL * 4], [0.19, DO * 8]].forEach(([t, f], i) => ring(e, t, 0.36 - i * 0.06, [[f, 1, 7], [f * 2.76, 0.16, 16]]));
 save('S_Candy_Lock', e, 0.66);
 // 장난감 피아노
 e = blank(1.5); ring(e, 0, 1, pitched([[1, 1, 3.6], [2, 0.12, 6], [2.92, 0.2, 10], [5.4, 0.07, 20]]), { attack: 0.002 });
 save('S_Candy_Note', e, 0.5);
-// 캐러멜: 쫀득하게 달라붙어 쭈욱 늘어나다가, 끝에 달콤한 방울이 맺힌다.
-e = blank(1);
-bubble(e, 0, SOL, DO / 1.5, 1, 20);
-for (let i = 0, turn = 0, start = Math.round(0.035 * R); start + i < e.length; i++) {
-	// 도에서 솔까지 천천히 끌려 올라간다. 입을 오므렸다 벌리듯 가운데에서 밝아진다.
-	const t = i / R, pull = Math.min(t / 0.42, 1), open = Math.sin(Math.PI * Math.min(t / 0.5, 1));
-	turn += 2 * Math.PI * DO * Math.pow(SOL / DO, pull * pull * (3 - 2 * pull)) * Math.pow(2, 0.25 * Math.sin(2 * Math.PI * 7 * t) * pull / 12) / R;
-	let s = 0;
-	for (let k = 1; k <= 6; k++) s += Math.sin(k * turn) / k * Math.exp(-(k - 1) * (1.5 - 1.05 * open));
-	e[start + i] += 0.6 * s * Math.min(1, t / 0.03) * Math.exp(-t * 4.2) * Math.min(1, (e.length - start - i) / (0.1 * R));
-}
-[[0.4, SOL * 2], [0.47, DO * 4]].forEach(([t, f], i) => ring(e, t, 0.24 - i * 0.05, [[f, 1, 8], [f * 2, 0.15, 14]], { attack: 0.006 }));
+// 캐러멜: 걸쭉한 방울 셋이 점점 작아지며 뚝뚝 떨어진다. 시작을 둥글게 해서 타닥거리지 않는다.
+e = blank(0.75);
+[[0, 170, 330, 1, 17], [0.15, 230, 470, 0.62, 23], [0.265, 300, 640, 0.36, 30]].forEach(([at, from, to, gain, decay]) => {
+	const drop = blank(0.75), start = Math.round(at * R);
+	bubble(drop, at, from, to, gain, decay);
+	for (let i = start; i < e.length; i++) {
+		const w = Math.min((i - start) / (0.012 * R), 1);
+		e[i] += drop[i] * w * w * (3 - 2 * w);
+	}
+});
 save('S_Caramel', e, 0.5);
 // 젤리: 띠용 튀어 오른다.
 e = blank(0.55); boing(e, 0, DO * 1.2, DO * 2.6, 1, { decay: 9, wobble: 3.4, rate: 11 }); ring(e, 0.02, 0.22, [[SOL * 4, 1, 16]]);

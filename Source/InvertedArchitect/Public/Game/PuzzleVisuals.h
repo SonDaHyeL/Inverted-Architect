@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 
+class UAudioComponent;
 class UMaterialInterface;
 class UPointLightComponent;
 class USceneComponent;
+class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
 struct FPostProcessSettings;
@@ -19,6 +21,11 @@ struct FPuzzleFinish
 
 namespace PuzzleVisuals
 {
+	/** 큐브가 사라진 뒤에도 잦아들 수 있게 월드에 붙인 소리를 만든다. 틀지는 않는다. */
+	UAudioComponent* MakeVoice(const UObject* Context, USoundBase* Sound);
+	/** MakeVoice로 만든 소리를 서서히 줄이고, 다 줄면 없앤다. 이미 줄이고 있으면 그대로 둔다. */
+	void FadeAway(UAudioComponent* Voice, float Seconds);
+
 	/** 공방과 진열장의 놋쇠 장식. */
 	inline const FLinearColor RoomBrass(0.8f, 0.42f, 0.12f);
 	inline constexpr FPuzzleFinish RoomBrassFinish{1.f, 0.35f, 0.f};

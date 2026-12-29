@@ -17,6 +17,8 @@ namespace
 	constexpr float FadeInSpeed = 2.5f;
 	constexpr float FadeOutSpeed = 6.f;
 	constexpr float MetronomeLoudness = 0.4f;	// 메트로놈은 귀 기울이면 들릴 만큼만
+	constexpr float FadeAwaySeconds = 1.f;	// 다른 노래로 바뀔 때 잦아드는 시간
+	constexpr float SoftStartSeconds = 2.2f;	// 완성품을 보러 갔을 때 노래가 커지는 시간
 	constexpr float HushDepth = 0.55f;		// 마지막 종이 울릴 때 노래를 줄이는 정도
 
 	/** 노래마다 한 마디의 박 수와 마디마다의 화음. Tools/make_*_music.js의 chords와 같아야 한다. */
@@ -165,7 +167,7 @@ void UCubeDeviceComponent::StartClock()
 	if (!Metronome)
 	{
 		UGameplayStatics::PrimeSound(ChimeSound);
-		Metronome = UGameplayStatics::CreateSound2D(this, MetronomeSound, 1.f, 1.f, 0.f, nullptr, false, false);
+		Metronome = PuzzleVisuals::MakeVoice(this, MetronomeSound);
 		if (Metronome)
 		{
 			Metronome->SetVolumeMultiplier(0.f);
@@ -189,7 +191,7 @@ void UCubeDeviceComponent::StartMusic()
 	{
 		for (USoundBase* Layer : Layers)
 		{
-			Voices.Add(UGameplayStatics::CreateSound2D(this, Layer, 1.f, 1.f, 0.f, nullptr, false, false));
+			Voices.Add(PuzzleVisuals::MakeVoice(this, Layer));
 		}
 	}
 	// 같은 프레임에 모두 틀어야 박자가 맞는다. 아직 잠든 겹은 소리 없이 함께 돈다.
@@ -198,9 +200,26 @@ void UCubeDeviceComponent::StartMusic()
 		if (Voices[Index])
 		{
 			Voices[Index]->SetVolumeMultiplier(Mechanisms[Index].bAwake ? Volume : 0.f);
-			Voices[Index]->Play();
+			if (bSoftStart)
+			{
+				Voices[Index]->FadeIn(SoftStartSeconds, 1.f, 0.f, EAudioFaderCurve::SCurve);
+			}
+			else
+			{
+				Voices[Index]->Play();
+			}
 		}
 	}
+	bSoftStart = false;
+}
+
+void UCubeDeviceComponent::FadeAway()
+{
+	for (UAudioComponent* Voice : Voices)
+	{
+		PuzzleVisuals::FadeAway(Voice, FadeAwaySeconds);
+	}
+	PuzzleVisuals::FadeAway(Metronome, FadeAwaySeconds);
 }
 
 void UCubeDeviceComponent::StopMusic()
@@ -217,11 +236,7 @@ void UCubeDeviceComponent::StopMusic()
 
 void UCubeDeviceComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
-	StopMusic();
-	if (Metronome)
-	{
-		Metronome->Stop();
-	}
+	FadeAway();
 	Super::EndPlay(Reason);
 }
 

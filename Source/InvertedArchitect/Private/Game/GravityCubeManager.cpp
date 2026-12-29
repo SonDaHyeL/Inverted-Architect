@@ -715,6 +715,11 @@ void AGravityCubeManager::SetVolume(float NewVolume)
 	}
 }
 
+void AGravityCubeManager::FadeMusicAway() const
+{
+	Device->FadeAway();
+}
+
 void AGravityCubeManager::SetTicking(bool bTicking) const
 {
 	Device->SetTicking(bTicking);

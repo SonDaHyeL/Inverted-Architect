@@ -529,6 +529,13 @@ bool FPuzzleUndoResetTest::RunTest(const FString&)
 		Session.Restart();
 		TestTrue(TEXT("Restart returns to the first state"), Session.GetState() == First);
 		TestFalse(TEXT("Restart clears the history"), Session.CanUndo());
+
+		Session.Finish();
+		TestTrue(TEXT("Finish clears the cube"), Session.IsCleared());
+		TestFalse(TEXT("Nothing to undo after finish"), Session.CanUndo());
+		TestFalse(TEXT("Nothing to reset after finish"), Session.CanResetPhase());
+		Session.Restart();
+		TestTrue(TEXT("Restart after finish returns to the first state"), Session.GetState() == First);
 	}
 	return true;
 }

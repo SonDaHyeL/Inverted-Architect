@@ -93,6 +93,13 @@ public:
 		SLATE_EVENT(FSimpleDelegate, OnQuit)
 		SLATE_EVENT(FSimpleDelegate, OnMenu)
 		SLATE_EVENT(FSimpleDelegate, OnToggleFullscreen)
+		/** 시작 화면이나 메뉴 위에 겹치는 설정 창. */
+		SLATE_ATTRIBUTE(bool, IsSettingsOpen)
+		SLATE_EVENT(FSimpleDelegate, OnSettings)
+		SLATE_EVENT(FSimpleDelegate, OnCloseSettings)
+		/** 단계마다 나오는 설명글을 보일지. */
+		SLATE_ATTRIBUTE(bool, AreGoalsShown)
+		SLATE_EVENT(FSimpleDelegate, OnToggleGoals)
 		SLATE_EVENT(FSimpleDelegate, OnFaceHoles)
 		SLATE_EVENT(FSimpleDelegate, OnHint)
 		/** 테스트용 자동 풀이. 배포판에서는 버튼을 숨긴다. */
@@ -130,6 +137,7 @@ private:
 	TSharedRef<SWidget> MakeShelfLayer(const FArguments& Args);
 	TSharedRef<SWidget> MakeTitleLayer(const FArguments& Args);
 	TSharedRef<SWidget> MakeMenuLayer(const FArguments& Args);
+	TSharedRef<SWidget> MakeSettingsLayer(const FArguments& Args);
 
 	TSharedPtr<const FCompositeFont> Fonts;
 	FSlateBrush LogoBrush;
@@ -139,6 +147,7 @@ private:
 	FSliderStyle SliderStyle;
 	TDelegate<void(EPuzzleUiSound)> OnSound;
 	TAttribute<EPuzzleScreen> Screen;
+	TAttribute<bool> IsSettingsOpen;
 	/** 기록 지우기를 물은 때와 지운 때(초). */
 	double AskedTime = -100;
 	double ResetTime = -100;

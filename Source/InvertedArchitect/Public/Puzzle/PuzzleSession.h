@@ -19,6 +19,9 @@ public:
 	/** 첫 Phase부터 다시 시작한다. 되돌리기 기록도 지운다. */
 	void Restart();
 
+	/** 풀지 않고 바로 다 푼 상태로 만든다. 되돌리기 기록은 지운다. */
+	void Finish();
+
 	/** 되돌릴 수 있는 조작의 수. */
 	int32 GetUndoCount() const { return History.Num(); }
 	bool CanUndo() const { return !History.IsEmpty(); }
