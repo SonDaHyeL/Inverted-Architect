@@ -14,6 +14,10 @@ namespace
 	constexpr double MinDistance = 180.0;
 	constexpr double MaxDistance = 500.0;
 	constexpr double WallDistance = 585.0;	// 더 물러나면 공방의 선반에 가린다.
+	constexpr double ZoomStep = 25.0;
+	constexpr double ShowcaseZoomStep = 35.0;
+	constexpr double ShowcaseNearest = 0.5;	// 완성품에는 처음 거리의 이만큼까지 다가간다.
+	constexpr double ZoomSpeed = 10.0;
 	constexpr float SettleSpeed = 6.f;
 	constexpr double SettleMaxDegrees = 170.0;	// 반대쪽으로 돌 때도 1초에 이만큼만 돌아서 눈으로 따라갈 수 있다.
 }
@@ -90,6 +94,7 @@ APuzzleCameraPawn::APuzzleCameraPawn()
 void APuzzleCameraPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	ShownZoom = FMath::FInterpTo(ShownZoom, ShowcaseZoom, static_cast<double>(DeltaSeconds), ZoomSpeed);
 	if (!bLookingAround)
 	{
 		const FRotator Current = Arm->GetRelativeRotation();
@@ -187,7 +192,17 @@ void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 void APuzzleCameraPawn::SetShowcase(double Alpha, double Distance, double Height)
 {
 	const double Room = WallDistance - Arm->TargetArmLength;
-	const double Back = FMath::Min(FMath::Min(Distance, Room) * Alpha + AsideBack, Room);
+	const double Full = FMath::Min(FMath::Min(Distance, Room) * Alpha + AsideBack, Room);
+	bShowcase = Alpha > 0.5 && AsideBack <= 1.0;
+	if (bShowcase)
+	{
+		ShowcaseReach = Arm->TargetArmLength + Full;
+	}
+	else
+	{
+		ShowcaseZoom = 0;
+	}
+	const double Back = Full - ShownZoom;
 	Arm->SetRelativeLocation(FVector(0, 0, Height * Alpha));
 	const double HalfWidth = (Arm->TargetArmLength + Back) * FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * 0.5));
 	Camera->SetRelativeLocation(FVector(-Back, -HalfWidth * AsideShift, 0));
@@ -208,5 +223,17 @@ void APuzzleCameraPawn::StepBack(double Distance)
 
 void APuzzleCameraPawn::Zoom(float Steps)
 {
-	StepBack(Steps * -25.0);
+	if (bShowcase)
+	{
+		// 물러날 자리는 벽까지뿐이라, 팔 길이가 아니라 완성품을 보는 거리에서 줄인다.
+		ShowcaseZoom = FMath::Clamp(ShowcaseZoom + Steps * ShowcaseZoomStep, FMath::Min(ShowcaseReach - WallDistance, 0.0), ShowcaseReach * (1.0 - ShowcaseNearest));
+		return;
+	}
+	StepBack(Steps * -ZoomStep);
+}
+
+void APuzzleCameraPawn::ResetShowcaseZoom()
+{
+	ShowcaseZoom = 0;
+	ShownZoom = 0;
 }

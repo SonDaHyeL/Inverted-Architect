@@ -360,7 +360,7 @@ void UWaterStreamComponent::Flow(const TArray<FIntVector>& Cells, EPuzzleDir Flo
 	const float Goal = Fade > 0 ? WaterLoudness * Fade * Volume : 0.f;
 	if (!Voice && Goal > 0)
 	{
-		Voice = UGameplayStatics::CreateSound2D(this, WaterSound, 1.f, 1.f, 0.f, nullptr, false, false);
+		Voice = PuzzleVisuals::MakeVoice(this, WaterSound);
 		if (Voice)
 		{
 			Voice->SetVolumeMultiplier(0.01f);
@@ -408,9 +408,6 @@ void UWaterStreamComponent::UpdateDrops(float DeltaSeconds)
 
 void UWaterStreamComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (Voice)
-	{
-		Voice->Stop();
-	}
+	PuzzleVisuals::FadeAway(Voice, 0.6f);
 	Super::EndPlay(Reason);
 }

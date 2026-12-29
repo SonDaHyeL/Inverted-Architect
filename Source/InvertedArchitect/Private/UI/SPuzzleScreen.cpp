@@ -262,6 +262,7 @@ void SPuzzleScreen::Construct(const FArguments& Args)
 {
 	MakeStyles(Args);
 	Screen = Args._Screen;
+	IsSettingsOpen = Args._IsSettingsOpen;
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 
 	ChildSlot
@@ -272,6 +273,7 @@ void SPuzzleScreen::Construct(const FArguments& Args)
 		+ SOverlay::Slot()[MakeShelfLayer(Args)]
 		+ SOverlay::Slot()[MakeTitleLayer(Args)]
 		+ SOverlay::Slot()[MakeMenuLayer(Args)]
+		+ SOverlay::Slot()[MakeSettingsLayer(Args)]
 		+ SOverlay::Slot()
 		[
 			SNew(SBorder)
@@ -325,10 +327,23 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 		];
 	}
 
+	const auto MakeNotice = [this, Notice](const TAttribute<bool>& IsShown)
+	{
+		return SNew(SBorder)
+			.Visibility_Lambda([Notice, IsShown] { return Notice.Get().IsEmpty() || !IsShown.Get() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			.BorderImage(&ArtBrushes[Button])
+			.Padding(FMargin(28, 12))
+			[MakeText(Notice, 18, Cream)];
+	};
+
 	return SNew(SOverlay)
 		.Visibility(ShowWhen([this] { return Screen.Get() == EPuzzleScreen::Playing; }))
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(PanelGap)
 		[
+			SNew(SVerticalBox)
+			.Visibility(EVisibility::SelfHitTestInvisible)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+			[
 			OnPanel(SNew(SVerticalBox)
 				.Visibility(EVisibility::HitTestInvisible)
 				+ SVerticalBox::Slot().AutoHeight()
@@ -362,14 +377,13 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 					.Visibility(ShowWhen([Goal = Args._GoalText] { return !Goal.Get().IsEmpty(); }))
 					[MakeText(Args._GoalText, 18, Cream)]
 				])
+			]
+			// 푸는 동안의 알림은 설명글을 가리지 않게 그 아래에 붙인다.
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(9, 6, 0, 0)[MakeNotice(InPlay)]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24, 110)
 		[
-			SNew(SBorder)
-			.Visibility_Lambda([Notice] { return Notice.Get().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
-			.BorderImage(&ArtBrushes[Button])
-			.Padding(FMargin(28, 12))
-			[MakeText(Notice, 20, Cream)]
+			MakeNotice(IsCleared)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(PanelGap)
 		[
@@ -583,16 +597,16 @@ TSharedRef<SWidget> SPuzzleScreen::MakeTitleLayer(const FArguments& Args)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Inset, 14, 0, 0)
 			[
+				SNew(SBox).WidthOverride(340)[MakeButton(LOCTEXT("Settings", "설정"), 18, Args._OnSettings)]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Inset, 14, 0, 0)
+			[
 				SNew(SBox).WidthOverride(340)[MakeButton(LOCTEXT("Quit", "끝내기"), 18, Args._OnQuit)]
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(Left + Inset, 0, 0, 44)
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 28, 0)[MakeWindowButton(Args, 13)]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)[MakeVolumeText(Args, 13)]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(180)[MakeVolumeSlider(Args)]]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(32, 0, 0, 0)[MakeResetButton(Args)]
+			MakeResetButton(Args)
 		];
 }
 
@@ -606,13 +620,11 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 	AddButton(LOCTEXT("Resume", "계속하기"), Args._OnPlay, EPuzzleUiSound::Back);
 	AddButton(LOCTEXT("Restart", "1단계부터 다시"), Args._OnRestart);
 	AddButton(LOCTEXT("OtherCube", "다른 큐브 고르기"), Args._OnShelf);
+	AddButton(LOCTEXT("Settings", "설정"), Args._OnSettings);
 	AddButton(LOCTEXT("Quit", "끝내기"), Args._OnQuit);
-	Buttons->AddSlot().AutoHeight().Padding(0, 22, 0, 0)[MakeWindowButton(Args, 14)];
-	Buttons->AddSlot().AutoHeight().Padding(0, 20, 0, 6)[MakeVolumeText(Args, 14)];
-	Buttons->AddSlot().AutoHeight()[MakeVolumeSlider(Args)];
 
 	return SNew(SBorder)
-		.Visibility_Lambda([this] { return Screen.Get() == EPuzzleScreen::Paused ? EVisibility::Visible : EVisibility::Collapsed; })
+		.Visibility_Lambda([this] { return Screen.Get() == EPuzzleScreen::Paused && !IsSettingsOpen.Get() ? EVisibility::Visible : EVisibility::Collapsed; })
 		.Cursor(EMouseCursor::Default)
 		.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
 		.BorderBackgroundColor(FLinearColor(0, 0, 0, 0.5f))
@@ -633,6 +645,42 @@ TSharedRef<SWidget> SPuzzleScreen::MakeMenuLayer(const FArguments& Args)
 				[
 					SNew(SBox).WidthOverride(320)[Buttons]
 				], FMargin(40, 30))
+		];
+}
+
+TSharedRef<SWidget> SPuzzleScreen::MakeSettingsLayer(const FArguments& Args)
+{
+	return SNew(SBorder)
+		.Visibility_Lambda([this] { return IsSettingsOpen.Get() ? EVisibility::Visible : EVisibility::Collapsed; })
+		.Cursor(EMouseCursor::Default)
+		.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
+		.BorderBackgroundColor(FLinearColor(0, 0, 0, 0.6f))
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			OnPanel(SNew(SBox).WidthOverride(360)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[MakeText(LOCTEXT("Settings", "설정"), 34, Cream, TEXT("Title"))]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 22)
+				[
+					SNew(SImage).Image(&ArtBrushes[Rule]).Visibility(EVisibility::HitTestInvisible)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)[MakeVolumeText(Args, 16)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 24)[MakeVolumeSlider(Args)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
+				[
+					MakeButton(TAttribute<FText>::CreateLambda([AreGoalsShown = Args._AreGoalsShown]
+					{
+						return AreGoalsShown.Get() ? LOCTEXT("GoalsOn", "단계 설명글  켜짐") : LOCTEXT("GoalsOff", "단계 설명글  꺼짐");
+					}), 16, Args._OnToggleGoals)
+				]
+				+ SVerticalBox::Slot().AutoHeight()[MakeWindowButton(Args, 16)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 26, 0, 0)
+				[
+					MakeButton(LOCTEXT("CloseSettings", "돌아가기 (Esc)"), 19, Args._OnCloseSettings, true, EPuzzleUiSound::Back)
+				]
+			], FMargin(40, 30))
 		];
 }
 

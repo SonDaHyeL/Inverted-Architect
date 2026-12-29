@@ -34,6 +34,28 @@ namespace
 	const FLinearColor CageBrass(0.75f, 0.42f, 0.12f);
 }
 
+void AGravityCubeManager::ShowFinished(double ViewYaw)
+{
+	Session.Finish();
+	Device->SetSoftStart();	// 앞 노래가 잦아드는 동안 서서히 들어온다.
+	const FPuzzleState& State = Session.GetState();
+	ShownPhase = State.CurrentPhase;
+	ShownAssembled = State.Assembled;
+	ShownWrapped = State.Wrapped;
+	for (int32 Index = 0; Index < ShownCells.Num(); ++Index)
+	{
+		ShownCells[Index] = FVector(State.PartCells[Index]);
+	}
+	Standing = Case->GetStandingRotation(-FRotator(0, ViewYaw + Case->GetViewYaw(), 0).Vector());
+	// 마지막 종이 울리고 노래가 제 크기로 돌아온 다음부터 이어 간다.
+	ClearStart = 0;
+	ClearGap = 0;
+	ClearStep = SlotParts.Num() + UCubeCaseComponent::NumSteps + 1;
+	ClearTime = GetClearFinaleTime() + FMath::Max<float>(HushSteps * GetClearInterval(), OpenSeconds);
+	ClearBeat = Device->GetBeat() - ClearTime / Device->GetBeatSeconds();
+	Entrance = 1;
+}
+
 void AGravityCubeManager::TickClear(float DeltaSeconds)
 {
 	if (ClearTime == 0)

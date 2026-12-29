@@ -1,9 +1,12 @@
 #include "Game/PuzzleVisuals.h"
 
+#include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Scene.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/WorldSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 USceneComponent* PuzzleVisuals::AddPivot(USceneComponent* Parent, const FTransform& Transform)
@@ -74,4 +77,24 @@ UMaterialInterface* PuzzleVisuals::MakeWood(UMaterialInterface* Wood, UObject* O
 	Made->SetVectorParameterValue(TEXT("Dark"), FLinearColor(0.018f, 0.008f, 0.004f) * Brightness);
 	Made->SetVectorParameterValue(TEXT("Light"), FLinearColor(0.12f, 0.05f, 0.02f) * Brightness);
 	return Made;
+}
+
+UAudioComponent* PuzzleVisuals::MakeVoice(const UObject* Context, USoundBase* Sound)
+{
+	return UGameplayStatics::CreateSound2D(Context->GetWorld()->GetWorldSettings(), Sound, 1.f, 1.f, 0.f, nullptr, false, false);
+}
+
+void PuzzleVisuals::FadeAway(UAudioComponent* Voice, float Seconds)
+{
+	if (!IsValid(Voice) || Voice->GetPlayState() == EAudioComponentPlayState::FadingOut)
+	{
+		return;
+	}
+	if (!Voice->IsActive())
+	{
+		Voice->DestroyComponent();
+		return;
+	}
+	Voice->bAutoDestroy = true;
+	Voice->FadeOut(Seconds, 0.f, EAudioFaderCurve::SCurve);
 }

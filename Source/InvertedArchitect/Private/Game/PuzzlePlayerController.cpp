@@ -23,6 +23,7 @@ namespace
 {
 	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
 	const TCHAR* VolumeKey = TEXT("Volume");
+	const TCHAR* ShowGoalsKey = TEXT("ShowGoals");
 	const TCHAR* OpenRowsKey = TEXT("OpenShelves");
 	constexpr double ShowcaseSpeed = 10.0;
 	constexpr float FadeSeconds = 0.3f;
@@ -86,6 +87,7 @@ void APuzzlePlayerController::BeginPlay()
 
 	GConfig->GetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
 	SetVolume(Volume);
+	GConfig->GetBool(SettingsSection, ShowGoalsKey, bShowGoals, GGameUserSettingsIni);
 
 	TArray<FText> CubeNames;
 	TArray<int32> CubeGroups;
@@ -131,6 +133,11 @@ void APuzzlePlayerController::BeginPlay()
 		.IsFullscreen_UObject(this, &APuzzlePlayerController::IsFullscreen)
 		.CanChangeWindow(!GIsEditor)
 		.OnToggleFullscreen_UObject(this, &APuzzlePlayerController::ToggleFullscreen)
+		.IsSettingsOpen_Lambda([this] { return bSettingsOpen; })
+		.OnSettings_Lambda([this] { bSettingsOpen = true; })
+		.OnCloseSettings_Lambda([this] { bSettingsOpen = false; })
+		.AreGoalsShown_Lambda([this] { return bShowGoals; })
+		.OnToggleGoals_UObject(this, &APuzzlePlayerController::ToggleGoals)
 		.CubeNames(CubeNames)
 		.CubeGroups(CubeGroups)
 		.GroupNames({LOCTEXT("Workshop", "공방"), LOCTEXT("Nature", "자연"), LOCTEXT("Sea", "바다"), LOCTEXT("Space", "외계"), LOCTEXT("Candy", "과자")})
@@ -195,6 +202,10 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 		ToggleFullscreen();
 	}
 	const AGravityCubeManager* OnTable = TitleModel ? TitleModel : Cube;
+	if (AWorkshopSet* Workshop = Cast<AWorkshopSet>(UGameplayStatics::GetActorOfClass(this, AWorkshopSet::StaticClass())))
+	{
+		Workshop->SetTheme(GetPuzzleCubes()[OnTable->GetCubeIndex()].Theme);
+	}
 	Showcase = TitleModel ? 1.0 : FMath::FInterpTo(Showcase, Cube->GetShowcaseAlpha(), static_cast<double>(DeltaTime), ShowcaseSpeed);
 	Aside = Screen == EPuzzleScreen::Title ? 1.0 : FMath::FInterpTo(Aside, 0.0, static_cast<double>(DeltaTime), ShowcaseSpeed);
 	CameraPawn->SetAside(TitleSide * Aside, TitleBack * Aside);
@@ -208,7 +219,12 @@ void APuzzlePlayerController::PlayerTick(float DeltaTime)
 	{
 		return;	// 화면이 바뀌는 동안에는 조작을 받지 않는다.
 	}
-	if (WasInputKeyJustPressed(EKeys::Escape) && Screen != EPuzzleScreen::Title)
+	if (bSettingsOpen && WasInputKeyJustPressed(EKeys::Escape))
+	{
+		PlayUiSound(EPuzzleUiSound::Back);
+		bSettingsOpen = false;
+	}
+	else if (WasInputKeyJustPressed(EKeys::Escape) && Screen != EPuzzleScreen::Title)
 	{
 		PlayUiSound(Screen == EPuzzleScreen::Playing ? EPuzzleUiSound::Click : EPuzzleUiSound::Back);
 		if (Screen == EPuzzleScreen::Shelf)
@@ -439,9 +455,22 @@ void APuzzlePlayerController::PlayCube(int32 Index)
 {
 	StopSolve();
 	LeaveShelf();
-	if (Cube->GetCubeIndex() != Index)
+	APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>();
+	const bool bOther = Cube->GetCubeIndex() != Index;
+	// 다시 풀던 중이면 그대로 이어 간다.
+	const bool bFinished = IsCubeDone(Index) && (bOther || (!Cube->GetSession().IsCleared() && !Cube->GetSession().CanUndo()));
+	if (bOther || bFinished)
 	{
 		ChangeCube(Index);
+		if (CameraPawn)
+		{
+			CameraPawn->ResetShowcaseZoom();
+		}
+	}
+	if (bFinished && CameraPawn)
+	{
+		Cube->ShowFinished(CameraPawn->GetView().Yaw);
+		Showcase = 1;
 	}
 	FacedPhase = INDEX_NONE;
 	LookedAroundPhase = INDEX_NONE;
@@ -613,6 +642,10 @@ void APuzzlePlayerController::TickShelf()
 	if (HoveredCube != INDEX_NONE && WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
 		PlayUiSound(EPuzzleUiSound::Pick);
+		if (HoveredCube != Cube->GetCubeIndex())
+		{
+			Cube->FadeMusicAway();	// 화면이 어두워지기 시작할 때부터 줄인다.
+		}
 		FadeTo([this, Index = HoveredCube] { PlayCube(Index); });
 	}
 }
@@ -732,6 +765,13 @@ void APuzzlePlayerController::SaveVolume()
 	GConfig->SetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 	Cube->PlayVolumeSample();
+}
+
+void APuzzlePlayerController::ToggleGoals()
+{
+	bShowGoals = !bShowGoals;
+	GConfig->SetBool(SettingsSection, ShowGoalsKey, bShowGoals, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 bool APuzzlePlayerController::IsFullscreen() const
@@ -896,7 +936,7 @@ FText APuzzlePlayerController::GetSolveText() const
 
 FText APuzzlePlayerController::GetGoalText() const
 {
-	if (!Cube || Cube->GetSession().IsCleared())
+	if (!bShowGoals || !Cube || Cube->GetSession().IsCleared())
 	{
 		return FText::GetEmpty();
 	}

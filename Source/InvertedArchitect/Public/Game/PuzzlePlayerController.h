@@ -27,8 +27,10 @@ public:
 
 	/** 시작 화면이나 메뉴를 닫고 퍼즐로 돌아간다. */
 	void Play();
-	/** GetPuzzleCubes의 번호로 큐브를 골라 시작한다. 이미 꺼낸 큐브면 하던 곳에서 이어진다. */
+	/** GetPuzzleCubes의 번호로 큐브를 골라 시작한다. 이미 꺼낸 큐브면 하던 곳에서 이어지고, 완성한 적이 있는 큐브면 완성품으로 놓인다. */
 	void PlayCube(int32 Index);
+	/** 탁자의 큐브를 첫 단계부터 다시 푼다. */
+	void Restart();
 	/** 큐브를 고르는 진열장으로 간다. */
 	void OpenShelf();
 	/** 지금 탁자에 있는 큐브. */
@@ -75,13 +77,13 @@ private:
 	bool IsCubeDone(int32 Index) const { return DoneCubes.Contains(Index); }
 	/** 완성한 큐브를 기억해 진열장에 완성품으로 놓는다. */
 	void MarkCubeDone();
-	void Restart();
 	void Quit();
 	void Undo();
 	void ResetPhase();
 	void SetVolume(float NewVolume);
 	/** 다음에 켰을 때도 같은 크기로 들리게 저장한다. */
 	void SaveVolume();
+	void ToggleGoals();
 	bool IsFullscreen() const;
 	/** 전체 화면과 창 모드를 오가고, 다음에 켰을 때도 유지되게 저장한다. */
 	void ToggleFullscreen();
@@ -178,5 +180,8 @@ private:
 	bool bPretending = false;	// 완성한 척하는 동안에는 저장하지 않는다.
 	EPuzzleScreen Screen{};	// 시작 화면부터
 	float Volume = 0.8f;
+	/** 단계마다 나오는 설명글을 보일지. 저장된다. */
+	bool bShowGoals = true;
+	bool bSettingsOpen = false;
 	TSharedPtr<SPuzzleScreen> Hud;
 };

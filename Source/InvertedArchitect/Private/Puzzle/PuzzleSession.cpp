@@ -15,6 +15,23 @@ void FPuzzleSession::Restart()
 	History.Reset();
 }
 
+void FPuzzleSession::Finish()
+{
+	Restart();
+	FPuzzleState& State = Current.State;
+	State.CurrentPhase = Level.NumPhases;
+	for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
+	{
+		if (Level.Parts[Index].Slot.IsSet())
+		{
+			State.Assembled[Index] = true;
+			State.Wrapped[Index] = false;
+			State.PartCells[Index] = Level.Parts[Index].Slot.GetValue();
+		}
+	}
+	Current.PhaseStart = State;
+}
+
 bool FPuzzleSession::TryMove(const FPuzzleMove& Move, TArray<FPuzzleEvent>* OutEvents)
 {
 	if (!FPuzzleSolver::CanApplyMove(Level, Current.State, Move))

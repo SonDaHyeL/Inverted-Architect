@@ -48,6 +48,10 @@ public:
 	void SetVolume(float NewVolume) { Volume = NewVolume; }
 	/** 움직이기만 하고 소리를 내지 않는다. 등록하기 전에만 부른다. */
 	void SetSilent() { bSilent = true; }
+	/** 이 큐브를 떠날 때 노래를 서서히 줄인다. 그 뒤로는 다시 틀지 않는다. */
+	void FadeAway();
+	/** 다음에 트는 노래를 서서히 키운다. */
+	void SetSoftStart() { bSoftStart = true; }
 	/** 메트로놈을 켜거나 끈다. 깨어난 장치가 많을수록 작아지고, 다 깨어나면 들리지 않는다. */
 	void SetTicking(bool bNewTicking) { bTicking = bNewTicking; }
 	bool IsMusicPlaying() const { return bPlaying; }
@@ -137,6 +141,7 @@ private:
 	bool bPlaying = false;
 	bool bTicking = false;
 	bool bSilent = false;
+	bool bSoftStart = false;
 	float Volume = 1.f;
 
 	UPROPERTY()
