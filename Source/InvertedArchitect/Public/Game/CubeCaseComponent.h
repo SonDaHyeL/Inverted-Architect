@@ -39,6 +39,8 @@ public:
 
 	/** 진열장에 놓을 작은 모형으로 만든다. 방 전체를 쓰는 연출은 큐브 둘레로 줄이거나 뺀다. Build 다음에 부른다. */
 	void SetExhibit() { bExhibit = true; }
+	/** 조각의 +X가 앞, +Z가 위인 좌표를 큐브 기준으로 바꾼다. Build 다음에 쓴다. */
+	const FQuat& GetStanding() const { return LocalStanding; }
 	/** 다 붙은 외장을 Turn만큼 돌렸을 때 들어가는 상자. 큐브의 가운데가 원점이다. */
 	virtual FBox GetExhibitBox(const FQuat& Turn) const;
 
@@ -74,8 +76,6 @@ protected:
 	/** 생성자에서 부른다. */
 	void LoadMeshes(TConstArrayView<const TCHAR*> Names);
 	void SetStanding(const FVector& Front, const FVector& Up);
-	/** 조각의 +X가 앞, +Z가 위인 좌표를 큐브 기준으로 바꾼다. */
-	const FQuat& GetStanding() const { return LocalStanding; }
 
 	/** From은 날아오기 시작하는 쪽이다. Parent를 비우면 외장에 바로 붙는다. */
 	UStaticMeshComponent* AddPiece(int32 Step, const TCHAR* Mesh, const FTransform& Transform, const FVector& From, const FLinearColor& Color, const FPuzzleFinish& Finish, bool bWood = false, USceneComponent* Parent = nullptr);

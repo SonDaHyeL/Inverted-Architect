@@ -138,3 +138,37 @@ save('S_Warp', faraway(e, 0.2, 0.45), 0.42);
 // 통로: 빈 관 속을 슈웅 지나간다.
 e = blank(0.9); rustle(e, 0, 1.6, 11, 450, 1900, 0.06); bubble(e, 0.02, LA * 1.5, MI * 2, 0.32, 12); ring(e, 0.03, 0.16, [[LA, 1, 9], [MI * 2, 0.4, 9]], { attack: 0.05 });
 save('S_Tunnel', faraway(e, 0.11, 0.45), 0.36);
+
+// 과자: 비스킷과 사탕. 짧고 폭신하며, 어느 노래에도 어울리도록 도와 솔만 쓴다.
+const DO = 261.63, SOL = 392;
+// 말랑한 것이 튀는 소리. from에서 to로 미끄러진 뒤 wobble(반음)만큼 출렁이며 잦아든다.
+function boing(a, at, from, to, gain, { decay = 14, wobble = 0, rate = 15, slide = 45 } = {}) {
+	const start = Math.round(at * R), n = a.length - start;
+	let turn = 0;
+	for (let i = 0; i < n; i++) {
+		const t = i / R, f = (to + (from - to) * Math.exp(-t * slide)) * Math.pow(2, wobble * Math.sin(2 * Math.PI * rate * t) * Math.exp(-t * 9) / 12);
+		turn += 2 * Math.PI * f / R;
+		a[start + i] += gain * (Math.sin(turn) + 0.18 * Math.sin(2 * turn) * Math.exp(-t * 20) + 0.08 * Math.sin(3 * turn) * Math.exp(-t * 35)) * Math.min(1, t / 0.003) * Math.exp(-t * decay) * Math.min(1, (n - i) / (0.02 * R));
+	}
+}
+// 큐브: 젤리를 뽁 누른다. 가장 자주 나는 소리라 짧게 한 번만 낸다.
+e = blank(0.28); boing(e, 0, DO * 1.3, SOL * 2, 1, { decay: 21, slide: 38 });
+save('S_Candy_Turn', e, 0.46);
+// 중력 화살표: 사탕 두 알이 부딪힌다.
+e = blank(0.6); ring(e, 0, 1, [[SOL * 4, 1, 22], [SOL * 9.2, 0.18, 40]]); ring(e, 0.07, 0.75, [[DO * 8, 1, 17], [DO * 18.4, 0.14, 36]]);
+save('S_Candy_Bias', e, 0.32);
+// 부딪힘: 마시멜로가 뽀용 튄다.
+e = blank(0.5); boing(e, 0, SOL * 1.5, DO * 2, 1, { decay: 10, wobble: 2.4, rate: 13 }); ring(e, 0, 0.35, [[DO / 2, 1, 26]], { attack: 0.004, bend: 4 });
+save('S_Candy_Land', e, 0.52);
+// 끼워짐: 뽁 들어가고 설탕이 또르르 반짝인다.
+e = blank(1.1); bubble(e, 0, DO, SOL * 2, 1, 26); ring(e, 0, 0.6, [[DO / 2, 1, 18]], { attack: 0.003, bend: 3 }); [[0.07, DO * 4], [0.13, SOL * 4], [0.19, DO * 8]].forEach(([t, f], i) => ring(e, t, 0.36 - i * 0.06, [[f, 1, 7], [f * 2.76, 0.16, 16]]));
+save('S_Candy_Lock', e, 0.66);
+// 장난감 피아노
+e = blank(1.5); ring(e, 0, 1, pitched([[1, 1, 3.6], [2, 0.12, 6], [2.92, 0.2, 10], [5.4, 0.07, 20]]), { attack: 0.002 });
+save('S_Candy_Note', e, 0.5);
+// 캐러멜: 쩍 달라붙었다가 천천히 늘어진다.
+e = blank(0.6); bubble(e, 0, 420, 150, 1, 17); bubble(e, 0.06, 190, 330, 0.55, 14); rustle(e, 0, 1.1, 34, 300, 1500, 0.004);
+save('S_Caramel', e, 0.55);
+// 젤리: 띠용 튀어 오른다.
+e = blank(0.55); boing(e, 0, DO * 1.2, DO * 2.6, 1, { decay: 9, wobble: 3.4, rate: 11 }); ring(e, 0.02, 0.22, [[SOL * 4, 1, 16]]);
+save('S_Jelly', e, 0.5);

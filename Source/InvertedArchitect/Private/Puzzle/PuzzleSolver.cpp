@@ -109,8 +109,8 @@ namespace
 	/** 부품이 움직이는 까닭. */
 	enum class EPull : uint8 { Floor, Bias, Bubble };
 
-	/** 까닭이 같은 부품을 모두 끝까지 떨어뜨리거나 띄운다. Held는 이번 조작에서 방울에 막 싸여 멈춘 부품이고, Warped는 이미 웜홀을 지난 부품이다. 하나라도 움직이면 true. */
-	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPull Pull, TArray<bool>& Held, TArray<bool>& Warped, TArray<FPuzzleEvent>* OutEvents)
+	/** 까닭이 같은 부품을 모두 끝까지 떨어뜨리거나 띄운다. Held는 이번 조작에서 방울에 막 싸였거나 캐러멜에 붙어 멈춘 부품이고, Warped는 이미 웜홀을 지난 부품, Bounced는 이미 젤리에 튕긴 부품이다. 하나라도 움직이면 true. */
+	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPull Pull, TArray<bool>& Held, TArray<bool>& Warped, TArray<bool>& Bounced, TArray<FPuzzleEvent>* OutEvents)
 	{
 		const EPuzzleGravity Gravity = Pull == EPull::Bias ? EPuzzleGravity::Biased : EPuzzleGravity::Normal;
 		const bool bFloats = Pull == EPull::Bubble;
@@ -138,7 +138,7 @@ namespace
 			FIntVector From = State.PartCells[Index];
 			FIntVector To = From;
 			bool bCaught = false;
-			while (!bCaught && !IsBlocked(Level, State, Index, To, Dir))
+			while (!bCaught && !Held[Index] && !IsBlocked(Level, State, Index, To, Dir))
 			{
 				To += Dir;
 				bCaught = Pull == EPull::Floor && Level.HasVent(To, State.CurrentPhase);
@@ -157,6 +157,30 @@ namespace
 					Warped[Index] = true;
 					bAnyMoved = true;
 					From = To = State.PartCells[Index] = *Exit;
+				}
+				Held[Index] = Level.HasCaramel(To, State.CurrentPhase);
+				const FPuzzleJelly* Jelly = Bounced[Index] ? nullptr : Level.FindJelly(To, State.CurrentPhase);
+				if (!Jelly)
+				{
+					continue;
+				}
+				const FIntVector Kick = PuzzleDirToVector(Jelly->Kick);
+				FIntVector End = To;
+				while (!Held[Index] && !IsBlocked(Level, State, Index, End, Kick))
+				{
+					End += Kick;
+					Held[Index] = Level.HasCaramel(End, State.CurrentPhase);
+				}
+				if (End != To)
+				{
+					if (OutEvents)
+					{
+						OutEvents->Add({EPuzzleEventType::PartFell, Index, From, To});
+						OutEvents->Add({EPuzzleEventType::PartBounced, Index, To, End});
+					}
+					Bounced[Index] = true;
+					bAnyMoved = true;
+					From = To = State.PartCells[Index] = End;
 				}
 			}
 			if (bCaught)
@@ -267,21 +291,22 @@ namespace
 
 	/**
 	 * 모든 부품이 멈출 때까지 떨어뜨린 뒤 조립하고, Phase가 끝나면 다음 부품을 풀어 반복한다.
-	 * 부품은 서로 밀지 않고, 자기 중력 방향과 물이 꺾이는 방향으로만 움직이므로 반드시 끝난다. 방울에 싸인 부품은 떠오르기만 하고, 성게에 닿아 터지면 다시 가라앉는다. 한 조작에서 두 번 떠오르거나 웜홀을 두 번 지나지는 않는다.
+	 * 부품은 서로 밀지 않고, 자기 중력 방향과 물이 꺾이는 방향으로만 움직이므로 반드시 끝난다. 방울에 싸인 부품은 떠오르기만 하고, 성게에 닿아 터지면 다시 가라앉는다. 한 조작에서 두 번 떠오르거나, 웜홀을 두 번 지나거나, 젤리에 두 번 튕기지는 않는다.
 	 */
 	void Settle(const FPuzzleLevel& Level, FPuzzleState& State, TArray<FPuzzleEvent>* OutEvents)
 	{
 		TArray<bool> Held;
 		Held.Init(false, Level.Parts.Num());
 		TArray<bool> Warped = Held;
+		TArray<bool> Bounced = Held;
 		while (!FPuzzleSolver::IsCleared(Level, State))
 		{
 			bool bMoved;
 			do
 			{
-				bMoved = DropParts(Level, State, EPull::Floor, Held, Warped, OutEvents);
-				bMoved |= DropParts(Level, State, EPull::Bubble, Held, Warped, OutEvents);
-				bMoved |= DropParts(Level, State, EPull::Bias, Held, Warped, OutEvents);
+				bMoved = DropParts(Level, State, EPull::Floor, Held, Warped, Bounced, OutEvents);
+				bMoved |= DropParts(Level, State, EPull::Bubble, Held, Warped, Bounced, OutEvents);
+				bMoved |= DropParts(Level, State, EPull::Bias, Held, Warped, Bounced, OutEvents);
 				if (!bMoved)
 				{
 					bMoved = SweepParts(Level, State, OutEvents) || GrowSeed(Level, State, OutEvents);	// 물길은 떨어지던 부품이 모두 멈춘 뒤에 정해진다.
@@ -390,9 +415,9 @@ bool FPuzzleSolver::CanApplyMove(const FPuzzleLevel& Level, const FPuzzleState& 
 	{
 		return ArePerpendicular(State.FloorDir, Move.NewDir);
 	}
-	if (Level.HasHatch(State.CurrentPhase) && !Level.NeedsBias(State.CurrentPhase, State.Assembled))
+	if (Level.StirsOnAnyMove(State.CurrentPhase) && !Level.NeedsBias(State.CurrentPhase, State.Assembled))
 	{
-		return false;	// 움직일 파란 부품도 없이 해치만 여닫을 수는 없다.
+		return false;	// 움직일 파란 부품도 없이 해치만 여닫거나 캐러멜에 붙은 부품만 떼어 낼 수는 없다.
 	}
 	return State.CurrentPhase >= Level.BiasUnlockPhase && ArePerpendicular(State.BiasDir, Move.NewDir);
 }

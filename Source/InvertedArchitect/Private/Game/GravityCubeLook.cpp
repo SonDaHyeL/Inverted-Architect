@@ -6,6 +6,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Game/BubbleComponent.h"
+#include "Game/CaramelComponent.h"
+#include "Game/JellyComponent.h"
 #include "Game/CubeCaseComponent.h"
 #include "Game/CubeDeviceComponent.h"
 #include "Game/GravityCubeShared.h"
@@ -42,6 +44,10 @@ namespace
 	const FLinearColor WaitingBrass(1.f, 0.07f, 0.13f);	// 아직 끼울 수 없는 일반 부품
 	const FLinearColor Gold(1.f, 0.6f, 0.05f);
 	const FLinearColor RisesColor(0.95f, 0.06f, 0.02f);	// 다음 수에 솟을 해치의 등
+	constexpr float GrowSeconds = 0.55f;		// 장식 하나가 돋는 시간
+	constexpr float WitherSpeed = 3.f;		// 되돌리면 돋을 때보다 이만큼 빨리 사라진다.
+	constexpr double SunkDepth = 2.6;		// 돋기 전의 장식이 몸통 속에 숨는 깊이 (cm)
+	constexpr float RipenSpeed = 0.3f;		// 몸통이 1초에 물드는 정도
 	constexpr double HatchRise = 0.86;		// 들어간 해치가 숨는 깊이 (칸)
 }
 
@@ -188,6 +194,63 @@ void AGravityCubeManager::UpdateWarps(float DeltaSeconds)
 	}
 	const bool bShown = ShownPhase < Level.NumPhases;
 	Warps->Show(ShownPhase, bShown ? (ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.f, 1.f) : 1.f) : 0.f, Resting, DeltaSeconds);
+}
+
+void AGravityCubeManager::UpdateCaramels(float DeltaSeconds)
+{
+	if (!Caramels && !Jellies)
+	{
+		return;
+	}
+	const FPuzzleLevel& Level = Session.GetLevel();
+	TArray<FVector> Resting;
+	for (int32 Index = 0; Index < ShownCells.Num(); ++Index)
+	{
+		if (Level.IsActive(Index, ShownPhase) && Landed[Index])
+		{
+			Resting.Add(ShownCells[Index]);
+		}
+	}
+	const bool bShown = ShownPhase < Level.NumPhases;
+	const float Size = bShown ? (ShownPhase > 0 ? FMath::Clamp(PhaseTime / AppearSeconds, 0.f, 1.f) : 1.f) : 0.f;
+	if (Caramels)
+	{
+		Caramels->Show(ShownPhase, Size, Resting, DeltaSeconds);
+	}
+	if (Jellies)
+	{
+		Jellies->Show(ShownPhase, Size, Resting, DeltaSeconds);
+	}
+}
+
+void AGravityCubeManager::UpdateGrowth(float DeltaSeconds)
+{
+	for (FGrowingTrim& Trim : GrowingTrims)
+	{
+		const float End = Trim.Delay + GrowSeconds;
+		Trim.Time = FMath::Clamp(Trim.Time + DeltaSeconds * (ShownAssembled[Trim.Part] ? 1.f : -WitherSpeed), 0.f, End);
+		const double Share = FMath::Clamp((Trim.Time - Trim.Delay) / GrowSeconds, 0.f, 1.f);
+		UStaticMeshComponent* Mesh = TrimMeshes[Trim.Mesh];
+		Mesh->SetVisibility(Share > 0);
+		if (Share <= 0)
+		{
+			continue;
+		}
+		// 살짝 지나쳤다가 제자리에 앉는다.
+		const double Grown = 1.0 - FMath::Square(1.0 - Share) * FMath::Cos(Share * UE_DOUBLE_PI * 1.5);
+		if (Trim.bPops)
+		{
+			Mesh->SetRelativeScale3D(FVector(0.2 * FMath::Max(Grown, 0.01)));
+		}
+		else if (Trim.Out.IsZero())
+		{
+			Mesh->SetRelativeScale3D(FVector(0.2 * FMath::Lerp(0.92, 1.0, Grown)));	// 큐브 속에서 배어 나온다.
+		}
+		else
+		{
+			Mesh->SetRelativeLocation(Trim.Place - Trim.Out * SunkDepth * (1.0 - Grown));
+		}
+	}
 }
 
 void AGravityCubeManager::UpdateSeaScene(float DeltaSeconds)
@@ -379,9 +442,24 @@ void AGravityCubeManager::UpdateColors()
 	const float GoldAlpha = GetGoldAlpha();
 	const float Uncovered = Case->HidesCube() ? 1.f - FMath::Clamp(CaseSteps, 0.0, 1.0) : 1.f;	// 외장이 덮이면 구멍의 빛이 새지 않게 끈다.
 	const FLinearColor Bright = GetCube().ClearedColor / GetCube().Color;
+	FLinearColor Tint = FLinearColor::White;
+	if (const FCubeBody* Body = GetBody(); Body && Body->Raw != FLinearColor::White)
+	{
+		int32 NumFilled = 0;
+		for (const int32 Part : SlotParts)
+		{
+			NumFilled += ShownAssembled[Part] ? 1 : 0;
+		}
+		Ripeness = FMath::FInterpConstantTo(Ripeness, static_cast<float>(NumFilled) / SlotParts.Num(), GetWorld()->GetDeltaSeconds(), RipenSpeed);
+		Tint = FMath::Lerp(Body->Raw, FLinearColor::White, Ripeness);
+		for (const int32 Part : SlotParts)
+		{
+			PuzzleVisuals::SetColor(SlotCovers[Part], GetCube().Color * Tint);
+		}
+	}
 	for (int32 Index = 0; Index < CoreMeshes.Num(); ++Index)
 	{
-		PuzzleVisuals::SetColor(CoreMeshes[Index], FMath::Lerp(CoreColors[Index], CoreColors[Index] * Bright, GoldAlpha));
+		PuzzleVisuals::SetColor(CoreMeshes[Index], FMath::Lerp(CoreColors[Index], CoreColors[Index] * Bright, GoldAlpha) * Tint);
 		if (Tunnel)
 		{
 			CoreMeshes[Index]->SetVisibility(!Level.IsTunnelCell(CoreCells[Index], ShownPhase));

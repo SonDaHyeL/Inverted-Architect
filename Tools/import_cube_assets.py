@@ -22,7 +22,7 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
     mesh = U.load_asset('/Game/Meshes/' + name)
     box = mesh.get_bounding_box()
     U.log('mesh %s %s %s' % (name, box.min, box.max))
-    if name.startswith(('SM_Whale_Mother', 'SM_Whale_Sea', 'SM_Seasons_LandGround', 'SM_Seasons_LandStream')):
+    if name.startswith(('SM_Whale_Mother', 'SM_Whale_Sea', 'SM_Seasons_LandGround', 'SM_Seasons_LandStream', 'SM_House_LandGround', 'SM_House_LandRiver')):
         # 정점을 굽이치게 하거나 방보다 커서 나나이트를 쓰지 않는다.
         nanite = mesh.get_editor_property('nanite_settings')
         nanite.set_editor_property('enabled', False)
@@ -32,7 +32,7 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
 for name in import_all('Audio/*.wav', '/Game/Audio'):
     wave = U.load_asset('/Game/Audio/' + name)
     # 음악의 겹만 되풀이한다. 효과음까지 되풀이하면 한 번 난 소리가 그치지 않는다.
-    once = name.endswith(('_Chime', '_Bubble', '_Turn', '_Bias', '_Land', '_Lock', '_Note', '_Warp', '_Tunnel'))
+    once = name.endswith(('_Chime', '_Bubble', '_Turn', '_Bias', '_Land', '_Lock', '_Note', '_Warp', '_Tunnel', '_Caramel', '_Jelly'))
     wave.set_editor_property('looping', not once)
     if not once:
         # 아직 안 들리는 겹도 같은 자리에서 계속 돌아야 박자가 맞는다.
@@ -482,6 +482,79 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Cosmos'):
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_Cosmos')
 
+# 컵케이크 큐브의 스펀지. 잔구멍이 숭숭하고 칸의 모서리는 더 노릇하다. 마시멜로는 흰빛과 색이 번갈아 휘감긴다.
+SPONGE = NOISE + '''
+float3 P = Position + 50.0 + Offset * 100.0;
+float3 A = abs(Position);
+float Edge = max(max(min(A.x, A.y), min(A.y, A.z)), min(A.x, A.z));
+float Pore = smoothstep(0.66, 0.84, Noise.At(P * 0.3)) * 0.55 + smoothstep(0.66, 0.84, Noise.At(P * 0.62 + 9.0)) * 0.45;
+float Tone = 0.84 + 0.32 * Noise.At(P * 0.045);
+return Color * Tone * lerp(float3(1, 1, 1), float3(0.74, 0.58, 0.44), Pore) * lerp(float3(1, 1, 1), float3(0.8, 0.62, 0.45), smoothstep(39.0, 49.0, Edge));
+'''
+MARSHMALLOW = NOISE + '''
+float Wave = Noise.At(Position * float3(0.017, 0.022, 0.026) + 3.3 + 0.35 * Noise.At(Position * 0.05));
+return lerp(Color, float3(0.88, 0.8, 0.76), smoothstep(0.4, 0.47, Wave));
+'''
+# 딸기 쇼트케이크: 스펀지 사이에 생크림과 딸기 조각이 보이고, 윗면은 크림이다. 딸기는 무섭지 않게 옅은 분홍으로 칠한다.
+SHORTCAKE = NOISE + '''
+float3 P = Position + 50.0 + Offset * 100.0;
+float Pore = smoothstep(0.66, 0.84, Noise.At(P * 0.3)) * 0.55 + smoothstep(0.66, 0.84, Noise.At(P * 0.62 + 9.0)) * 0.45;
+float3 Cake = Color * (0.86 + 0.28 * Noise.At(P * 0.045)) * lerp(float3(1, 1, 1), float3(0.78, 0.62, 0.46), Pore);
+float Along = abs(Position.x) > abs(Position.y) ? Position.y : Position.x;
+float Middle = abs(Position.z + 2.0 * sin(Along * 0.12 + Offset.x * 5.0));
+float3 Cream = float3(0.9, 0.83, 0.72) * (0.94 + 0.1 * Noise.At(P * 0.09));
+float Slice = pow(abs(Along) / 15.0, 1.6) + pow(Middle / 7.5, 1.6);
+Cream = lerp(Cream, lerp(float3(0.95, 0.5, 0.5), float3(0.88, 0.2, 0.25), smoothstep(0.1, 0.75, Slice)), smoothstep(1.08, 0.96, Slice));
+float Side = step(max(abs(Position.x), abs(Position.y)), 49.2) * step(49.2, abs(Position.z));
+return lerp(lerp(Cream, Cake, smoothstep(11.0, 12.4, Middle)), float3(0.9, 0.83, 0.72), max(Side, smoothstep(41.0, 42.5, Position.z + 2.0 * sin(Along * 0.2))) * step(0.0, Position.z));
+'''
+# 아이스크림 샌드위치: 두 장의 과자 사이에 바닐라 크림이 있다.
+SANDWICH = NOISE + '''
+float Cookie = smoothstep(19.0, 20.0, abs(Position.z));
+float Grain = Noise.At(Position * 0.16) * 0.6 + Noise.At(Position * 0.4) * 0.4;
+return lerp(float3(0.92, 0.85, 0.74) * (0.94 + 0.1 * Grain), Color * (0.78 + 0.45 * Grain), Cookie);
+'''
+# 브라우니: 위에서 캐러멜이 흘러내린다.
+BROWNIE = NOISE + '''
+float Along = abs(Position.x) > abs(Position.y) ? Position.y : Position.x;
+float Grain = Noise.At(Position * 0.13) * 0.6 + Noise.At(Position * 0.34) * 0.4;
+float Drip = Position.z - 24.0 + 11.0 * sin(Along * 0.13 + 1.0) + 5.0 * sin(Along * 0.27);
+return lerp(Color * (0.55 + 0.95 * Grain), float3(0.42, 0.13, 0.018), smoothstep(-1.0, 1.0, Drip));
+'''
+# 설탕을 묻힌 것: 하얀 알갱이가 촘촘히 반짝인다.
+SUGAR = NOISE + '''
+float Grain = smoothstep(0.6, 0.78, Noise.At(Position * 0.85)) * 0.6 + smoothstep(0.66, 0.8, Noise.At(Position * 1.7 + 7.0)) * 0.5;
+return lerp(Color * (0.85 + 0.3 * Noise.At(Position * 0.06)), float3(0.95, 0.93, 0.92), saturate(Grain) * 0.62);
+'''
+for title, code, sources in (
+    ('M_Shortcake', SHORTCAKE, dict(Position=('LocalPosition', {}), Offset=('VectorParameter', dict(parameter_name='Offset', default_value=U.LinearColor(0, 0, 0, 0))))),
+    ('M_Sandwich', SANDWICH, dict(Position=('LocalPosition', {}))),
+    ('M_Brownie', BROWNIE, dict(Position=('LocalPosition', {}))),
+    ('M_Sugar', SUGAR, dict(Position=('LocalPosition', {}))),
+    ('M_Sponge', SPONGE, dict(Position=('LocalPosition', {}), Offset=('VectorParameter', dict(parameter_name='Offset', default_value=U.LinearColor(0, 0, 0, 0))))),
+    ('M_Marshmallow', MARSHMALLOW, dict(Position=('LocalPosition', {})))):
+    if U.EditorAssetLibrary.does_asset_exist('/Game/Materials/' + title):
+        continue
+    sources['Color'] = ('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(.7, .4, .15, 1)))
+    m, shape = make_coded(title, code, U.CustomMaterialOutputType.CMOT_FLOAT3, sources)
+    P = U.MaterialProperty
+    lib.connect_material_property(shape, '', P.MP_BASE_COLOR)
+    for name, value, prop in (('Metallic', 0, P.MP_METALLIC), ('Roughness', .8, P.MP_ROUGHNESS), ('Glow', .03, None)):
+        n = lib.create_material_expression(m, U.MaterialExpressionScalarParameter, -400, 400)
+        n.set_editor_property('parameter_name', name)
+        n.set_editor_property('default_value', value)
+        if prop:
+            lib.connect_material_property(n, '', prop)
+        else:
+            glow = lib.create_material_expression(m, U.MaterialExpressionMultiply, -150, 400)
+            lib.connect_material_expressions(shape, '', glow, 'A')
+            lib.connect_material_expressions(n, '', glow, 'B')
+            lib.connect_material_property(glow, '', P.MP_EMISSIVE_COLOR)
+    m.set_editor_property('used_with_nanite', True)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made ' + title)
+
 # 웜홀 큐브의 마지막에 방을 채우는 다른 은하. 안쪽을 보는 공(SM_Whale_SeaDome)에 쓰고 스스로 빛난다. 모델의 뒤쪽(-X)이 화면의 가운데이고, 나선 은하는 왼쪽에 뜬다.
 GALAXY = NOISE + STARS + '''
 #define FBM(P) (Noise.At(P) * 0.5 + Noise.At((P) * 2.1) * 0.27 + Noise.At((P) * 4.3) * 0.15 + Noise.At((P) * 8.7) * 0.08)
@@ -684,3 +757,65 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_SeasonLand'):
     lib.recompile_material(m)
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_SeasonLand')
+
+# 과자 집 큐브의 마지막에 방을 채우는 과자 나라. 화면의 가운데는 모델의 뒤쪽(-X)이고, 언덕의 자리는 Tools/make_house_meshes.js와 같다. 가져올 때 y가 뒤집힌다.
+CANDY_SKY = NOISE + '''
+#define FBM(P) (Noise.At(P) * 0.5 + Noise.At((P) * 2.1) * 0.27 + Noise.At((P) * 4.3) * 0.15 + Noise.At((P) * 8.7) * 0.08)
+float3 D = normalize(Position);
+float H = D.z;
+float Sun = saturate(dot(D, normalize(float3(-0.85, -0.5, 0.1))));
+float3 C = lerp(lerp(float3(1.0, 0.56, 0.36), float3(0.92, 0.36, 0.5), smoothstep(0.02, 0.3, H)), float3(0.34, 0.3, 0.78), smoothstep(0.16, 0.75, H));
+C += float3(0.5, 0.32, 0.1) * pow(Sun, 5.0) * 0.7;
+float3 Q = float3(D.xy / (max(H, 0.0) + 0.4) * 1.9 + float2(Time * 0.005, Time * 0.008), 3.0);
+float Cloud = smoothstep(0.5, 0.66, FBM(Q)) * smoothstep(0.02, 0.2, H);
+return lerp(C, float3(1.0, 0.86, 0.88), Cloud * 0.6) * Color;
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_CandySky'):
+    m, shape = make_coded('M_CandySky', CANDY_SKY, U.CustomMaterialOutputType.CMOT_FLOAT3, dict(
+        Position=('LocalPosition', {}), Time=('Time', {}),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(1, 1, 1, 1)))))
+    m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT)
+    lib.connect_material_property(shape, '', U.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_CandySky')
+
+CANDY_LAND = NOISE + '''
+#define FBM(P) (Noise.At(P) * 0.5 + Noise.At((P) * 2.1) * 0.27 + Noise.At((P) * 4.3) * 0.15 + Noise.At((P) * 8.7) * 0.08)
+float3 P = Position + 700.0;
+float R = length(Position.xy);
+float4 Hills[6] = {float4(-470, 330, 150, 1), float4(-540, -430, 170, 1), float4(-560, 90, 160, 0), float4(-330, -90, 85, 0), float4(-300, 230, 95, 1), float4(-590, -170, 120, 1)};
+float Pink = 0.0, Top = 0.0;
+for (int I = 0; I < 6; ++I)
+{
+    float2 Off = Position.xy - Hills[I].xy;
+    float E = exp(-dot(Off, Off) / (Hills[I].z * Hills[I].z));
+    Pink += E * Hills[I].w;
+    Top = max(Top, E);
+}
+float Wave = FBM(P * 0.012), Fine = FBM(P * 0.09);
+float Swirl = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(Position.z * 0.24 + Wave * 26.0));
+float3 Mint = lerp(float3(0.16, 0.56, 0.36), float3(0.32, 0.7, 0.5), Swirl * 0.55 + 0.3 * Fine);
+float3 Rose = lerp(float3(0.82, 0.2, 0.32), float3(0.92, 0.45, 0.52), Swirl);
+float3 C = lerp(Mint, Rose, smoothstep(0.24, 0.32, Pink + (Wave - 0.5) * 0.2));
+C = lerp(C, float3(0.96, 0.9, 0.88), smoothstep(0.79, 0.81, Top + 0.09 * sin(atan2(Position.y, Position.x) * 60.0) * Fine));
+C = lerp(C, float3(0.95, 0.92, 0.93), smoothstep(150.0, 132.0, R + (Wave - 0.5) * 60.0));
+C = lerp(C, float3(0.3, 0.13, 0.05), smoothstep(-77.0, -79.0, Position.z + Fine * 2.0) * step(R, 520.0));
+float Far = smoothstep(280.0, 640.0, R);
+return float4(lerp(C, float3(0.95, 0.52, 0.5), Far * 0.4), 0.12 + 0.22 * Far);
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_CandyLand'):
+    m, shape = make_coded('M_CandyLand', CANDY_LAND, U.CustomMaterialOutputType.CMOT_FLOAT4, dict(Position=('LocalPosition', {})))
+    P = U.MaterialProperty
+    base = mask(m, shape, r=True, g=True, b=True)
+    lib.connect_material_property(base, '', P.MP_BASE_COLOR)
+    rough = lib.create_material_expression(m, U.MaterialExpressionConstant, -250, 300)
+    rough.set_editor_property('r', .7)
+    lib.connect_material_property(rough, '', P.MP_ROUGHNESS)
+    lit = lib.create_material_expression(m, U.MaterialExpressionMultiply, -100, 400)
+    lib.connect_material_expressions(base, '', lit, 'A')
+    lib.connect_material_expressions(mask(m, shape, a=True), '', lit, 'B')
+    lib.connect_material_property(lit, '', P.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_CandyLand')

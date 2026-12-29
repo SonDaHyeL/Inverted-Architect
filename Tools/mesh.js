@@ -69,7 +69,16 @@ class Mesh {
 		return this;
 	}
 	// 만든 뒤 [x, y, z]를 옮긴다. 회전이나 축 바꾸기에 쓴다.
-	map(from, f) { const zero = f([0, 0, 0]); for (let i = from; i < this.v.length; i++) this.v[i] = [f(this.v[i][0]), sub(f(this.v[i][1]), zero)]; return this; }
+	// 거울처럼 뒤집어 옮겨도 면이 안쪽을 보지 않게 법선에 맞춰 차례를 바꾼다.
+	map(from, f) {
+		const v = this.v, zero = f([0, 0, 0]);
+		for (let i = from; i < v.length; i++) v[i] = [f(v[i][0]), sub(f(v[i][1]), zero)];
+		for (let i = from; i + 2 < v.length; i += 3) {
+			const g = cross(sub(v[i + 1][0], v[i][0]), sub(v[i + 2][0], v[i][0])), sum = [0, 1, 2].map(k => v[i][1][k] + v[i + 1][1][k] + v[i + 2][1][k]);
+			if (dot(g, sum) < 0) [v[i + 1], v[i + 2]] = [v[i + 2], v[i + 1]];
+		}
+		return this;
+	}
 	// 점들을 잇는 둥근 관. points는 [x, y, z, 반지름]이고 양 끝은 둥글게 닫는다. side는 관과 나란하지 않은 방향이고, smooth면 굵기가 변하는 곳도 매끈하다.
 	tube(points, sides = 16, side = [1, 0, 0], smooth = false) {
 		const at = points.map(p => p.slice(0, 3)), K = points.length;

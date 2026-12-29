@@ -26,9 +26,16 @@ namespace GravityCube
 	inline const FLinearColor FrameColor(0.2f, 0.17f, 0.13f);
 	inline const FLinearColor SeaFrameColor(0.5f, 0.3f, 0.12f);	// 바다 묶음의 유리 상자는 놋쇠로 둘렀다.
 	inline const FLinearColor SpaceFrameColor(0.3f, 0.28f, 0.42f);
+	inline const FLinearColor CandyFrameColor(0.62f, 0.3f, 0.3f);	// 과자 묶음은 분홍빛이 도는 구리로 둘렀다.
 	inline const FLinearColor& GetFrameColor(const FPuzzleCube& Cube)
 	{
-		return Cube.Theme == EPuzzleTheme::Sea ? SeaFrameColor : Cube.Theme == EPuzzleTheme::Space ? SpaceFrameColor : FrameColor;
+		switch (Cube.Theme)
+		{
+		case EPuzzleTheme::Sea: return SeaFrameColor;
+		case EPuzzleTheme::Space: return SpaceFrameColor;
+		case EPuzzleTheme::Candy: return CandyFrameColor;
+		default: return FrameColor;
+		}
 	}
 
 	inline const FLinearColor& GravityColor(EPuzzleGravity Gravity)

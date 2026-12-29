@@ -6,6 +6,7 @@
 #include "Game/BubbleComponent.h"
 #include "Game/CubeDeviceComponent.h"
 #include "Game/GravityCubeShared.h"
+#include "Game/JellyComponent.h"
 #include "Game/PuzzleCube.h"
 #include "Game/CubeBody.h"
 #include "Game/SeaSceneComponent.h"
@@ -29,6 +30,7 @@ namespace
 	constexpr float WarpSeconds = 0.24f;	// 웜홀로 들어가 다른 쪽으로 나오는 시간
 	constexpr float MinHurry = 0.6f;		// 박자에 맞추느라 서둘러도 원래 시간의 이만큼은 걸린다.
 	constexpr float FallAcceleration = 45.f;	// 칸/초^2
+	constexpr double BounceHeight = 0.45;	// 젤리에서 뛰어오르는 높이 (칸)
 	constexpr float SweepSpeed = 6.f;		// 물에 떠밀리거나 방울에 싸여 떠오르는 빠르기 (칸/초)
 	constexpr float SweepStart = 0.3f;		// 그 빠르기가 될 때까지의 시간
 	constexpr float SeedPause = 0.35f;		// 물이 닿은 씨앗이 자라는 동안 기다리는 시간
@@ -128,7 +130,7 @@ AGravityCubeManager::AGravityCubeManager()
 	HatchDomeMesh = HatchDomeFinder.Object;
 	HatchLampsMesh = HatchLampsFinder.Object;
 
-	for (const TCHAR* Theme : {TEXT("Workshop"), TEXT("Nature"), TEXT("Sea"), TEXT("Space")})
+	for (const TCHAR* Theme : {TEXT("Workshop"), TEXT("Nature"), TEXT("Sea"), TEXT("Space"), TEXT("Candy")})
 	{
 		const auto Find = [Theme](const TCHAR* Name) { return ConstructorHelpers::FObjectFinder<USoundBase>(*FString::Printf(TEXT("/Game/Audio/S_%s_%s.S_%s_%s"), Theme, Name, Theme, Name)).Object; };
 		ThemeSounds.Add({Find(TEXT("Turn")), Find(TEXT("Bias")), Find(TEXT("Land")), Find(TEXT("Lock")), Find(TEXT("Note"))});
@@ -139,6 +141,10 @@ AGravityCubeManager::AGravityCubeManager()
 	WarpSound = WarpFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> TunnelFinder(TEXT("/Game/Audio/S_Tunnel.S_Tunnel"));
 	TunnelSound = TunnelFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> CaramelFinder(TEXT("/Game/Audio/S_Caramel.S_Caramel"));
+	CaramelSound = CaramelFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> JellyFinder(TEXT("/Game/Audio/S_Jelly.S_Jelly"));
+	JellySound = JellyFinder.Object;
 }
 
 const FPuzzleCube& AGravityCubeManager::GetCube() const
@@ -397,6 +403,14 @@ void AGravityCubeManager::PlayNextEvents()
 		Stage = EStage::Falling;
 		return;
 	}
+	if (Type == EPuzzleEventType::PartBounced)
+	{
+		const FPuzzleEvent& Event = Events[NextEvent++];
+		FallingNow.Add(Event);
+		Landed[Event.PartIndex] = false;
+		Stage = EStage::Falling;
+		return;
+	}
 	if (Type == EPuzzleEventType::PartWarped)
 	{
 		const FPuzzleEvent& Event = Events[NextEvent++];
@@ -555,6 +569,11 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 			const double Moved = bGliding ? SweepDistance(Share * GetMoveSeconds(Event)) / FVector::Dist(From, To) : FMath::Square(Share);
 			const bool bWasInside = IsInTunnel(ShownCells[Event.PartIndex]);
 			ShownCells[Event.PartIndex] = Share < 1.f ? FMath::Lerp(From, To, Moved) : To;
+			if (Event.Type == EPuzzleEventType::PartBounced)
+			{
+				// 젤리에서 폴짝 뛰어 빠르게 나갔다가 느려진다.
+				ShownCells[Event.PartIndex] = FMath::Lerp(From, To, Share * (1.6 - 0.6 * Share)) + GetSurfaceOut(Event.From) * BounceHeight * FMath::Sin(UE_DOUBLE_PI * Share);
+			}
 			// 입구보다 깊이 들어갈 때, 또는 안에 서 있던 부품이 빠져나올 때 난다. 입구에 바로 끼워지는 부품은 내지 않는다.
 			const bool bInside = IsInTunnel(ShownCells[Event.PartIndex]);
 			if (bInside != bWasInside && (bInside ? !ShownCells[Event.PartIndex].Equals(To, 0.5) : IsInTunnel(From)))
@@ -601,6 +620,8 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	UpdateBubbles(DeltaSeconds);
 	UpdateTunnel(DeltaSeconds);
 	UpdateWarps(DeltaSeconds);
+	UpdateCaramels(DeltaSeconds);
+	UpdateGrowth(DeltaSeconds);
 	UpdateSeaScene(DeltaSeconds);
 
 	if (Stage == EStage::Idle && Pending.IsSet())
@@ -625,11 +646,25 @@ void AGravityCubeManager::LandPart(const FPuzzleEvent& Fall)
 	{
 		return;	// 멈추지 않고 웜홀로 들어간다.
 	}
+	if (Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartBounced && Events[NextEvent].PartIndex == Fall.PartIndex)
+	{
+		Jolt(CubeRotation.RotateVector(FVector(Fall.To - Fall.From).GetSafeNormal()), 0.3f);
+		Jellies->Bounce(ShownPhase);
+		PlayEffect(JellySound, 0.9f);
+		return;	// 멈추지 않고 튕겨 나간다.
+	}
 	if (Fall.Type == EPuzzleEventType::PartFloated && Events.IsValidIndex(NextEvent) && Events[NextEvent].Type == EPuzzleEventType::PartPopped)
 	{
 		return;	// 방울이 터지는 소리가 대신한다.
 	}
 	const FVector Path(Fall.To - Fall.From);
+	if (Session.GetLevel().HasCaramel(Fall.To, ShownPhase))
+	{
+		// 부딪히지 않고 쩍 달라붙어 천천히 출렁인다.
+		Jolt(CubeRotation.RotateVector(Path.GetSafeNormal()), 0.25f);
+		PlayEffect(CaramelSound, 0.9f);
+		return;
+	}
 	const float Strength = (Fall.Type == EPuzzleEventType::PartFloated ? 0.4f : 1.f) * FMath::Sqrt(FMath::Min(Path.Size() / (Session.GetLevel().GridSize.GetMax() - 1), 1.0));
 	LandTimes[Fall.PartIndex] = GetWorld()->GetTimeSeconds();
 	LandImpacts[Fall.PartIndex] = Path.GetSafeNormal() * Strength;

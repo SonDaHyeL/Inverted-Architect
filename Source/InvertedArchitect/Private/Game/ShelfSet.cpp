@@ -17,8 +17,8 @@
 namespace
 {
 	// 카메라는 +X를 보고, Y가 오른쪽이다. 선반의 자리는 모두 액터 기준이다.
-	constexpr int32 NumRows = 4;
-	constexpr double RowTops[NumRows] = {328.0, 96.0, -136.0, -368.0};	// 선반 윗면의 높이. EPuzzleTheme 순서이다.
+	constexpr int32 NumRows = 5;
+	constexpr double RowTops[NumRows] = {444.0, 212.0, -20.0, -252.0, -484.0};	// 선반 윗면의 높이. EPuzzleTheme 순서이다.
 	constexpr double CellWidth = 222.0;
 	constexpr int32 CellsPerRow = 6;
 	constexpr double SignWidth = 150.0;		// 왼쪽 끝에 묶음의 팻말을 두는 폭
@@ -28,7 +28,7 @@ namespace
 	const FVector ItemRoom(215.0, 204.0, 174.0);	// 모형 하나가 쓸 수 있는 크기
 
 	constexpr double ViewWidth = ShelfWidth + 70.0;
-	constexpr double ViewHeight = 1062.0;
+	constexpr double ViewHeight = 1294.0;
 	constexpr double ViewCenter = 64.0;
 	constexpr double CameraDistance = 2100.0;
 
@@ -187,7 +187,7 @@ void AShelfSet::BuildShelves()
 void AShelfSet::FillCorner(const FVector& Corner, int32 Theme)
 {
 	// 빈 칸에는 공방의 잡동사니를 놓아 둔다.
-	const FLinearColor Glass = Theme == 3 ? FLinearColor(0.16f, 0.07f, 0.35f) : Theme == 2 ? FLinearColor(0.05f, 0.2f, 0.35f) : FLinearColor(0.05f, 0.2f, 0.1f);
+	const FLinearColor Glass = Theme == 4 ? FLinearColor(0.4f, 0.08f, 0.14f) : Theme == 3 ? FLinearColor(0.16f, 0.07f, 0.35f) : Theme == 2 ? FLinearColor(0.05f, 0.2f, 0.35f) : FLinearColor(0.05f, 0.2f, 0.1f);
 	const FPuzzleFinish GlassFinish{0.f, 0.12f, 0.f};
 	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Bottle")], RootComponent, PuzzleVisuals::Place(Corner + FVector(25, -42, 48), FVector(60, 60, 96)), SurfaceMaterial, Glass, GlassFinish);
 	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Bottle")], RootComponent, PuzzleVisuals::Place(Corner + FVector(-10, -4, 30), FVector(38, 38, 60)), SurfaceMaterial, FLinearColor(0.35f, 0.14f, 0.02f), GlassFinish);

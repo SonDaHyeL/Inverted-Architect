@@ -8,19 +8,26 @@ enum class ECubeTrim : uint8
 {
 	Whole,	// 큐브 전체에 한 번 두른다.
 	Faces,	// 여섯 면에 하나씩 놓는다.
+	Corners,	// 여섯 면의 네 귀퉁이 칸마다 하나씩 놓는다.
 	Lights	// 여섯 면에 놓고, 그 면의 부품을 끼우면 켠다.
 };
 
-/** 몸통에 늘 붙어 있는 장식 하나. 다섯 배로 저장되어 있다. */
+/** 몸통에 붙는 장식 하나. 다섯 배로 저장되어 있다. */
 struct FCubeTrim
 {
 	const TCHAR* Mesh;
 	FLinearColor Color;
 	FPuzzleFinish Finish;
 	ECubeTrim Place = ECubeTrim::Whole;
+	/** 이 부품을 끼우면 그 구멍에서부터 번져 나가며 돋는다. 비우면 처음부터 붙어 있다. */
+	const TCHAR* GrownBy = nullptr;
+	/** 완성품이 섰을 때의 위아래에 맞춰 놓는지. 위에서 흘러내리는 크림 같은 것에 쓴다. */
+	bool bStands = false;
+	/** 귀퉁이마다 번갈아 쓰는 색. 비우면 모두 Color이다. */
+	TArray<FLinearColor> Colors;
 };
 
-/** 바다와 외계 묶음의 큐브마다 다른 몸통. 모델의 한 변은 100이다. */
+/** 바다, 외계, 과자 묶음의 큐브마다 다른 몸통. 모델의 한 변은 100이다. */
 struct FCubeBody
 {
 	const TCHAR* CoreMesh;
@@ -38,6 +45,8 @@ struct FCubeBody
 	TArray<FCubeTrim> Trims;
 	/** 돌기의 재질이 몸통과 다를 때만 쓴다. */
 	const TCHAR* BlockMaterial = nullptr;
+	/** 부품을 하나도 끼우지 않았을 때 몸통의 색에 곱하는 색. 끼울수록 제 색이 된다. */
+	FLinearColor Raw = FLinearColor::White;
 };
 
 namespace CubeBody

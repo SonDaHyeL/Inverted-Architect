@@ -9,6 +9,8 @@
 class UBubbleComponent;
 class UTunnelComponent;
 class UWarpComponent;
+class UCaramelComponent;
+class UJellyComponent;
 class USeaSceneComponent;
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
@@ -274,6 +276,9 @@ private:
 	void UpdateBubbles(float DeltaSeconds);
 	void UpdateTunnel(float DeltaSeconds);
 	void UpdateWarps(float DeltaSeconds);
+	void UpdateCaramels(float DeltaSeconds);
+	/** 끼운 부품이 돋게 한 몸통의 장식을 자라게 한다. */
+	void UpdateGrowth(float DeltaSeconds);
 	void UpdateSeaScene(float DeltaSeconds);
 	/** 몸통과 돌기의 재질. 큐브의 묶음에 맞춘다. */
 	UMaterialInterface* GetCoreMaterial() const;
@@ -474,6 +479,23 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> TrimMeshes;
 	/** 면마다 켜지는 장식. TrimMeshes의 순번과 그 면에 끼우는 부품의 순번이다. */
 	TArray<TPair<int32, int32>> TrimLights;
+	/** 부품을 끼우면 돋는 장식 하나. */
+	struct FGrowingTrim
+	{
+		/** TrimMeshes의 순번. */
+		int32 Mesh = INDEX_NONE;
+		int32 Part = INDEX_NONE;
+		FVector Place = FVector::ZeroVector;
+		/** 돋아나는 방향. 큐브 전체에 두른 것이면 0이다. */
+		FVector Out = FVector::ZeroVector;
+		bool bPops = false;
+		/** 끼운 구멍에서 멀수록 늦게 돋는다. */
+		float Delay = 0;
+		float Time = 0;
+	};
+	TArray<FGrowingTrim> GrowingTrims;
+	/** 몸통이 제 색이 된 정도. */
+	float Ripeness = 0;
 	/** CoreMeshes와 같은 순서. */
 	TArray<FLinearColor> CoreColors;
 	TArray<FIntVector> CoreCells;
@@ -499,6 +521,13 @@ private:
 	/** 웜홀이 있는 큐브에만 있다. */
 	UPROPERTY()
 	TObjectPtr<UWarpComponent> Warps;
+
+	/** 캐러멜이 있는 큐브에만 있다. */
+	UPROPERTY()
+	TObjectPtr<UCaramelComponent> Caramels;
+
+	UPROPERTY()
+	TObjectPtr<UJellyComponent> Jellies;
 
 	/** 바다 묶음의 큐브에만 있다. */
 	UPROPERTY()
@@ -628,4 +657,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> TunnelSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> CaramelSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> JellySound;
 };

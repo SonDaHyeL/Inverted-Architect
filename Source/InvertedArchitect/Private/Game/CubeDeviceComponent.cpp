@@ -50,7 +50,13 @@ namespace
 		{TEXT("Rover"), 4, TEXT("D E Bm A D E G A Bb C D D")},
 		{TEXT("Robot"), 4, TEXT("C Em F Fm C D F G Am Em F Fm")},
 		{TEXT("Station"), 4, TEXT("A F#m D Dm A C#m F G D E F G")},
-		{TEXT("Wormhole"), 4, TEXT("Em Cm Em Cm G Eb Bm C Em Cm Am B")}
+		{TEXT("Wormhole"), 4, TEXT("Em Cm Em Cm G Eb Bm C Em Cm Am B")},
+		{TEXT("Cupcake"), 4, TEXT("F Am Bb C F Dm Gm C Bb F Gm C")},
+		{TEXT("Gumball"), 4, TEXT("C A Dm G C Am F G Em A Dm G")},
+		{TEXT("Chocolate"), 4, TEXT("Eb Gm Ab Bb Cm Gm Ab Bb Fm Gm Ab Bb")},
+		{TEXT("Icecream"), 4, TEXT("G D Em C G Bm C D Am D G D")},
+		{TEXT("Fountain"), 4, TEXT("D F#m G A Bm F#m G A Em A Bm A")},
+		{TEXT("House"), 4, TEXT("Bb D Gm Eb Bb Dm Eb F Cm Ebm Bb F")}
 	};
 }
 
