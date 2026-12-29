@@ -26,7 +26,8 @@ public:
 	void StepBack(double Distance);
 	/** Alpha가 1이면 Distance만큼 물러나 탁자에 놓인 완성품의 Height를 화면 가운데에 둔다. */
 	void SetShowcase(double Alpha, double Distance, double Height);
-
+	/** 보고 있는 것을 화면 가운데에서 오른쪽으로 밀어 둔다. Side가 1이면 화면의 오른쪽 끝이고, Back만큼 더 물러난다. SetShowcase보다 먼저 부른다. */
+	void SetAside(double Side, double Back);
 
 	void SetView(const FRotator& Rotation) { View = Rotation; }
 	/** 지금 보고 있거나 향하고 있는 시점. */
@@ -53,6 +54,8 @@ private:
 	FVector GetLocationFor(const FRotator& Rotation) const;
 
 	bool bLookingAround = false;
+	double AsideShift = 0;
+	double AsideBack = 0;
 	/** 둘러보지 않을 때 머무는 시점. */
 	FRotator View;
 

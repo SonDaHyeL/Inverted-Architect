@@ -21,6 +21,7 @@ namespace
 	constexpr double RowTops[NumRows] = {444.0, 212.0, -20.0, -252.0, -484.0};	// 선반 윗면의 높이. EPuzzleTheme 순서이다.
 	constexpr double CellWidth = 222.0;
 	constexpr int32 CellsPerRow = 6;
+	constexpr double SignHeight = 112.0;	// 선반 윗면에서 표지판 가운데까지
 	constexpr double SignWidth = 150.0;		// 왼쪽 끝에 묶음의 팻말을 두는 폭
 	constexpr double ShelfWidth = SignWidth + CellWidth * CellsPerRow;
 	constexpr double ShelfDepth = 200.0;
@@ -28,8 +29,8 @@ namespace
 	const FVector ItemRoom(215.0, 204.0, 174.0);	// 모형 하나가 쓸 수 있는 크기
 
 	constexpr double ViewWidth = ShelfWidth + 70.0;
-	constexpr double ViewHeight = 1294.0;
-	constexpr double ViewCenter = 64.0;
+	constexpr double ViewTop = RowTops[0] + 267.0;
+	constexpr double ViewUnder = 99.0;		// 맨 아래 선반 밑으로 보이는 만큼
 	constexpr double CameraDistance = 2100.0;
 
 	constexpr double RawScale = 1.5;
@@ -74,6 +75,22 @@ namespace
 	constexpr float RevealDelay = 0.7f;		// 진열장이 보인 뒤 새 완성품이 조립되기 시작할 때까지
 	constexpr float RevealGap = 0.5f;
 
+	// 새 선반이 열리는 연출. 시점이 물러나고, 선반이 벽에서 나오고, 큐브가 하나씩 내려앉은 뒤 종이 울린다.
+	constexpr float RowRestSeconds = 0.7f;	// 앞의 연출이 끝나고 기다리는 시간
+	constexpr float RowViewSeconds = 1.1f;
+	constexpr float SlideStart = 0.8f;
+	constexpr float SlideSeconds = 1.15f;
+	constexpr double SlideDepth = 216.0;	// 벽 속에 숨을 만큼의 깊이
+	constexpr float DropStart = SlideStart + SlideSeconds + 0.25f;
+	constexpr float DropGap = 0.17f;
+	constexpr float DropRestSeconds = 0.35f;	// 완성품이 조립되고 다음 큐브가 떨어질 때까지
+	constexpr float DropSeconds = 0.5f;
+	constexpr float DropHit = 0.36f;		// 이만큼 떨어지면 선반에 닿는다.
+	constexpr double DropHeight = 120.0;
+	constexpr float ChimeAt = DropStart + DropSeconds + 0.1f;	// 큐브가 다 놓일 때까지는 더 기다린다.
+	constexpr float RowEndSeconds = 0.5f;	// 종이 울린 뒤 연출이 끝날 때까지
+	constexpr float NewsSeconds = 3.6f;
+
 	constexpr float RawLight = 26.f;
 	constexpr float FinishedLight = 60.f;
 	constexpr float HoverLight = 60.f;
@@ -93,6 +110,12 @@ AShelfSet::AShelfSet()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WoodFinder(TEXT("/Game/Materials/M_Wood.M_Wood"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> LockFinder(TEXT("/Game/Audio/S_Lock.S_Lock"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> NoteFinder(TEXT("/Game/Audio/S_Note.S_Note"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SlideFinder(TEXT("/Game/Audio/S_UI_Slide.S_UI_Slide"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> PlaceFinder(TEXT("/Game/Audio/S_UI_Place.S_UI_Place"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> UnlockFinder(TEXT("/Game/Audio/S_UI_Unlock.S_UI_Unlock"));
+	SlideSound = SlideFinder.Object;
+	PlaceSound = PlaceFinder.Object;
+	UnlockSound = UnlockFinder.Object;
 	SurfaceMaterial = SurfaceFinder.Object;
 	WoodMaterial = WoodFinder.Object;
 	LockSound = LockFinder.Object;
@@ -100,7 +123,7 @@ AShelfSet::AShelfSet()
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
-	Camera->SetRelativeLocation(FVector(-CameraDistance, 0, ViewCenter));
+	Camera->SetRelativeLocation(FVector(-CameraDistance, 0, 0));
 	// 공방의 카메라처럼 노출을 고정하되, 선반 전체가 또렷하게 보인다.
 	FPostProcessSettings& Settings = Camera->PostProcessSettings;
 	PuzzleVisuals::LockExposure(Settings);
@@ -116,7 +139,10 @@ void AShelfSet::BeginPlay()
 	for (const FPuzzleCube& Cube : GetPuzzleCubes())
 	{
 		const int32 Row = static_cast<int32>(Cube.Theme);
-		Items.AddDefaulted_GetRef().Place = FVector(0, SignWidth + CellWidth * (Cells[Row]++ + 0.5) - ShelfWidth * 0.5, RowTops[Row]);
+		FItem& Item = Items.AddDefaulted_GetRef();
+		Item.Row = Row;
+		Item.Cell = Cells[Row]++;
+		Item.Place = FVector(0, SignWidth + CellWidth * (Item.Cell + 0.5) - ShelfWidth * 0.5, RowTops[Row]);
 	}
 	Exhibits.SetNum(Items.Num());
 	BuildShelves();
@@ -128,6 +154,7 @@ void AShelfSet::BeginPlay()
 		}
 	}
 	SetActorHiddenInGame(true);
+	UpdateRows();
 }
 
 void AShelfSet::BuildShelves()
@@ -139,14 +166,19 @@ void AShelfSet::BuildShelves()
 	UMaterialInterface* Board = PuzzleVisuals::MakeWood(WoodMaterial, this, FVector::UpVector, FVector::YAxisVector, 500, 2.4f);
 	for (const double Top : RowTops)
 	{
-		PuzzleVisuals::AddMesh(Box, RootComponent, PuzzleVisuals::Place(FVector(0, 0, Top - ShelfThickness * 0.5), FVector(ShelfDepth, ShelfWidth + 24, ShelfThickness)), Board);
+		USceneComponent* Row = NewObject<USceneComponent>(this);
+		Row->SetMobility(EComponentMobility::Movable);
+		Row->SetupAttachment(RootComponent);
+		Row->RegisterComponent();
+		RowRoots.Add(Row);
+		PuzzleVisuals::AddMesh(Box, Row, PuzzleVisuals::Place(FVector(0, 0, Top - ShelfThickness * 0.5), FVector(ShelfDepth, ShelfWidth + 24, ShelfThickness)), Board);
 		// 앞쪽 모서리에 두른 놋쇠와, 벽에 박은 받침목
-		PuzzleVisuals::AddMesh(Box, RootComponent, PuzzleVisuals::Place(FVector(-ShelfDepth * 0.5 - 0.5, 0, Top - 1.2), FVector(2, ShelfWidth + 25, 2.4)), SurfaceMaterial, PuzzleVisuals::RoomBrass, PuzzleVisuals::RoomBrassFinish);
+		PuzzleVisuals::AddMesh(Box, Row, PuzzleVisuals::Place(FVector(-ShelfDepth * 0.5 - 0.5, 0, Top - 1.2), FVector(2, ShelfWidth + 25, 2.4)), SurfaceMaterial, PuzzleVisuals::RoomBrass, PuzzleVisuals::RoomBrassFinish);
 		for (const double Along : {-0.5, -0.17, 0.17, 0.5})
 		{
 			const double Y = Along * (ShelfWidth - 60);
-			PuzzleVisuals::AddMesh(Box, RootComponent, PuzzleVisuals::Place(FVector(WallFront - ShelfDepth * 0.35, Y, Top - ShelfThickness - 7), FVector(ShelfDepth * 0.7, 14, 14)), Board);
-			PuzzleVisuals::AddMesh(Box, RootComponent, PuzzleVisuals::Place(FVector(WallFront - 7, Y, Top - ShelfThickness - 26), FVector(14, 14, 52)), Board);
+			PuzzleVisuals::AddMesh(Box, Row, PuzzleVisuals::Place(FVector(WallFront - ShelfDepth * 0.35, Y, Top - ShelfThickness - 7), FVector(ShelfDepth * 0.7, 14, 14)), Board);
+			PuzzleVisuals::AddMesh(Box, Row, PuzzleVisuals::Place(FVector(WallFront - 7, Y, Top - ShelfThickness - 26), FVector(14, 14, 52)), Board);
 		}
 	}
 
@@ -187,12 +219,13 @@ void AShelfSet::BuildShelves()
 void AShelfSet::FillCorner(const FVector& Corner, int32 Theme)
 {
 	// 빈 칸에는 공방의 잡동사니를 놓아 둔다.
+	USceneComponent* Row = RowRoots[Theme];
 	const FLinearColor Glass = Theme == 4 ? FLinearColor(0.4f, 0.08f, 0.14f) : Theme == 3 ? FLinearColor(0.16f, 0.07f, 0.35f) : Theme == 2 ? FLinearColor(0.05f, 0.2f, 0.35f) : FLinearColor(0.05f, 0.2f, 0.1f);
 	const FPuzzleFinish GlassFinish{0.f, 0.12f, 0.f};
-	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Bottle")], RootComponent, PuzzleVisuals::Place(Corner + FVector(25, -42, 48), FVector(60, 60, 96)), SurfaceMaterial, Glass, GlassFinish);
-	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Bottle")], RootComponent, PuzzleVisuals::Place(Corner + FVector(-10, -4, 30), FVector(38, 38, 60)), SurfaceMaterial, FLinearColor(0.35f, 0.14f, 0.02f), GlassFinish);
-	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Block")], RootComponent, PuzzleVisuals::Place(Corner + FVector(15, 48, 21), FVector(42), FRotator(0, 18, 0)), SurfaceMaterial, FLinearColor(0.2f, 0.09f, 0.04f), {});
-	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Gear")], RootComponent, PuzzleVisuals::Place(Corner + FVector(12, 48, 47), FVector(50, 50, 20), FRotator(0, 40, 0)), SurfaceMaterial, PuzzleVisuals::RoomBrass, PuzzleVisuals::RoomBrassFinish);
+	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Bottle")], Row, PuzzleVisuals::Place(Corner + FVector(25, -42, 48), FVector(60, 60, 96)), SurfaceMaterial, Glass, GlassFinish);
+	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Bottle")], Row, PuzzleVisuals::Place(Corner + FVector(-10, -4, 30), FVector(38, 38, 60)), SurfaceMaterial, FLinearColor(0.35f, 0.14f, 0.02f), GlassFinish);
+	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Block")], Row, PuzzleVisuals::Place(Corner + FVector(15, 48, 21), FVector(42), FRotator(0, 18, 0)), SurfaceMaterial, FLinearColor(0.2f, 0.09f, 0.04f), {});
+	PuzzleVisuals::AddMesh(Meshes[TEXT("SM_Gear")], Row, PuzzleVisuals::Place(Corner + FVector(12, 48, 47), FVector(50, 50, 20), FRotator(0, 40, 0)), SurfaceMaterial, PuzzleVisuals::RoomBrass, PuzzleVisuals::RoomBrassFinish);
 }
 
 void AShelfSet::MakeExhibit(int32 Index)
@@ -213,7 +246,7 @@ void AShelfSet::MakeExhibit(int32 Index)
 	{
 		Exhibit->FinishExhibit(false);
 	}
-	Exhibit->SetActorHiddenInGame(!bShown);
+	Exhibit->SetActorHiddenInGame(!IsItemShown(Items[Index]));
 	UpdateItem(Index, 0);
 }
 
@@ -235,19 +268,30 @@ void AShelfSet::SetShown(bool bNewShown)
 	{
 		return;
 	}
+	if (IsRevealing())
+	{
+		FinishReveal();	// 도중에 나가면 다 나온 것으로 친다.
+	}
+	if (!bNewShown)
+	{
+		SettleCubes();
+	}
 	bShown = bNewShown;
 	ShownTime = 0;
+	RestTime = 0;
+	NewsTime = NewsSeconds;
 	Hovered = INDEX_NONE;
 	SetActorHiddenInGame(!bShown);
-	while (bShown && NextItem < Items.Num())
+	while (bShown && HasNextItem())
 	{
 		MakeExhibit(NextItem++);	// 다 만들기 전에 들어왔으면 화면이 어두운 동안 마저 만든다.
 	}
-	for (AGravityCubeManager* Exhibit : Exhibits)
+	UpdateRows();
+	for (int32 Index = 0; Index < NextItem; ++Index)
 	{
-		if (Exhibit)
+		if (AGravityCubeManager* Exhibit = Exhibits[Index])
 		{
-			Exhibit->SetActorHiddenInGame(!bShown);
+			Exhibit->SetActorHiddenInGame(!IsItemShown(Items[Index]));
 			Exhibit->SetExhibitActive(bShown);
 		}
 	}
@@ -257,7 +301,7 @@ void AShelfSet::SetShown(bool bNewShown)
 void AShelfSet::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (NextItem < Items.Num())
+	if (HasNextItem())
 	{
 		MakeExhibit(NextItem++);
 	}
@@ -267,26 +311,176 @@ void AShelfSet::Tick(float DeltaSeconds)
 	}
 	ShownTime += FMath::Min(DeltaSeconds, 0.1f);
 	float RevealAt = RevealDelay;
-	for (int32 Index = 0; Index < Items.Num(); ++Index)
+	bool bAssembling = false;
+	for (int32 Index = 0; Index < NextItem; ++Index)
 	{
-		if (!Items[Index].bFinished && Done.Contains(Index))
+		bAssembling |= Items[Index].bFinished && Exhibits[Index]->GetExhibitAlpha() < 1;
+		if (!Items[Index].bFinished && Done.Contains(Index) && IsCubeShown(Index))
 		{
+			bAssembling = true;
 			if (ShownTime >= RevealAt)
 			{
 				Items[Index].bFinished = true;
 				Exhibits[Index]->FinishExhibit(true);
-				UGameplayStatics::PlaySound2D(this, LockSound, Volume * 0.8f);
-				UGameplayStatics::PlaySound2D(this, NoteSound, Volume * 0.6f, 1.5f);
+				PlaySound(LockSound, 0.8f);
+				PlaySound(NoteSound, 0.6f, 1.5f);
 				ShownTime = RevealDelay - RevealGap;	// 여러 개면 차례로 조립한다.
 			}
 			break;
 		}
 	}
-	for (int32 Index = 0; Index < Items.Num(); ++Index)
+	NewsTime += DeltaSeconds;
+	RestTime = bAssembling ? 0.f : RestTime + FMath::Min(DeltaSeconds, 0.1f);
+	TickDrops(FMath::Min(DeltaSeconds, 0.1f));
+	if (IsRevealing() || (OpenRows < UnlockedRows && !bDropping && RestTime >= RowRestSeconds))
+	{
+		TickReveal(FMath::Min(DeltaSeconds, 0.1f));
+	}
+	for (int32 Index = 0; Index < NextItem; ++Index)
 	{
 		UpdateItem(Index, DeltaSeconds);
 	}
 	FitCamera();
+}
+
+void AShelfSet::PlaySound(USoundBase* Sound, float Loudness, float Pitch) const
+{
+	UGameplayStatics::PlaySound2D(this, Sound, Volume * Loudness, Pitch);
+}
+
+void AShelfSet::SetOpenRows(int32 NewOpenRows)
+{
+	RevealTime = -1.f;
+	bChimed = false;
+	OpenRows = UnlockedRows = FMath::Clamp(NewOpenRows, 1, NumRows);
+	UpdateRows();
+}
+
+void AShelfSet::SetUnlockedRows(int32 NewUnlockedRows)
+{
+	UnlockedRows = FMath::Clamp(NewUnlockedRows, OpenRows, NumRows);
+}
+
+void AShelfSet::TickReveal(float DeltaSeconds)
+{
+	if (!IsRevealing())
+	{
+		RevealTime = 0;
+		bChimed = false;
+	}
+	const float Before = RevealTime;
+	RevealTime += DeltaSeconds;
+	if (Before < SlideStart && RevealTime >= SlideStart)
+	{
+		PlaySound(SlideSound);
+	}
+	if (!bChimed && RevealTime >= ChimeAt && !bDropping)
+	{
+		bChimed = true;
+		ChimeTime = RevealTime;
+		NewRow = OpenRows;
+		NewsTime = 0;
+		PlaySound(UnlockSound);
+	}
+	if (bChimed && RevealTime >= ChimeTime + RowEndSeconds)
+	{
+		FinishReveal();
+	}
+	UpdateRows();
+}
+
+void AShelfSet::SetOpenCubes(const TSet<int32>& Open, bool bAtOnce)
+{
+	for (int32 Index = 0; Index < Items.Num(); ++Index)
+	{
+		Items[Index].bOpen = Open.Contains(Index);
+		if (!Items[Index].bOpen)
+		{
+			Items[Index].DropTime = -1.f;
+		}
+	}
+	if (bAtOnce)
+	{
+		SettleCubes();
+	}
+}
+
+void AShelfSet::SettleCubes()
+{
+	bDropping = false;
+	DropWait = 0;
+	for (FItem& Item : Items)
+	{
+		Item.DropTime = Item.bOpen && Item.Row < OpenRows ? DropSeconds : -1.f;
+	}
+}
+
+void AShelfSet::TickDrops(float DeltaSeconds)
+{
+	DropWait = FMath::Max(DropWait - DeltaSeconds, 0.f);
+	bDropping = false;
+	for (int32 Index = 0; Index < NextItem; ++Index)
+	{
+		FItem& Item = Items[Index];
+		if (Item.DropTime >= 0 && Item.DropTime < DropSeconds)
+		{
+			if (Item.DropTime < DropHit && Item.DropTime + DeltaSeconds >= DropHit)
+			{
+				PlaySound(PlaceSound, 0.8f, 0.92f + 0.05f * Item.Cell);	// 오른쪽으로 갈수록 조금씩 높다.
+			}
+			Item.DropTime += DeltaSeconds;
+			RestTime = FMath::Min(RestTime, DropRestSeconds);
+			bDropping |= Item.DropTime < DropSeconds;
+		}
+		else if (Item.bOpen && Item.DropTime < 0)
+		{
+			// 나와 있던 선반이면 방금 완성한 것이 다 조립된 뒤에, 새 선반이면 다 밀려 나온 뒤에 떨어진다.
+			const bool bNewShelf = IsRevealing() && Item.Row == OpenRows;
+			if (bNewShelf ? RevealTime < DropStart : Item.Row >= OpenRows)
+			{
+				continue;
+			}
+			bDropping = true;
+			if (DropWait <= 0 && (bNewShelf || RestTime >= DropRestSeconds))
+			{
+				Item.DropTime = 0;
+				DropWait = DropGap;
+			}
+		}
+	}
+}
+
+void AShelfSet::FinishReveal()
+{
+	RevealTime = -1.f;
+	RestTime = 0;
+	bChimed = false;
+	OpenRows = FMath::Min(OpenRows + 1, NumRows);
+	UpdateRows();
+}
+
+int32 AShelfSet::GetNewRow(float& OutAlpha) const
+{
+	OutAlpha = FMath::Clamp(FMath::Min(NewsTime / 0.35f, (NewsSeconds - NewsTime) / 0.7f), 0.f, 1.f);
+	return NewRow;
+}
+
+void AShelfSet::UpdateRows()
+{
+	for (int32 Row = 0; Row < RowRoots.Num(); ++Row)
+	{
+		const bool bComing = Row == OpenRows && RevealTime >= SlideStart;
+		RowRoots[Row]->SetVisibility(Row < OpenRows || bComing, true);
+		const double Slid = bComing ? FMath::Clamp((RevealTime - SlideStart) / SlideSeconds, 0.f, 1.f) : 1.0;
+		// 걸쇠가 풀리며 조금 나왔다가 끝까지 밀려 나온다.
+		const double Out = 0.12 * FMath::SmoothStep(0.0, 0.2, Slid) + 0.88 * FMath::InterpEaseOut(0.0, 1.0, FMath::Clamp((Slid - 0.3) / 0.7, 0.0, 1.0), 2.6);
+		RowRoots[Row]->SetRelativeLocation(FVector(SlideDepth * (1.0 - Out), 0, 0));
+	}
+}
+
+double AShelfSet::GetLanded(const FItem& Item) const
+{
+	return FMath::Clamp(Item.DropTime / DropSeconds, 0.f, 1.f);
 }
 
 AShelfSet::FFit AShelfSet::Fit(const FBox& Box, double MaxScale)
@@ -303,6 +497,11 @@ void AShelfSet::UpdateItem(int32 Index, float DeltaSeconds)
 {
 	FItem& Item = Items[Index];
 	AGravityCubeManager* Exhibit = Exhibits[Index];
+	const double Landed = GetLanded(Item);
+	if (Exhibit->IsHidden() == IsItemShown(Item))
+	{
+		Exhibit->SetActorHiddenInGame(!IsItemShown(Item));
+	}
 	const float Goal = Hovered == Index ? 1.f : 0.f;
 	const bool bMoving = Item.Hover != Goal || Goal > 0;
 	Item.Hover = FMath::FInterpTo(Item.Hover, Goal, DeltaSeconds, HoverSpeed);
@@ -311,7 +510,11 @@ void AShelfSet::UpdateItem(int32 Index, float DeltaSeconds)
 		Item.Hover = Goal;
 	}
 	const double Alpha = Exhibit->GetExhibitAlpha();
-	Spots[Index]->SetIntensity(FMath::Lerp(RawLight, FinishedLight, static_cast<float>(Alpha)) + HoverLight * Item.Hover);
+	Spots[Index]->SetIntensity((FMath::Lerp(RawLight, FinishedLight, static_cast<float>(Alpha)) + HoverLight * Item.Hover) * static_cast<float>(Landed));
+	if (Landed <= 0)
+	{
+		return;
+	}
 	if (!bMoving && DeltaSeconds > 0 && Alpha >= 1 && Exhibit->GetActorScale3D().X == Item.RestScale)
 	{
 		return;	// 가만히 있는 모형은 건드리지 않는다.
@@ -319,15 +522,19 @@ void AShelfSet::UpdateItem(int32 Index, float DeltaSeconds)
 	const FFit Raw = Fit(Exhibit->GetExhibitBox(false), RawScale);
 	const FFit Finished = Fit(Exhibit->GetExhibitBox(true), FinishedScale);
 	const double Rest = FMath::Lerp(Raw.Scale, Finished.Scale, Alpha);
-	const double Grown = 1.0 + HoverScale * Item.Hover;
+	// 새 선반에는 위에서 떨어져 한 번 살짝 튄다.
+	const double Fall = Landed * DropSeconds / DropHit;
+	const double Bounce = FMath::Clamp((Fall - 1.0) / (DropSeconds / DropHit - 1.0), 0.0, 1.0);
+	const double Above = Fall < 1.0 ? DropHeight * (1.0 - Fall * Fall) : 7.0 * FMath::Sin(Bounce * UE_DOUBLE_PI);
+	const double Grown = (1.0 + HoverScale * Item.Hover) * FMath::SmoothStep(0.0, 0.7, FMath::Min(Fall + 0.05, 1.0));
 	const double Now = GetWorld()->GetTimeSeconds();
 	double Idle = 0;
 	double Hop = 0;
 	GetIdleMotion(Index, Now, Idle, Hop);	// 완성되면서 멈춘다.
 	const FQuat Turn(FVector::UpVector, FMath::DegreesToRadians(Idle * (1.0 - Alpha) + HoverSway * Item.Hover * FMath::Sin(Now * 1.6)));
-	const FVector Offset = Turn.RotateVector(FMath::Lerp(Raw.Offset, Finished.Offset, Alpha) * Grown) + FVector(-HoverForward * Item.Hover, 0, Hop * (1.0 - Alpha));
+	const FVector Offset = Turn.RotateVector(FMath::Lerp(Raw.Offset, Finished.Offset, Alpha) * Grown) + FVector(-HoverForward * Item.Hover, 0, Hop * (1.0 - Alpha) + (Landed < 1.0 ? Above : 0.0));
 	Exhibit->SetActorTransform(FTransform(Turn, GetActorLocation() + Item.Place + Offset, FVector(Rest * Grown)));
-	Item.RestScale = Item.Hover == 0 && Alpha >= 1 ? Rest : -1;
+	Item.RestScale = Item.Hover == 0 && Alpha >= 1 && Landed >= 1 ? Rest : -1;	// 떨어지는 중에는 아직 제자리가 아니다.
 }
 
 void AShelfSet::FitCamera()
@@ -339,7 +546,11 @@ void AShelfSet::FitCamera()
 		Client->GetViewportSize(Size);
 	}
 	const double Aspect = Size.Y > 0 ? Size.X / Size.Y : 16.0 / 9.0;
-	const double Half = FMath::Max(ViewWidth, ViewHeight * Aspect) * 0.5;
+	const auto GetBottom = [](int32 Rows) { return RowTops[Rows - 1] - ViewUnder; };
+	const double Moved = IsRevealing() ? FMath::SmoothStep(0.0, 1.0, FMath::Min(RevealTime / RowViewSeconds, 1.f) * 1.0) : 0.0;
+	const double Bottom = FMath::Lerp(GetBottom(OpenRows), GetBottom(FMath::Min(OpenRows + 1, NumRows)), Moved);
+	Camera->SetRelativeLocation(FVector(-CameraDistance, 0, (ViewTop + Bottom) * 0.5));
+	const double Half = FMath::Max(ViewWidth, (ViewTop - Bottom) * Aspect) * 0.5;
 	Camera->SetFieldOfView(FMath::RadiansToDegrees(2.0 * FMath::Atan(Half / (CameraDistance - ShelfDepth * 0.5))));
 }
 
@@ -348,6 +559,10 @@ int32 AShelfSet::FindCube(const FVector& Origin, const FVector& Direction) const
 	const FVector End = Origin + Direction * CameraDistance * 2;
 	for (int32 Index = 0; Index < NextItem; ++Index)
 	{
+		if (!IsCubeShown(Index))
+		{
+			continue;
+		}
 		// 모형과 그 아래의 이름표까지 한 칸을 모두 누를 수 있다.
 		const FVector Base = GetActorLocation() + Items[Index].Place;
 		const FBox Cell(Base - FVector(ShelfDepth * 0.5, CellWidth * 0.48, 34), Base + FVector(ShelfDepth * 0.5, CellWidth * 0.48, ItemRoom.Z));
@@ -366,5 +581,5 @@ FVector AShelfSet::GetLabelPlace(int32 CubeIndex) const
 
 FVector AShelfSet::GetSignPlace(int32 Theme) const
 {
-	return GetActorLocation() + FVector(-ShelfDepth * 0.5, (SignWidth - ShelfWidth) * 0.5, RowTops[Theme] + 62);
+	return GetActorLocation() + FVector(-ShelfDepth * 0.5, (SignWidth - ShelfWidth) * 0.5, RowTops[Theme] + SignHeight);
 }

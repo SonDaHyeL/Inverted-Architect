@@ -122,7 +122,7 @@ void UFountainCaseComponent::Animate(double DeltaSeconds, double Beat, double Op
 	{
 		Falls[Index]->SetRelativeScale3D(FVector(1.0, 1.0 + 0.05 * Move * FMath::Sin(Beat * UE_DOUBLE_PI + Index * 1.3), 1.0));
 	}
-	Pool->SetRelativeRotation(FRotator(0, 5.0 * Move * Beat, 0));
+	Pool->SetRelativeRotation(FRotator(0, 5.0 * FlowBeats(Beat, Move), 0));
 	for (int32 Index = 0; Index < Floaters.Num(); ++Index)
 	{
 		const FFloater& Each = Floaters[Index];

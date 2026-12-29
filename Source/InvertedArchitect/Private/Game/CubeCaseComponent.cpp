@@ -27,6 +27,39 @@ void UCubeCaseComponent::LoadMeshes(TConstArrayView<const TCHAR*> Names)
 	}
 }
 
+void UCubeCaseComponent::SetSky(UStaticMeshComponent& Dome, double Radius)
+{
+	const bool bAppears = SkyRadius <= 0 && Radius > 0 && !IsExhibit();
+	SkyRadius = IsExhibit() ? 0 : Radius;
+	// 숨겨 두면 처음 나타나는 순간 셰이더가 준비되지 않아 한 프레임이 까맣다. 큐브 속에 점만 하게 두고 미리 그려 둔다.
+	Dome.SetVisibility(!IsExhibit());
+	Dome.SetRelativeScale3D(FVector(FMath::Max(SkyRadius, 0.05) / 100.0));	// 모델의 반지름은 100이다.
+	if (bAppears)
+	{
+		Dome.MarkRenderStateDirty();	// 점만 할 때의 크기로 등록되어 있으면 하늘빛이 땅을 비추지 않는다.
+	}
+}
+
+void UCubeCaseComponent::SetScenery(USceneComponent& Root, bool bShown, double Scale)
+{
+	const bool bWarms = !bShown && !IsExhibit() && ShownSteps > 0;
+	if (bShown != ShownScenery.Contains(&Root))
+	{
+		// 숨겼다가 보이면 제 크기로 다시 등록되어 빛을 제대로 받는다.
+		Root.SetVisibility(false, true);
+		bShown ? (void)ShownScenery.Add(&Root) : (void)ShownScenery.Remove(&Root);
+	}
+	Root.SetRelativeScale3D(FVector(bShown ? Scale : 0.0005));
+	Root.SetVisibility(bShown || bWarms, true);
+}
+
+double UCubeCaseComponent::FlowBeats(double Beat, double Move)
+{
+	Flowed = Move > 0 ? Flowed + Move * FMath::Clamp(Beat - LastBeat, 0.0, 1.0) : 0;
+	LastBeat = Beat;
+	return Flowed;
+}
+
 void UCubeCaseComponent::SetStanding(const FVector& Front, const FVector& Up)
 {
 	LocalStanding = FRotationMatrix::MakeFromXZ(Front, Up).ToQuat();

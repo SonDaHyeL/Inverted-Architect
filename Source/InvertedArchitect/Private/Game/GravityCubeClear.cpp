@@ -28,6 +28,7 @@ namespace
 	constexpr int32 LowestClearNote = 64;	// 완성을 알리는 여섯 음이 시작하는 높이. 미디 번호이다.
 	constexpr int32 LowestCaseNote = 60;
 	constexpr float HushSteps = 16.f;		// 마지막 종이 울린 뒤 노래가 제 크기로 돌아오는 동안
+	constexpr double SwallowMargin = 20.0;		// 하늘이 카메라를 넉넉히 지난 뒤에 공방을 치운다.
 	constexpr float PutBackSeconds = 0.4f;
 	constexpr double CaseMargin = 3.5;		// 줄어든 유리 상자와 몸통의 사이
 	const FLinearColor CageBrass(0.75f, 0.42f, 0.12f);
@@ -131,6 +132,9 @@ void AGravityCubeManager::UpdateShowcase(float DeltaSeconds)
 	{
 		Workshop->SetDim(Case->GetRoomDim(Open));
 		Workshop->SetAway(Case->GetRoomAway(Open));
+		Workshop->PushDown(Case->GetSkyRadius() > 0 ? Case->GetComponentLocation().Z - Case->GetSkyRadius() - 3.0 : 0.0);
+		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		Workshop->SetSwallowed(Camera && Case->GetSkyRadius() > FMath::Min(FVector::Dist(Camera->GetCameraLocation(), Case->GetComponentLocation()) + SwallowMargin, AWorkshopSet::ClearRadius));
 	}
 
 	const float Alpha = FMath::SmoothStep(0.f, 1.f, Stand);

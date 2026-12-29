@@ -83,10 +83,14 @@ void UGumballCaseComponent::Animate(double DeltaSeconds, double Beat, double Ope
 {
 	const double Move = Grow(Open, 0.1, 0.9);
 	const double Count = RollBeats / Rolling.Num();
-	// 네 박마다 손잡이가 반 바퀴 돌고, 통 속의 껌볼이 덜컥 흔들린다.
+	// 네 박마다 손잡이가 두 박에 걸쳐 반 바퀴 돌고, 통 속의 껌볼이 덜컥 흔들린다.
 	const double Bar = Beat / Count;
-	const double Crank = FMath::SmoothStep(0.0, 1.0, FMath::Clamp(FMath::Frac(Bar) * Count, 0.0, 1.0));
-	Handle->SetRelativeRotation(FRotator(0, 0, 180.0 * Move * (FMath::Floor(Bar) + Crank)));
+	const double Crank = FMath::SmoothStep(0.0, 1.0, FMath::Clamp(FMath::Frac(Bar) * Count / 2.0, 0.0, 1.0));
+	if (Open <= 0)
+	{
+		FirstBar = FMath::CeilToDouble(Bar);	// 완성된 뒤의 첫 마디부터 센다.
+	}
+	Handle->SetRelativeRotation(FRotator(0, 0, 180.0 * FMath::Max(FMath::Floor(Bar) + Crank - FirstBar, 0.0)));
 	for (int32 Index = 0; Index < Pile.Num(); ++Index)
 	{
 		const double Shake = Move * FMath::Exp(-3.0 * FMath::Frac(Beat)) * FMath::Sin(FMath::Frac(Beat) * 14.0 + Index * 1.6);

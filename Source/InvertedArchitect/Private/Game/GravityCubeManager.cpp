@@ -37,6 +37,7 @@ namespace
 	constexpr double DemoDegrees = 28.0;	// 힌트에서 기울여 보이는 각도
 	constexpr float DemoSeconds = 1.3f;
 	constexpr int32 DemoCount = 3;
+	constexpr int32 LowestHatchNote = 72;
 	constexpr int32 LowestLockNote = 67;
 	constexpr int32 HighestNote = 88;
 	constexpr int32 SampledNote = 76;		// Tools/make_common_music.js에서 합성한 음의 높이
@@ -141,6 +142,8 @@ AGravityCubeManager::AGravityCubeManager()
 	WarpSound = WarpFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> TunnelFinder(TEXT("/Game/Audio/S_Tunnel.S_Tunnel"));
 	TunnelSound = TunnelFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> HatchFinder(TEXT("/Game/Audio/S_Hatch.S_Hatch"));
+	HatchSound = HatchFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> CaramelFinder(TEXT("/Game/Audio/S_Caramel.S_Caramel"));
 	CaramelSound = CaramelFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> JellyFinder(TEXT("/Game/Audio/S_Jelly.S_Jelly"));
@@ -282,7 +285,7 @@ void AGravityCubeManager::TurnHatches()
 	if (Session.GetLevel().HasHatch(ShownPhase))
 	{
 		bShownHatchesTurned = !bShownHatchesTurned;
-		PlayEffect(GetSounds().Land, 0.4f, 1.7f);
+		bHatchSounds = true;	// 다 움직여서 걸리는 박자에 낸다.
 	}
 }
 
@@ -314,6 +317,7 @@ void AGravityCubeManager::StartTurning(float Duration)
 {
 	Stage = EStage::Turning;
 	bLatched = false;
+	bHatchMoves = bHatchSounds;
 	bStageTimed = true;
 	StageTime = 0;
 	StageDuration = FitTurnToBeat(Duration);
@@ -533,11 +537,16 @@ void AGravityCubeManager::Tick(float DeltaSeconds)
 	{
 		const float Time = FMath::Min(StageTime / StageDuration, 1.f);
 		const float Alpha = FMath::Lerp(TurnProgress, 1.f, LatchCurve(Time, TurnLaunch));
-		if (!bLatched && Time >= LatchPoint)
+		if (!bLatched && StageTime + 0.5f * FMath::Min(DeltaSeconds, 0.05f) >= StageDuration * LatchPoint)	// 다음 프레임보다 지금이 박자에 가까우면 지금 낸다.
 		{
 			bLatched = true;
 			const bool bCubeTurned = !TurnDelta.IsIdentity(1.e-3);
 			PlayEffect(bCubeTurned ? GetSounds().Turn : GetSounds().Bias, Events.IsEmpty() ? 0.5f : 1.f);
+			if (bHatchSounds)
+			{
+				bHatchSounds = false;
+				PlayEffect(HatchSound, 0.7f, GetNotePitch(Device->GetChordNote(Device->GetBeat(), LowestHatchNote)));
+			}
 		}
 		CubeRotation = FQuat::Slerp(FQuat::Identity, TurnDelta, Alpha) * TurnStart;
 		BiasRotation = FQuat::Slerp(FQuat::Identity, BiasDelta, Alpha) * BiasStart;
@@ -723,7 +732,12 @@ void AGravityCubeManager::PlayNote(float Loudness)
 	{
 		LastNote -= 12;
 	}
-	PlayEffect(GetSounds().Note, Loudness, FMath::Pow(2.f, (LastNote - SampledNote) / 12.f));
+	PlayEffect(GetSounds().Note, Loudness, GetNotePitch(LastNote));
+}
+
+float AGravityCubeManager::GetNotePitch(int32 Note)
+{
+	return FMath::Pow(2.f, (Note - SampledNote) / 12.f);
 }
 
 void AGravityCubeManager::SetBiasPreview(bool bEnabled)

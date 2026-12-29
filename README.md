@@ -48,6 +48,8 @@ powershell -ExecutionPolicy Bypass -File Tools/UpdateCube.ps1 Box
 powershell -ExecutionPolicy Bypass -File Build/Package.ps1
 ```
 
+로고는 검은 바탕의 그림을 `Tools/make_logo.js`로 오려 `Textures` 폴더에 두고 `Tools/import_cube_assets.py`로 가져온다. 단추와 판의 그림은 `Tools/make_ui.js`로 그려 같은 방법으로 가져온다. 글꼴(`.ttf`)은 `Fonts` 폴더에 두면 함께 가져온다.
+
 에셋은 C++에서만 불러온다. `Content`에 새 폴더를 만들면 `Config/DefaultGame.ini`의 `DirectoriesToAlwaysCook`에도 적어야 배포판에 들어간다.
 
 ## 확인
@@ -55,4 +57,4 @@ powershell -ExecutionPolicy Bypass -File Build/Package.ps1
 - 테스트: 에디터의 **Tools > Session Frontend > Automation**에서 `InvertedArchitect`를 검색해 실행한다.
 - 천천히 풀기: 플레이 중 `T`나 **천천히 풀기** 버튼을 누르면 지금 단계를 한 수씩 보여주며 풀고 멈춘다. `Shift+T`는 미리 보여주지 않고 완성할 때까지 빠르게 이어서 푼다. 다시 누르거나 큐브를 직접 잡으면 멈춘다. Shipping 배포판에는 없다.
 - 빨리 풀기: 콘솔에 `Architect.Solve`를 입력하면 지금 상태에서 끝까지 바로 푼다.
-- 진열장: 콘솔에 `Architect.Done 5`를 입력하면 앞의 다섯 개만 완성한 모습으로 진열장을 보여준다. 완성 기록은 바꾸지 않는다.
+- 진열장: 콘솔에 `Architect.Done 5`를 입력하면 앞의 다섯 개만 완성한 모습으로 진열장을 보여준다. `Architect.Done 30`이면 모든 큐브가 나와 고를 수 있다. 완성 기록은 바꾸지 않는다.

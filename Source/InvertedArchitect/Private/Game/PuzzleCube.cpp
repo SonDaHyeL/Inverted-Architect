@@ -407,4 +407,36 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 	return Cubes;
 }
 
+int32 CountOpenThemes(const TSet<int32>& Done)
+{
+	// 앞 테마부터 차례로 연다. 뒤 테마를 먼저 끝냈어도 건너뛰어 열지 않는다.
+	const TArray<FPuzzleCube>& Cubes = GetPuzzleCubes();
+	int32 Last = 0;
+	int32 FirstLeft = MAX_int32;
+	for (int32 Index = 0; Index < Cubes.Num(); ++Index)
+	{
+		const int32 Theme = static_cast<int32>(Cubes[Index].Theme);
+		Last = FMath::Max(Last, Theme);
+		if (!Done.Contains(Index))
+		{
+			FirstLeft = FMath::Min(FirstLeft, Theme);
+		}
+	}
+	return FMath::Min(FirstLeft, Last) + 1;
+}
+
+TSet<int32> FindOpenCubes(const TSet<int32>& Done)
+{
+	TSet<int32> Open = Done;
+	for (int32 Index = 0; Index < GetPuzzleCubes().Num(); ++Index)
+	{
+		if (!Done.Contains(Index))
+		{
+			Open.Add(Index);
+			break;
+		}
+	}
+	return Open;
+}
+
 #undef LOCTEXT_NAMESPACE

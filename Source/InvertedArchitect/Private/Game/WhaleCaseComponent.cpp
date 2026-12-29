@@ -208,12 +208,11 @@ void UWhaleCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
 	const double Radius = FMath::Lerp(DomeStart, DomeRadius, FMath::Pow(Smooth(0.0, 0.62, Open), 3.0));
 	const double Under = Smooth(0.35, 0.8, Open);
 	const double Come = Smooth(0.5, 1.0, Open);
-	Dome->SetVisibility(Open > 0);
-	Dome->SetRelativeScale3D(FVector(Radius / 100.0));
+	SetSky(*Dome, Open > 0 ? Radius : 0.0);
 	Skin->SetVisibility(Open > 0 && Radius < SwallowRadius);
 	Skin->SetRelativeScale3D(FVector(Radius * 1.01 / 50.0));
 	CastChecked<UMaterialInstanceDynamic>(Skin->GetMaterial(0))->SetScalarParameterValue(TEXT("Fade"), static_cast<float>(1.0 - Smooth(160.0, SwallowRadius, Radius)));
-	Floor->SetVisibility(Under > 0);
+	SetScenery(*Floor, Under > 0);
 	Floor->SetRelativeLocation(FVector(0, 0, FloorHeight - FloorRise * (1.0 - Under)));
 	Lights[0]->SetIntensity(static_cast<float>(13000.0 * Under));
 	Lights[1]->SetIntensity(static_cast<float>(5500.0 * Under));
@@ -224,7 +223,7 @@ void UWhaleCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
 		Beam->SetVisibility(Under > 0);
 		CastChecked<UMaterialInstanceDynamic>(Beam->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), BeamColor * Glint);
 	}
-	Life->SetVisibility(Come > 0, true);
+	SetScenery(*Life, Come > 0);
 	if (Come > 0)
 	{
 		UpdateWhales(Beat, Come);
@@ -259,6 +258,7 @@ void UWhaleCaseComponent::AnimateExhibit(double Beat, double Open)
 		Bubble->SetVisibility(false);
 	}
 	Life->SetVisibility(false, true);
+	Life->SetRelativeScale3D(FVector::OneVector);	// Build가 점만 하게 줄여 두었다.
 	for (int32 Index = 0; Index < Whales.Num(); ++Index)
 	{
 		const bool bCalf = Index > 0;

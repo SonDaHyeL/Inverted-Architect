@@ -79,3 +79,9 @@ struct FPuzzleCube
 };
 
 INVERTEDARCHITECT_API const TArray<FPuzzleCube>& GetPuzzleCubes();
+
+/** 열린 테마의 수. 첫 테마는 늘 열려 있고, 한 테마의 큐브를 모두 완성하면 다음 테마가 열린다. Done은 완성한 큐브의 번호이다. */
+INVERTEDARCHITECT_API int32 CountOpenThemes(const TSet<int32>& Done);
+
+/** 진열장에 나와 있는 큐브. 완성한 것 모두와, 아직 완성하지 않은 것 중 맨 앞의 하나이다. */
+INVERTEDARCHITECT_API TSet<int32> FindOpenCubes(const TSet<int32>& Done);

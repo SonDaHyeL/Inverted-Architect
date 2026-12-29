@@ -67,7 +67,7 @@ m = new Mesh('SM_Hedge');
 {
 	const S = 40;
 	m.prism([[-S, -S], [S, -S], [S, S], [-S, S]], -S, S);
-	for (const face of [p => p, ([x, y, z]) => [x, -y, -z], ([x, y, z]) => [z, x, y], ([x, y, z]) => [-z, -x, y], ([x, y, z]) => [y, z, x], ([x, y, z]) => [-y, z, -x]]) {
+	for (const face of [p => p, ([x, y, z]) => [x, -y, -z], ([x, y, z]) => [z, x, y], ([x, y, z]) => [-z, -x, y], ([x, y, z]) => [y, z, x], ([x, y, z]) => [y, -z, -x]]) {
 		const from = m.v.length;
 		for (let i = 0; i < 90; i++) leaf(m, [between(-38, 38), between(-38, 38), S - 1], random() * 360, between(13, 20), between(8, 12), (h => t => h * Math.sin(t * 2))(between(6, 12)), { n: 4, tip: 0.1, cup: 0.15 });
 		m.map(from, face);

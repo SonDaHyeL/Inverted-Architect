@@ -1,8 +1,12 @@
 #pragma once
 
+#include "Styling/SlateTypes.h"
 #include "Widgets/SCompoundWidget.h"
 
+class SButton;
 class STextBlock;
+class UFontFace;
+class UTexture2D;
 
 /** 지금 보여줄 화면. */
 enum class EPuzzleScreen : uint8
@@ -13,13 +17,41 @@ enum class EPuzzleScreen : uint8
 	Paused
 };
 
+/** 화면을 다루면서 나는 소리. */
+enum class EPuzzleUiSound : uint8
+{
+	Hover,	// 단추를 가리킴
+	Click,
+	Back,	// 앞 화면으로 돌아감
+	Touch,	// 진열장의 큐브를 가리킴
+	Pick	// 진열장의 큐브를 고름
+};
+
 /** 게임 화면에 겹치는 모든 글자와 버튼. 무엇을 할지는 컨트롤러가 정한다. */
 class SPuzzleScreen : public SCompoundWidget
 {
 public:
+	/** 단추와 판의 그림. EArt의 순서이고, Tools/make_ui.js로 만든다. */
+	static constexpr const TCHAR* ArtNames[] = {TEXT("T_UI_Button"), TEXT("T_UI_ButtonHot"), TEXT("T_UI_ButtonDown"), TEXT("T_UI_Frame"), TEXT("T_UI_PlateDark"), TEXT("T_UI_Plate"), TEXT("T_UI_PlateHot"), TEXT("T_UI_Rule"), TEXT("T_UI_Knob"), TEXT("T_UI_Track"), TEXT("T_UI_Fill"), TEXT("T_UI_Lamp"), TEXT("T_UI_LampLit"), TEXT("T_UI_Sign"),
+		TEXT("T_UI_MarkWorkshop"), TEXT("T_UI_MarkNature"), TEXT("T_UI_MarkSea"), TEXT("T_UI_MarkSpace"), TEXT("T_UI_MarkCandy")};
+
+	/** 글꼴의 이름. Fonts의 순서이다. Title은 이름과 큰 단추에 쓰는 명조, 나머지는 고딕이다. */
+	static constexpr const TCHAR* FontNames[] = {TEXT("Regular"), TEXT("Bold"), TEXT("Title")};
+
 	SLATE_BEGIN_ARGS(SPuzzleScreen) {}
 		SLATE_ATTRIBUTE(EPuzzleScreen, Screen)
-		SLATE_ATTRIBUTE(FText, PhaseText)
+		/** 시작 화면의 로고. 부르는 쪽이 화면보다 오래 붙들고 있어야 한다. */
+		SLATE_ARGUMENT(UTexture2D*, Logo)
+		/** ArtNames 순서의 그림. 로고처럼 부르는 쪽이 붙들고 있어야 한다. */
+		SLATE_ARGUMENT(TArray<UTexture2D*>, Art)
+		/** FontNames 순서의 글꼴. 역시 부르는 쪽이 붙들고 있어야 한다. */
+		SLATE_ARGUMENT(TArray<UFontFace*>, Fonts)
+		SLATE_EVENT(TDelegate<void(EPuzzleUiSound)>, OnSound)
+		SLATE_ATTRIBUTE(FText, CubeName)
+		/** 끝낸 단계의 수와 모든 단계의 수. */
+		SLATE_ATTRIBUTE(int32, NumDone)
+		SLATE_ATTRIBUTE(int32, NumPhases)
+		SLATE_ATTRIBUTE(FText, GoalText)
 		SLATE_ATTRIBUTE(FText, NoticeText)
 		SLATE_ATTRIBUTE(bool, CanUndo)
 		SLATE_ATTRIBUTE(bool, CanReset)
@@ -35,6 +67,13 @@ public:
 		SLATE_ARGUMENT(TArray<int32>, CubeGroups)
 		SLATE_ARGUMENT(TArray<FText>, GroupNames)
 		SLATE_ARGUMENT(TFunction<bool(int32)>, IsCubeDone)
+		/** 선반이 나와 있어 이름표와 팻말을 달 수 있는지. */
+		SLATE_ARGUMENT(TFunction<bool(int32)>, IsCubeShown)
+		SLATE_ARGUMENT(TFunction<bool(int32)>, IsGroupShown)
+		/** 방금 열린 묶음의 번호와, 그 알림의 짙기. */
+		SLATE_ARGUMENT(TFunction<int32(float&)>, GetNews)
+		/** 진열장에 가면 새 선반이 열리는지. */
+		SLATE_ATTRIBUTE(bool, HasNewShelf)
 		/** 큐브의 이름표와 묶음의 팻말이 놓일 화면의 자리. 0에서 1까지의 비율이다. */
 		SLATE_ARGUMENT(TFunction<FVector2D(int32)>, GetCubeSpot)
 		SLATE_ARGUMENT(TFunction<FVector2D(int32)>, GetGroupSpot)
@@ -59,6 +98,8 @@ public:
 		/** 테스트용 자동 풀이. 배포판에서는 버튼을 숨긴다. */
 		SLATE_ARGUMENT(bool, CanSolve)
 		SLATE_ATTRIBUTE(bool, IsSolving)
+		/** 테스트용. 완성한 기록을 모두 지운다. CanSolve일 때만 보인다. */
+		SLATE_EVENT(FSimpleDelegate, OnResetProgress)
 		SLATE_EVENT(FSimpleDelegate, OnSolve)
 		SLATE_EVENT(FSimpleDelegate, OnUndo)
 		SLATE_EVENT(FSimpleDelegate, OnReset)
@@ -70,9 +111,35 @@ public:
 	void Construct(const FArguments& Args);
 
 private:
+	enum EArt { Button, ButtonHot, ButtonDown, Frame, PlateDark, Plate, PlateHot, Rule, Knob, Track, Fill, Lamp, LampLit, Sign, FirstMark, NumArt = FirstMark + 5 };
+
+	void MakeStyles(const FArguments& Args);
+	TSharedRef<STextBlock> MakeText(const TAttribute<FText>& Text, int32 Size, const FLinearColor& Color = FLinearColor::White, const TCHAR* Typeface = TEXT("Regular"));
+	TSharedRef<SWidget> MakeVolumeText(const FArguments& Args, int32 Size);
+	/** Sound는 눌렀을 때 나는 소리이다. */
+	TSharedRef<SButton> MakeButton(const TAttribute<FText>& Text, int32 Size, const FSimpleDelegate& Action, const TAttribute<bool>& Enabled = true, EPuzzleUiSound Sound = EPuzzleUiSound::Click);
+	/** 배경이 밝은 곳에서도 글자가 읽히게 나사로 박은 판을 깐다. */
+	TSharedRef<SWidget> OnPanel(const TSharedRef<SWidget>& Content, const FMargin& Inside = FMargin(20, 14));
+	TSharedRef<SWidget> MakeWindowButton(const FArguments& Args, int32 Size);
+	/** 못에 걸린 묶음의 표지판. 처음 보일 때 흔들리다 멈춘다. Count는 완성한 수와 모든 수이다. */
+	TSharedRef<SWidget> MakeSign(int32 Group, const FText& Name, TFunction<bool()> IsShown, TFunction<FIntPoint()> Count);
+	/** 잘못 눌러 지우지 않게 두 번 눌러야 한다. */
+	TSharedRef<SWidget> MakeResetButton(const FArguments& Args);
+	TSharedRef<SWidget> MakeVolumeSlider(const FArguments& Args);
 	TSharedRef<SWidget> MakePlayingLayer(const FArguments& Args);
 	TSharedRef<SWidget> MakeShelfLayer(const FArguments& Args);
+	TSharedRef<SWidget> MakeTitleLayer(const FArguments& Args);
 	TSharedRef<SWidget> MakeMenuLayer(const FArguments& Args);
 
+	TSharedPtr<const FCompositeFont> Fonts;
+	FSlateBrush LogoBrush;
+	FSlateBrush ArtBrushes[NumArt];
+	FSlateBrush BarBrush;
+	FButtonStyle ButtonStyle;
+	FSliderStyle SliderStyle;
+	TDelegate<void(EPuzzleUiSound)> OnSound;
 	TAttribute<EPuzzleScreen> Screen;
+	/** 기록 지우기를 물은 때와 지운 때(초). */
+	double AskedTime = -100;
+	double ResetTime = -100;
 };

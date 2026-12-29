@@ -63,7 +63,7 @@ void AWorkshopSet::BeginPlay()
 
 	Table = PuzzleVisuals::AddMesh(TableMesh, RootComponent, PuzzleVisuals::Place(FVector(0, 0, TableTop - 0.06 * TableSize.Z), TableSize), MakeWood(FVector::YAxisVector, FVector::XAxisVector, 44, 1.3f));
 	Table->SetCastShadow(false);
-	PuzzleVisuals::AddMesh(CubeMesh, RootComponent, PuzzleVisuals::Place(FVector(0, 0, FloorHeight - 5), FVector(WallDistance * 2, WallDistance * 2, 10)), MakeWood(FVector::XAxisVector, FVector::YAxisVector, 30, 0.6f));
+	Floor = PuzzleVisuals::AddMesh(CubeMesh, RootComponent, PuzzleVisuals::Place(FVector(0, 0, FloorHeight - 5), FVector(WallDistance * 2, WallDistance * 2, 10)), MakeWood(FVector::XAxisVector, FVector::YAxisVector, 30, 0.6f));
 	for (int32 Side = 0; Side < 4; ++Side)
 	{
 		BuildWall(Side);
@@ -107,8 +107,37 @@ void AWorkshopSet::SetAway(double NewAway)
 		return;
 	}
 	Away = NewAway;
-	Table->SetRelativeLocation(FVector(0, 0, TableTop - 0.06 * TableSize.Z - TableDrop * Away * Away));
 	SetActorHiddenInGame(Away >= 1.0);
+	PlaceGround();
+}
+
+void AWorkshopSet::PushDown(double NewSkyBottom)
+{
+	if (SkyBottom != NewSkyBottom)
+	{
+		SkyBottom = NewSkyBottom;
+		PlaceGround();
+	}
+}
+
+void AWorkshopSet::PlaceGround()
+{
+	Table->SetRelativeLocation(FVector(0, 0, FMath::Min(TableTop - TableDrop * Away * Away, SkyBottom) - 0.06 * TableSize.Z));
+	Floor->SetRelativeLocation(FVector(0, 0, FMath::Min(static_cast<double>(FloorHeight), SkyBottom) - 5.0));
+}
+
+void AWorkshopSet::SetSwallowed(bool bNewSwallowed)
+{
+	if (bSwallowed == bNewSwallowed)
+	{
+		return;
+	}
+	bSwallowed = bNewSwallowed;
+	TInlineComponentArray<UStaticMeshComponent*> Meshes(this);
+	for (UStaticMeshComponent* Mesh : Meshes)
+	{
+		Mesh->SetHiddenInGame(bSwallowed);
+	}
 }
 
 void AWorkshopSet::BuildWall(int32 Side)

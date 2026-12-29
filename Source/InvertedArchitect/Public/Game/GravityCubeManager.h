@@ -242,6 +242,8 @@ private:
 	void PlayEffect(USoundBase* Sound, float Loudness = 1.f, float Pitch = 1.f) const;
 	/** 지금 울리는 화음에서 LastNote 위의 다음 음을 낸다. 부를 때마다 한 음씩 올라간다. */
 	void PlayNote(float Loudness = 0.6f);
+	/** 합성해 둔 음을 Note의 높이로 바꾸는 배율. */
+	static float GetNotePitch(int32 Note);
 
 	/** 구멍 입구에서 시점까지 다른 부품이나 돌기가 가로막는지. 제 짝은 막는 것으로 치지 않는다. */
 	bool IsSlotCovered(int32 PartIndex, const FVector& OpeningCell, const FVector& ViewLocation) const;
@@ -379,6 +381,9 @@ private:
 
 	/** 충격 연출. 시간은 월드 시간이고, 벡터에는 세기가 곱해져 있다. */
 	bool bLatched = false;
+	/** 이번 회전에 해치가 함께 움직이는지, 그 소리가 아직 남았는지. */
+	bool bHatchMoves = false;
+	bool bHatchSounds = false;
 	TArray<bool> Landed;
 	TArray<double> LandTimes;
 	TArray<FVector> LandImpacts;
@@ -657,6 +662,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> TunnelSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> HatchSound;
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> CaramelSound;

@@ -67,7 +67,7 @@ void AGravityCubeManager::BeginPlay()
 	}
 	Device->RegisterComponent();
 	Device->SetVolume(Volume);
-	for (USoundBase* Sound : {GetSounds().Turn.Get(), GetSounds().Bias.Get(), GetSounds().Land.Get(), GetSounds().Lock.Get(), GetSounds().Note.Get(), BubbleSound.Get(), WarpSound.Get(), TunnelSound.Get(), CaramelSound.Get(), JellySound.Get()})
+	for (USoundBase* Sound : {GetSounds().Turn.Get(), GetSounds().Bias.Get(), GetSounds().Land.Get(), GetSounds().Lock.Get(), GetSounds().Note.Get(), BubbleSound.Get(), WarpSound.Get(), TunnelSound.Get(), HatchSound.Get(), CaramelSound.Get(), JellySound.Get()})
 	{
 		UGameplayStatics::PrimeSound(Sound);	// 처음 날 때 읽어 오느라 박자에 늦지 않게 한다.
 	}
