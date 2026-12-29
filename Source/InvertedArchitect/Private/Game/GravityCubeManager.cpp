@@ -702,16 +702,17 @@ void AGravityCubeManager::Jolt(const FVector& WorldDir, float Strength)
 	JoltTime = GetWorld()->GetTimeSeconds();
 }
 
-void AGravityCubeManager::SetVolume(float NewVolume)
+void AGravityCubeManager::SetVolume(float Music, float Effect)
 {
-	Volume = NewVolume;
+	MusicVolume = Music;
+	EffectVolume = Effect;
 	if (Device)
 	{
-		Device->SetVolume(Volume);
+		Device->SetVolume(MusicVolume, EffectVolume);
 	}
 	if (Water)
 	{
-		Water->SetVolume(Volume);
+		Water->SetVolume(EffectVolume);
 	}
 }
 
@@ -727,7 +728,7 @@ void AGravityCubeManager::SetTicking(bool bTicking) const
 
 void AGravityCubeManager::PlayEffect(USoundBase* Sound, float Loudness, float Pitch) const
 {
-	UGameplayStatics::PlaySound2D(this, Sound, Loudness * Volume, Pitch);
+	UGameplayStatics::PlaySound2D(this, Sound, Loudness * EffectVolume, Pitch);
 }
 
 void AGravityCubeManager::PlayNote(float Loudness)

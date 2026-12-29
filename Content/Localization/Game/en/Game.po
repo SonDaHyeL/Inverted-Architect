@@ -1,0 +1,1597 @@
+﻿# Game English translation.
+# Fill out your copyright notice in the Description page of Project Settings.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: Game\n"
+"POT-Creation-Date: 2026-12-29 08:32\n"
+"PO-Revision-Date: 2026-12-29 08:32\n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. Key:	BiasUnneeded
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/GravityCubeManager.cpp(190)
+#: Source/InvertedArchitect/Private/Game/GravityCubeManager.cpp(190)
+msgctxt "GravityCube,BiasUnneeded"
+msgid "지금은 움직일 파란 부품이 없습니다"
+msgstr "There is no blue part to move right now"
+
+#. Key:	BiasLocked
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/GravityCubeManager.cpp(193)
+#: Source/InvertedArchitect/Private/Game/GravityCubeManager.cpp(193)
+msgctxt "GravityCube,BiasLocked"
+msgid "중력 회전은 {0}단계부터 쓸 수 있습니다"
+msgstr "You can turn gravity from step {0}"
+
+#. Key:	BiasUnlocked
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/GravityCubeManager.cpp(491)
+#: Source/InvertedArchitect/Private/Game/GravityCubeManager.cpp(491)
+msgctxt "GravityCube,BiasUnlocked"
+msgid "중력 회전이 열렸습니다!"
+msgstr "You can now turn gravity!"
+
+#. Key:	Cleared
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/GravityCubeManager.cpp(800)
+#: Source/InvertedArchitect/Private/Game/GravityCubeManager.cpp(800)
+msgctxt "GravityCube,Cleared"
+msgid "완성!"
+msgstr "Complete!"
+
+#. Key:	BirdGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(100)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(100)
+msgctxt "PuzzleCube,BirdGoal4"
+msgid "파란 알의 구멍은 아직 자물쇠로 잠겨 있습니다. 먼저 노란 부품의 받침으로 쓰세요"
+msgstr "The blue egg's hole is still locked. Use the egg to support the yellow part first"
+
+#. Key:	BirdGoal5
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(101)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(101)
+msgctxt "PuzzleCube,BirdGoal5"
+msgid "알의 구멍이 열렸습니다. 노란 부품과 알을 같은 색 구멍에 각각 넣으세요"
+msgstr "The egg's hole is open. Put the yellow part and the egg into the holes of the same color"
+
+#. Key:	Train
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(106)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(106)
+msgctxt "PuzzleCube,Train"
+msgid "증기 기관차"
+msgstr "Steam Train"
+
+#. Key:	TrainGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(109)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(109)
+msgctxt "PuzzleCube,TrainGoal1"
+msgid "큐브를 굴려 바퀴를 넣으세요"
+msgstr "Roll the cube to fit the wheel"
+
+#. Key:	TrainGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(110)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(110)
+msgctxt "PuzzleCube,TrainGoal2"
+msgid "창살은 차단기입니다. 노란 압력계를 끼우면 내려가 파란 구멍을 열어 줍니다"
+msgstr "The bars are a gate. Fit the yellow pressure gauge to lower it and open the blue hole"
+
+#. Key:	TrainGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(111)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(111)
+msgctxt "PuzzleCube,TrainGoal3"
+msgid "노란 석탄의 구멍은 아직 자물쇠로 잠겨 있습니다. 먼저 파란 부품의 받침으로 쓰세요"
+msgstr "The yellow coal's hole is still locked. Use the coal to support the blue part first"
+
+#. Key:	TrainGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(112)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(112)
+msgctxt "PuzzleCube,TrainGoal4"
+msgid "이번에는 파란 전조등이 차단기를 엽니다. 불을 켜고 석탄을 화덕에 넣으세요"
+msgstr "This time the blue headlight opens the gate. Light it, then put the coal in the firebox"
+
+#. Key:	Lighthouse
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(117)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(117)
+msgctxt "PuzzleCube,Lighthouse"
+msgid "등대"
+msgstr "Lighthouse"
+
+#. Key:	LighthouseGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(120)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(120)
+msgctxt "PuzzleCube,LighthouseGoal1"
+msgid "이번 큐브는 세로로 깁니다. 파란 화살표를 끌어 소라를 넣으세요"
+msgstr "This cube is tall. Drag the blue arrow to fit the conch"
+
+#. Key:	LighthouseGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(121)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(121)
+msgctxt "PuzzleCube,LighthouseGoal2"
+msgid "점선 자리에는 디딤돌이 솟습니다. 노란 나침반을 끼우면 파란 종이 걸릴 곳이 생깁니다"
+msgstr "A stepping stone will rise in the dotted spot. Fit the yellow compass to give the blue bell a place to rest"
+
+#. Key:	LighthouseGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(122)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(122)
+msgctxt "PuzzleCube,LighthouseGoal3"
+msgid "파란 블록은 받침입니다. 노란 조타륜이 걸릴 자리로 옮겨 두세요"
+msgstr "The blue block is a support. Move it to where it can catch the yellow helm"
+
+#. Key:	LighthouseGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(123)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(123)
+msgctxt "PuzzleCube,LighthouseGoal4"
+msgid "파란 물고기를 끼우면 꼭대기가 열리고 디딤돌이 솟습니다. 등불을 꼭대기에 넣으세요"
+msgstr "Fit the blue fish to open the top and raise a stepping stone. Then put the lantern in at the top"
+
+#. Key:	Globe
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(128)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(128)
+msgctxt "PuzzleCube,Globe"
+msgid "천구의"
+msgstr "Celestial Globe"
+
+#. Key:	GlobeGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(131)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(131)
+msgctxt "PuzzleCube,GlobeGoal1"
+msgid "파란 화살표를 끌어 별을 넣으세요"
+msgstr "Drag the blue arrow to fit the star"
+
+#. Key:	GlobeGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(132)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(132)
+msgctxt "PuzzleCube,GlobeGoal2"
+msgid "파란 띠를 두른 혜성은 해를 끼우면 파란 부품으로 바뀝니다. 노란 해부터 넣으세요"
+msgstr "The comet with the blue band turns into a blue part once the sun is in place. Fit the yellow sun first"
+
+#. Key:	GlobeGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(133)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(133)
+msgctxt "PuzzleCube,GlobeGoal3"
+msgid "달의 구멍은 아직 잠겨 있습니다. 먼저 파란 토성이 걸릴 받침으로 쓰세요"
+msgstr "The moon's hole is still locked. Use the moon to support the blue Saturn first"
+
+#. Key:	GlobeGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(134)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(134)
+msgctxt "PuzzleCube,GlobeGoal4"
+msgid "파란 화살을 끼우면 달이 파란 부품으로 바뀌고 디딤돌이 솟습니다. 바뀐 달을 마지막으로 넣으세요"
+msgstr "Fit the blue arrow piece to turn the moon into a blue part and raise a stepping stone. Fit the moon last"
+
+#. Key:	Garden
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(139)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(139)
+msgctxt "PuzzleCube,Garden"
+msgid "정원"
+msgstr "Garden"
+
+#. Key:	GardenGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(142)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(142)
+msgctxt "PuzzleCube,GardenGoal1"
+msgid "샘물은 아래로 떨어지다가 막히면 화살표 쪽으로 꺾입니다. 노란 씨앗을 물에 떠밀려 보내 넣으세요"
+msgstr "Spring water falls, then turns toward the arrow when it is blocked. Let the water carry the yellow seed into its hole"
+
+#. Key:	GardenGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(143)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(143)
+msgctxt "PuzzleCube,GardenGoal2"
+msgid "파란 부품은 물에 떠밀리지 않습니다. 튤립으로 차단기를 내리고, 버섯은 물에 맡기세요"
+msgstr "Water does not push blue parts. Lower the gate with the tulip, and leave the mushroom to the water"
+
+#. Key:	GardenGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(144)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(144)
+msgctxt "PuzzleCube,GardenGoal3"
+msgid "고사리가 물을 막고 있습니다. 비켜나면 해바라기가 떠밀려 고사리의 받침이 됩니다"
+msgstr "The fern is blocking the water. Once it moves aside, the sunflower drifts over and supports the fern"
+
+#. Key:	GardenGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(145)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(145)
+msgctxt "PuzzleCube,GardenGoal4"
+msgid "해바라기를 번데기의 받침으로 쓰세요. 번데기를 끼우면 해바라기의 구멍이 열립니다"
+msgstr "Use the sunflower to support the chrysalis. Fitting the chrysalis opens the sunflower's hole"
+
+#. Key:	Watermill
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(150)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(150)
+msgctxt "PuzzleCube,Watermill"
+msgid "물레방아"
+msgstr "Watermill"
+
+#. Key:	WatermillGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(153)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(153)
+msgctxt "PuzzleCube,WatermillGoal1"
+msgid "샘이 수문으로 막혀 있습니다. 파란 제비를 끼우면 열리고, 노란 개구리가 그 물에 떠밀려 갑니다"
+msgstr "A sluice gate is holding back the spring. Fit the blue swallow to open it, and the water will carry the yellow frog"
+
+#. Key:	WatermillGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(154)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(154)
+msgctxt "PuzzleCube,WatermillGoal2"
+msgid "파란 블록은 받침입니다. 오리가 물에 떠밀려 걸릴 자리로 옮겨 두세요"
+msgstr "The blue block is a support. Move it to where it can catch the duck as the water carries it"
+
+#. Key:	WatermillGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(155)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(155)
+msgctxt "PuzzleCube,WatermillGoal3"
+msgid "노란 블록은 물에 떠밀립니다. 물을 이용해 밀 이삭의 받침으로 보내세요"
+msgstr "Water pushes the yellow block. Use the water to send it under the ear of wheat as a support"
+
+#. Key:	WatermillGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(156)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(156)
+msgctxt "PuzzleCube,WatermillGoal4"
+msgid "바람개비를 끼우면 수문과 차단기가 함께 열립니다. 그다음 물레바퀴를 물에 맡기세요"
+msgstr "Fit the pinwheel to open the sluice and the gate together. Then leave the waterwheel to the water"
+
+#. Key:	Pond
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(161)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(161)
+msgctxt "PuzzleCube,Pond"
+msgid "연못"
+msgstr "Pond"
+
+#. Key:	PondGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(164)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(164)
+msgctxt "PuzzleCube,PondGoal1"
+msgid "파란 블록은 물을 막는 둑이 됩니다. 물길을 돌려 연잎을 떠밀어 보내세요"
+msgstr "The blue block can dam the water. Redirect the stream to carry the lily pad"
+
+#. Key:	PondGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(165)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(165)
+msgctxt "PuzzleCube,PondGoal2"
+msgid "부들도 멈춘 자리에서 물을 막습니다. 달팽이와 부들을 같은 색 구멍에 각각 넣으세요"
+msgstr "The cattail also blocks water wherever it stops. Put the snail and the cattail into the holes of the same color"
+
+#. Key:	PondGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(166)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(166)
+msgctxt "PuzzleCube,PondGoal3"
+msgid "파란 블록으로 다시 둑을 쌓아 물길을 꺾으세요. 잉어가 그 물을 탑니다"
+msgstr "Build a dam with the blue block again to bend the stream. The carp will ride it"
+
+#. Key:	PondGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(167)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(167)
+msgctxt "PuzzleCube,PondGoal4"
+msgid "잠자리를 끼우면 차단기가 내려갑니다. 연꽃은 마지막에 물을 타고 갑니다"
+msgstr "Fit the dragonfly to lower the gate. The lotus rides the water last"
+
+#. Key:	GreatTree
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(172)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(172)
+msgctxt "PuzzleCube,GreatTree"
+msgid "큰 나무"
+msgstr "Great Tree"
+
+#. Key:	GreatTreeGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(175)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(175)
+msgctxt "PuzzleCube,GreatTreeGoal1"
+msgid "새싹은 물이 닿으면 덤불로 자라 부품을 받쳐 줍니다. 도토리가 걸릴 자리에 물을 주세요"
+msgstr "A sprout grows into a bush when water touches it, and the bush can hold parts. Water the spot where the acorn should rest"
+
+#. Key:	GreatTreeGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(176)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(176)
+msgctxt "PuzzleCube,GreatTreeGoal2"
+msgid "덤불은 한번 자라면 물이 떠나도 그대로입니다. 새잎과 무당벌레를 같은 색 구멍에 각각 넣으세요"
+msgstr "Once grown, a bush stays even when the water leaves. Put the new leaf and the ladybug into the holes of the same color"
+
+#. Key:	GreatTreeGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(177)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(177)
+msgctxt "PuzzleCube,GreatTreeGoal3"
+msgid "노란 블록과 덤불이 모두 받침이 됩니다. 딱따구리가 걸릴 자리를 만드세요"
+msgstr "The yellow block and the bushes can both be supports. Make a place for the woodpecker to rest"
+
+#. Key:	GreatTreeGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(178)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(178)
+msgctxt "PuzzleCube,GreatTreeGoal4"
+msgid "새싹이 자라면 물길도 바뀝니다. 꽃망울을 끼우면 열매의 구멍이 열립니다"
+msgstr "A growing sprout also changes the stream. Fit the flower bud to open the fruit's hole"
+
+#. Key:	WaterfallIsland
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(183)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(183)
+msgctxt "PuzzleCube,WaterfallIsland"
+msgid "폭포섬"
+msgstr "Waterfall Island"
+
+#. Key:	WaterfallIslandGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(186)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(186)
+msgctxt "PuzzleCube,WaterfallIslandGoal1"
+msgid "소라를 끼워 수문을 여세요. 게가 물에 떠밀려 제 구멍으로 갑니다"
+msgstr "Fit the conch to open the sluice. The water will carry the crab to its hole"
+
+#. Key:	WaterfallIslandGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(187)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(187)
+msgctxt "PuzzleCube,WaterfallIslandGoal2"
+msgid "새싹에 물을 주어 덤불을 키우고, 파란 블록도 받침으로 쓰세요"
+msgstr "Water the sprouts to grow bushes, and use the blue block as a support too"
+
+#. Key:	WaterfallIslandGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(188)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(188)
+msgctxt "PuzzleCube,WaterfallIslandGoal3"
+msgid "노란 블록을 물에 떠밀려 보내 갈매기의 받침으로 쓰세요"
+msgstr "Let the water carry the yellow block, and use it to support the seagull"
+
+#. Key:	WaterfallIslandGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(189)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(189)
+msgctxt "PuzzleCube,WaterfallIslandGoal4"
+msgid "히비스커스가 수문을 엽니다. 그 물로 덤불을 키워 야자의 받침을 만드세요"
+msgstr "The hibiscus opens the sluice. Use that water to grow a bush that can support the palm"
+
+#. Key:	Seasons
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(194)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(194)
+msgctxt "PuzzleCube,Seasons"
+msgid "사계절"
+msgstr "Four Seasons"
+
+#. Key:	SeasonsGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(197)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(197)
+msgctxt "PuzzleCube,SeasonsGoal1"
+msgid "봄: 자연의 모든 규칙이 모였습니다. 새싹에 물을 주어 덤불을 키우고, 파란 블록을 받침으로 쓰며 벚꽃을 넣으세요"
+msgstr "Spring: all the rules of nature come together. Water the sprouts to grow bushes, and use the blue block as a support to fit the cherry blossom"
+
+#. Key:	SeasonsGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(198)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(198)
+msgctxt "PuzzleCube,SeasonsGoal2"
+msgid "여름: 덤불과 노란 블록을 디딤돌 삼아 반딧불이를 돌려 보내세요"
+msgstr "Summer: use the bushes and the yellow block as stepping stones to guide the firefly around"
+
+#. Key:	SeasonsGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(199)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(199)
+msgctxt "PuzzleCube,SeasonsGoal3"
+msgid "가을: 단풍잎을 끼우면 수문과 차단기가 함께 열립니다. 새끼 곰은 물에 맡기세요"
+msgstr "Autumn: fit the maple leaf to open the sluice and the gate together. Leave the bear cub to the water"
+
+#. Key:	SeasonsGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(200)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(200)
+msgctxt "PuzzleCube,SeasonsGoal4"
+msgid "겨울: 눈꽃이 샘물을 녹이고 차단기를 내립니다. 그 물로 덤불을 키워 흰 사슴을 넣으세요"
+msgstr "Winter: the snowflake thaws the spring and lowers the gate. Grow a bush with that water to fit the white deer"
+
+#. Key:	CoralReef
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(205)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(205)
+msgctxt "PuzzleCube,CoralReef"
+msgid "산호초"
+msgstr "Coral Reef"
+
+#. Key:	CoralReefGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(208)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(208)
+msgctxt "PuzzleCube,CoralReefGoal1"
+msgid "노란 부품이 공기방울 구멍에 닿으면 방울에 싸여 멈춥니다. 그다음부터는 아래가 아니라 위로 떠오릅니다"
+msgstr "When a yellow part touches an air vent, a bubble wraps it and it stops. After that it floats up instead of falling"
+
+#. Key:	CoralReefGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(209)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(209)
+msgctxt "PuzzleCube,CoralReefGoal2"
+msgid "파란 해마는 방울에 싸이지 않습니다. 불가사리는 방울을 타고 올라가 넣으세요"
+msgstr "The blue seahorse cannot be wrapped in a bubble. Send the starfish up in one to reach its hole"
+
+#. Key:	CoralReefGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(210)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(210)
+msgctxt "PuzzleCube,CoralReefGoal3"
+msgid "떠오르는 흰동가리는 위쪽이 막혀야 멈춥니다. 노란 블록과 돌기를 천장으로 쓰세요"
+msgstr "A floating clownfish stops only when something is above it. Use the yellow block and the pegs as a ceiling"
+
+#. Key:	CoralReefGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(211)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(211)
+msgctxt "PuzzleCube,CoralReefGoal4"
+msgid "산호를 끼우면 차단기가 열립니다. 해파리는 방울에 싸여 아래를 보는 구멍으로 떠오릅니다"
+msgstr "Fit the coral to open the gate. The jellyfish floats up in a bubble into a hole that faces down"
+
+#. Key:	PearlClam
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(216)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(216)
+msgctxt "PuzzleCube,PearlClam"
+msgid "진주조개"
+msgstr "Pearl Clam"
+
+#. Key:	PearlClamGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(219)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(219)
+msgctxt "PuzzleCube,PearlClamGoal1"
+msgid "파란 블록은 큐브를 돌려도 그 자리에 있습니다. 방울을 타고 떠오르는 연잎성게를 파란 블록 밑에 세우세요"
+msgstr "The blue block stays put when you roll the cube. Stop the floating sand dollar underneath it"
+
+#. Key:	PearlClamGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(220)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(220)
+msgctxt "PuzzleCube,PearlClamGoal2"
+msgid "엔젤피시를 바로 넣지 마세요. 앵무조개가 떠오를 때 머리 위를 막아 주는 천장이 됩니다"
+msgstr "Don't fit the angelfish right away. It makes a ceiling for the nautilus as it floats up"
+
+#. Key:	PearlClamGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(221)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(221)
+msgctxt "PuzzleCube,PearlClamGoal3"
+msgid "노란 블록도 방울에 싸이면 떠오릅니다. 올려 보낸 블록을 수정의 받침으로 쓰세요"
+msgstr "The yellow block floats in a bubble too. Send it up and use it to support the crystal"
+
+#. Key:	PearlClamGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(222)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(222)
+msgctxt "PuzzleCube,PearlClamGoal4"
+msgid "소라를 천장으로 옮겨 진주를 먼저 넣으세요. 진주를 끼우면 소라의 차단기가 열립니다"
+msgstr "Move the conch into place as a ceiling and fit the pearl first. The pearl opens the conch's gate"
+
+#. Key:	Shipwreck
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(227)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(227)
+msgctxt "PuzzleCube,Shipwreck"
+msgid "난파선"
+msgstr "Shipwreck"
+
+#. Key:	ShipwreckGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(230)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(230)
+msgctxt "PuzzleCube,ShipwreckGoal1"
+msgid "떠오르다 검은 성게에 닿으면 방울이 터져 다시 가라앉습니다. 조타륜은 한 번 터진 뒤 다른 방울로 갈아타야 합니다"
+msgstr "A bubble pops when it touches a black sea urchin, and the part sinks again. The helm must pop once, then catch another bubble"
+
+#. Key:	ShipwreckGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(231)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(231)
+msgctxt "PuzzleCube,ShipwreckGoal2"
+msgid "나무통이 떠오르는 길의 성게를 이용하세요. 파란 닻은 방울에 싸이지 않습니다"
+msgstr "Use the urchin in the barrel's path as it floats up. The blue anchor cannot be wrapped in a bubble"
+
+#. Key:	ShipwreckGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(232)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(232)
+msgctxt "PuzzleCube,ShipwreckGoal3"
+msgid "노란 블록과 배의 종이 함께 움직입니다. 종의 방울을 터뜨려 알맞은 자리에서 다시 싸이게 하세요"
+msgstr "The yellow block and the ship's bell move together. Pop the bell's bubble, then let it catch a new one in the right spot"
+
+#. Key:	ShipwreckGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(233)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(233)
+msgctxt "PuzzleCube,ShipwreckGoal4"
+msgid "보물 상자의 구멍은 차단기로 막혀 있습니다. 파란 열쇠를 끼우면 열립니다"
+msgstr "A gate blocks the treasure chest's hole. Fit the blue key to open it"
+
+#. Key:	Submarine
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(238)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(238)
+msgctxt "PuzzleCube,Submarine"
+msgid "잠수함"
+msgstr "Submarine"
+
+#. Key:	SubmarineGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(241)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(241)
+msgctxt "PuzzleCube,SubmarineGoal1"
+msgid "둥근 해치는 한 번 움직일 때마다 솟았다 들어갑니다. 불빛이 빨간색이면 다음에 솟고, 초록색이면 들어갑니다"
+msgstr "The round hatch rises and sinks by turns with every move. A red light means it rises next, and a green light means it sinks"
+
+#. Key:	SubmarineGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(242)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(242)
+msgctxt "PuzzleCube,SubmarineGoal2"
+msgid "파란 화살표를 돌려도 해치가 움직입니다. 어뢰와 둥근 창을 같은 색 구멍에 각각 넣으세요"
+msgstr "Turning the blue arrow moves the hatch too. Put the torpedo and the porthole into the holes of the same color"
+
+#. Key:	SubmarineGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(243)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(243)
+msgctxt "PuzzleCube,SubmarineGoal3"
+msgid "압력계는 방울을 타고 올라갑니다. 파란 블록이 걸릴 곳을 만들어 줍니다"
+msgstr "The pressure gauge rides a bubble upward. It gives the blue block a place to rest"
+
+#. Key:	SubmarineGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(244)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(244)
+msgctxt "PuzzleCube,SubmarineGoal4"
+msgid "드릴을 끼우면 프로펠러의 차단기가 열립니다. 해치가 열리는 순서를 세어 보세요"
+msgstr "Fit the drill to open the propeller's gate. Count the hatch's rhythm"
+
+#. Key:	Temple
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(249)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(249)
+msgctxt "PuzzleCube,Temple"
+msgid "해저 신전"
+msgstr "Sunken Temple"
+
+#. Key:	TempleGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(252)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(252)
+msgctxt "PuzzleCube,TempleGoal1"
+msgid "방울을 타고 오르다 성게에 닿으면 터집니다. 항아리는 두 방울을 차례로 갈아타야 합니다"
+msgstr "A rising bubble pops when it touches an urchin. The jar has to ride two bubbles, one after the other"
+
+#. Key:	TempleGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(253)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(253)
+msgctxt "PuzzleCube,TempleGoal2"
+msgid "월계관을 끼우면 점선 자리에 기둥이 솟습니다. 돌 물고기가 걸릴 자리를 먼저 만드세요"
+msgstr "Fit the laurel wreath to raise a pillar in the dotted spot. First make a place for the stone fish to rest"
+
+#. Key:	TempleGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(254)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(254)
+msgctxt "PuzzleCube,TempleGoal3"
+msgid "메달은 방울에 싸여 떠오릅니다. 해치와 파란 블록을 번갈아 받침으로 쓰세요"
+msgstr "The medallion floats up in a bubble. Use the hatch and the blue block as supports in turn"
+
+#. Key:	TempleGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(255)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(255)
+msgctxt "PuzzleCube,TempleGoal4"
+msgid "보주의 구멍은 차단기로 막혀 있습니다. 삼지창을 먼저 끼우고, 해치가 열리는 때에 맞춰 방울을 타세요"
+msgstr "A gate blocks the orb's hole. Fit the trident first, then ride a bubble when the hatch opens"
+
+#. Key:	Whale
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(260)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(260)
+msgctxt "PuzzleCube,Whale"
+msgid "고래"
+msgstr "Whale"
+
+#. Key:	WhaleGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(263)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(263)
+msgctxt "PuzzleCube,WhaleGoal1"
+msgid "이번 큐브는 옆으로 깁니다. 해치와 방울을 함께 써서 거북을 넣으세요"
+msgstr "This cube is wide. Use the hatch and the bubbles together to fit the turtle"
+
+#. Key:	WhaleGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(264)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(264)
+msgctxt "PuzzleCube,WhaleGoal2"
+msgid "성게와 방울이 모두 나옵니다. 돌고래와 복어를 같은 색 구멍에 각각 넣으세요"
+msgstr "Urchins and bubbles are both here. Put the dolphin and the pufferfish into the holes of the same color"
+
+#. Key:	WhaleGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(265)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(265)
+msgctxt "PuzzleCube,WhaleGoal3"
+msgid "가오리는 방울에 싸여 떠오릅니다. 파란 블록과 해치가 길을 막기도 하고 받쳐 주기도 합니다"
+msgstr "The ray floats up in a bubble. The blue block and the hatch can block its way or hold it up"
+
+#. Key:	WhaleGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(266)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(266)
+msgctxt "PuzzleCube,WhaleGoal4"
+msgid "바다의 모든 규칙이 모였습니다. 새끼 고래를 먼저 넣으면 일각고래의 차단기가 열립니다"
+msgstr "All the rules of the sea come together. Fit the whale calf first to open the narwhal's gate"
+
+#. Key:	Rocket
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(271)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(271)
+msgctxt "PuzzleCube,Rocket"
+msgid "로켓"
+msgstr "Rocket"
+
+#. Key:	RocketGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(274)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(274)
+msgctxt "PuzzleCube,RocketGoal1"
+msgid "큐브 한가운데가 뚫려 있습니다. 파란 안테나를 보랏빛 입구로 떨어뜨리면 반대편으로 나옵니다"
+msgstr "A tunnel runs through the middle of this cube. Drop the blue antenna into the violet entrance and it comes out the other side"
+
+#. Key:	RocketGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(275)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(275)
+msgctxt "PuzzleCube,RocketGoal2"
+msgid "노란 부품도 통로를 지나갑니다. 둥근 창을 반대편으로 보내 넣으세요"
+msgstr "Yellow parts can use the tunnel too. Send the round window to the other side and fit it"
+
+#. Key:	RocketGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(276)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(276)
+msgctxt "PuzzleCube,RocketGoal3"
+msgid "반대편 입구가 막혀 있으면 통로 안에 멈춥니다. 파란 부스터와 노란 우주인이 서로를 받쳐 주게 하세요"
+msgstr "If the far entrance is blocked, a part stops inside the tunnel. Let the blue booster and the yellow astronaut support each other"
+
+#. Key:	RocketGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(277)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(277)
+msgctxt "PuzzleCube,RocketGoal4"
+msgid "로켓 머리의 구멍은 바깥이 막혀 있습니다. 반대편으로 들어가 통로 안쪽에서 끼우세요"
+msgstr "The hole in the rocket's nose is blocked from outside. Enter from the far side and fit it from inside the tunnel"
+
+#. Key:	RocketGoal5
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(278)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(278)
+msgctxt "PuzzleCube,RocketGoal5"
+msgid "통로가 막혔습니다. 남은 구멍에 엔진을 끼우면 로켓이 완성됩니다"
+msgstr "The tunnel is closed now. Fit the engine into the last hole to finish the rocket"
+
+#. Key:	Saucer
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(283)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(283)
+msgctxt "PuzzleCube,Saucer"
+msgid "비행접시"
+msgstr "Flying Saucer"
+
+#. Key:	SaucerGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(286)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(286)
+msgctxt "PuzzleCube,SaucerGoal1"
+msgid "비행접시도 한가운데가 뚫려 있습니다. 파란 안테나를 통로로 보내 반대편에서 끼우세요"
+msgstr "A tunnel runs through the saucer too. Send the blue antenna through it and fit it on the other side"
+
+#. Key:	SaucerGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(287)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(287)
+msgctxt "PuzzleCube,SaucerGoal2"
+msgid "보라색 다리는 아직 끼울 수 없습니다. 통로에서 기다리게 하고, 파란 레버를 끼워 뚜껑을 여세요"
+msgstr "The purple leg cannot be fitted yet. Let it wait in the tunnel, and fit the blue lever to open the lid"
+
+#. Key:	SaucerGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(288)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(288)
+msgctxt "PuzzleCube,SaucerGoal3"
+msgid "노란 외계인을 먼저 태우면 뚜껑이 열립니다. 붉은 돔은 그 입구로 들어가 통로 안쪽에서 끼우세요"
+msgstr "Put the yellow alien aboard first to open the lid. Send the red dome in through it and fit it from inside the tunnel"
+
+#. Key:	SaucerGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(289)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(289)
+msgctxt "PuzzleCube,SaucerGoal4"
+msgid "마지막으로 빛을 내는 렌즈를 끼우세요. 파란 블록이 받침이 됩니다"
+msgstr "Finally, fit the glowing lens. The blue block will support it"
+
+#. Key:	Rover
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(294)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(294)
+msgctxt "PuzzleCube,Rover"
+msgid "탐사차"
+msgstr "Rover"
+
+#. Key:	RoverGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(297)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(297)
+msgctxt "PuzzleCube,RoverGoal1"
+msgid "초록빛 웜홀 둘은 서로 이어져 있습니다. 파란 드릴을 한쪽으로 떨어뜨리면 다른 쪽에서 나와 계속 떨어집니다"
+msgstr "The two green wormholes are linked. Drop the blue drill into one and it falls out of the other"
+
+#. Key:	RoverGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(298)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(298)
+msgctxt "PuzzleCube,RoverGoal2"
+msgid "노란 부품도 웜홀을 지나갑니다. 나오는 자리를 먼저 보고 큐브를 돌리세요. 한 번 돌릴 때 한 번만 지날 수 있습니다"
+msgstr "Yellow parts can use wormholes too. Check where they come out before you roll the cube. A part can pass only once per roll"
+
+#. Key:	RoverGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(299)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(299)
+msgctxt "PuzzleCube,RoverGoal3"
+msgid "보라색 수정은 아직 끼울 수 없습니다. 파란 깃발을 먼저 끼우면 차단기가 내려갑니다"
+msgstr "The purple crystal cannot be fitted yet. Fit the blue flag first to lower the gate"
+
+#. Key:	RoverGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(300)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(300)
+msgctxt "PuzzleCube,RoverGoal4"
+msgid "노란 접시를 끼우면 점선 자리에 디딤돌이 솟습니다. 붉은 전조등은 그 디딤돌에 걸어 끼우세요"
+msgstr "Fit the yellow dish to raise a stepping stone in the dotted spot. Rest the red headlight on it to fit it"
+
+#. Key:	Robot
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(305)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(305)
+msgctxt "PuzzleCube,Robot"
+msgid "로봇"
+msgstr "Robot"
+
+#. Key:	RobotGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(308)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(308)
+msgctxt "PuzzleCube,RobotGoal1"
+msgid "이번에는 통로와 웜홀이 함께 있습니다. 노란 손을 둘 다 지나게 해서 끼우세요"
+msgstr "This cube has both a tunnel and wormholes. Send the yellow hand through both to fit it"
+
+#. Key:	RobotGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(309)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(309)
+msgctxt "PuzzleCube,RobotGoal2"
+msgid "통로의 한쪽 입구가 닫혀 있습니다. 파란 렌치를 먼저 끼우면 보라색 안테나가 지나갈 길이 열립니다"
+msgstr "One end of the tunnel is closed. Fit the blue wrench first to open the way for the purple antenna"
+
+#. Key:	RobotGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(310)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(310)
+msgctxt "PuzzleCube,RobotGoal3"
+msgid "심장의 구멍은 바깥이 막혀 있습니다. 반대편 입구로 들어가 통로 안쪽에서 끼우세요"
+msgstr "The heart's hole is blocked from outside. Enter from the far side and fit it from inside the tunnel"
+
+#. Key:	RobotGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(311)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(311)
+msgctxt "PuzzleCube,RobotGoal4"
+msgid "태엽을 끼울 차례입니다. 노란 블록과 파란 태엽이 서로를 받쳐 줍니다"
+msgstr "Time to fit the wind-up key. The yellow block and the blue key support each other"
+
+#. Key:	RobotGoal5
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(312)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(312)
+msgctxt "PuzzleCube,RobotGoal5"
+msgid "마지막으로 눈을 켜 주세요. 파란 블록도 웜홀을 지나갈 수 있습니다"
+msgstr "Finally, light up the eyes. The blue block can use the wormholes too"
+
+#. Key:	Station
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(317)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(317)
+msgctxt "PuzzleCube,Station"
+msgid "우주 정거장"
+msgstr "Space Station"
+
+#. Key:	StationGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(320)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(320)
+msgctxt "PuzzleCube,StationGoal1"
+msgid "파란 전지판을 통로와 웜홀로 차례차례 보내세요"
+msgstr "Send the blue solar panel through the tunnel and the wormholes, one after another"
+
+#. Key:	StationGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(321)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(321)
+msgctxt "PuzzleCube,StationGoal2"
+msgid "노란 새싹을 먼저 끼우면 디딤돌이 솟아, 붉은 둥근 창이 멈춰 설 자리가 생깁니다"
+msgstr "Fit the yellow sprout first to raise a stepping stone where the red porthole can stop"
+
+#. Key:	StationGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(322)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(322)
+msgctxt "PuzzleCube,StationGoal3"
+msgid "파란 로봇팔이 통로의 뚜껑을 엽니다. 보라색 셔틀은 그 입구로 날아 들어가 안쪽에서 끼우세요"
+msgstr "The blue robot arm opens the tunnel lid. Fly the purple shuttle in through it and fit it from inside"
+
+#. Key:	StationGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(323)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(323)
+msgctxt "PuzzleCube,StationGoal4"
+msgid "마지막은 도킹 고리입니다. 파란 블록을 받침으로 놓으세요"
+msgstr "The docking ring comes last. Place the blue block as a support"
+
+#. Key:	Wormhole
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(328)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(328)
+msgctxt "PuzzleCube,Wormhole"
+msgid "웜홀"
+msgstr "Wormhole"
+
+#. Key:	WormholeGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(331)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(331)
+msgctxt "PuzzleCube,WormholeGoal1"
+msgid "외계의 규칙이 모두 모였습니다. 파란 고리 열쇠를 끼워야 보라색 수정이 지나갈 통로가 열립니다"
+msgstr "All the rules of outer space come together. Fit the blue ring key to open the tunnel for the purple crystal"
+
+#. Key:	WormholeGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(332)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(332)
+msgctxt "PuzzleCube,WormholeGoal2"
+msgid "노란 헬멧을 끼우면 디딤돌이 솟습니다. 붉은 구슬은 그 뒤에 웜홀과 통로로 보내세요"
+msgstr "Fit the yellow helmet to raise a stepping stone. Then send the red orb through the wormhole and the tunnel"
+
+#. Key:	WormholeGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(333)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(333)
+msgctxt "PuzzleCube,WormholeGoal3"
+msgid "바늘의 구멍은 통로 안쪽에서만 끼울 수 있습니다. 노란 블록과 순서를 맞추세요"
+msgstr "The needle can only be fitted from inside the tunnel. Work out the right order with the yellow block"
+
+#. Key:	WormholeGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(334)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(334)
+msgctxt "PuzzleCube,WormholeGoal4"
+msgid "마지막 렌즈를 끼우면 다른 은하로 가는 문이 열립니다"
+msgstr "Fit the last lens to open the door to another galaxy"
+
+#. Key:	Cupcake
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(339)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(339)
+msgctxt "PuzzleCube,Cupcake"
+msgid "컵케이크"
+msgstr "Cupcake"
+
+#. Key:	CupcakeGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(342)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(342)
+msgctxt "PuzzleCube,CupcakeGoal1"
+msgid "끈적한 캐러멜에 닿은 부품은 달라붙어 멈추고, 다음에 돌릴 때 다시 떨어집니다. 노란 꽃을 끼우세요"
+msgstr "A part that touches sticky caramel stops there, then falls again on your next turn. Fit the yellow flower"
+
+#. Key:	CupcakeGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(343)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(343)
+msgctxt "PuzzleCube,CupcakeGoal2"
+msgid "캐러멜은 파란 부품도 붙잡습니다. 파란 깍지를 끼우면 분홍 크림이 흘러내립니다"
+msgstr "Caramel catches blue parts too. Fit the blue piping tip to pour the pink cream"
+
+#. Key:	CupcakeGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(344)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(344)
+msgctxt "PuzzleCube,CupcakeGoal3"
+msgid "노란 사탕 구슬과 파란 딸기로 케이크를 꾸미세요"
+msgstr "Decorate the cake with the yellow candy pearl and the blue strawberry"
+
+#. Key:	CupcakeGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(345)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(345)
+msgctxt "PuzzleCube,CupcakeGoal4"
+msgid "노란 체리를 올리면 초를 꽂을 자리가 열립니다. 마지막으로 초를 꽂으세요"
+msgstr "Add the yellow cherry to open a place for the candle. Then put the candle on top"
+
+#. Key:	Gumball
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(350)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(350)
+msgctxt "PuzzleCube,Gumball"
+msgid "사탕 뽑기 기계"
+msgstr "Gumball Machine"
+
+#. Key:	GumballGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(353)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(353)
+msgctxt "PuzzleCube,GumballGoal1"
+msgid "말랑한 젤리에 떨어진 부품은 화살표 쪽으로 튕겨 나갑니다. 파란 사탕을 끼우세요"
+msgstr "A part that falls on soft jelly bounces toward the arrow. Fit the blue candy"
+
+#. Key:	GumballGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(354)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(354)
+msgctxt "PuzzleCube,GumballGoal2"
+msgid "노란 껌볼도 젤리에서 튕깁니다. 껌볼을 끼우면 동그란 창이 생깁니다"
+msgstr "The yellow gumball bounces off jelly too. Fit it to add a round window"
+
+#. Key:	GumballGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(355)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(355)
+msgctxt "PuzzleCube,GumballGoal3"
+msgid "노란 동전과 파란 열쇠를 함께 옮기세요. 젤리는 떨어지는 방향이 맞을 때만 튕깁니다"
+msgstr "Move the yellow coin and the blue key together. Jelly bounces a part only when it falls from the right direction"
+
+#. Key:	GumballGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(356)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(356)
+msgctxt "PuzzleCube,GumballGoal4"
+msgid "노란 다이얼을 돌리면 막대사탕을 꽂을 자리가 열립니다. 마지막으로 막대사탕을 꽂으세요"
+msgstr "Fit the yellow dial to open a place for the lollipop. Then add the lollipop to finish"
+
+#. Key:	Chocolate
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(361)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(361)
+msgctxt "PuzzleCube,Chocolate"
+msgid "초콜릿 상자"
+msgstr "Chocolate Box"
+
+#. Key:	ChocolateGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(364)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(364)
+msgctxt "PuzzleCube,ChocolateGoal1"
+msgid "캐러멜에 붙은 부품은 다음에 돌릴 때 다시 떨어집니다. 노란 헤이즐넛을 끼우세요"
+msgstr "A part stuck to caramel falls again on your next turn. Fit the yellow hazelnut"
+
+#. Key:	ChocolateGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(365)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(365)
+msgctxt "PuzzleCube,ChocolateGoal2"
+msgid "파란 아몬드를 끼우면 초콜릿에 통아몬드가 박힙니다"
+msgstr "Fit the blue almond to stud the chocolates with whole almonds"
+
+#. Key:	ChocolateGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(366)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(366)
+msgctxt "PuzzleCube,ChocolateGoal3"
+msgid "노란 하트를 먼저 끼우면 막힌 자리가 열려 파란 초콜릿 콘이 들어갑니다"
+msgstr "Fit the yellow heart first to open the blocked spot for the blue chocolate cone"
+
+#. Key:	ChocolateGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(367)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(367)
+msgctxt "PuzzleCube,ChocolateGoal4"
+msgid "노란 트러플을 끼울 차례입니다. 파란 블록이 길을 막거나 받쳐 줍니다"
+msgstr "Now for the yellow truffle. The blue block can block its way or hold it up"
+
+#. Key:	ChocolateGoal5
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(368)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(368)
+msgctxt "PuzzleCube,ChocolateGoal5"
+msgid "마지막으로 파란 리본을 묶어 선물을 완성하세요"
+msgstr "Finally, tie the blue ribbon to finish the gift"
+
+#. Key:	Icecream
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(373)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(373)
+msgctxt "PuzzleCube,Icecream"
+msgid "아이스크림 트럭"
+msgstr "Ice Cream Truck"
+
+#. Key:	IcecreamGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(376)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(376)
+msgctxt "PuzzleCube,IcecreamGoal1"
+msgid "젤리로 노란 쿠키 바퀴를 튕겨 구멍에 넣으세요"
+msgstr "Bounce the yellow cookie wheel off the jelly and into its hole"
+
+#. Key:	IcecreamGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(377)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(377)
+msgctxt "PuzzleCube,IcecreamGoal2"
+msgid "노란 아이스크림과 파란 콘을 함께 옮기세요. 끼울 때마다 와플에 맛이 더해집니다"
+msgstr "Move the yellow ice cream and the blue cone together. Each one you fit adds a flavor to the waffle"
+
+#. Key:	IcecreamGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(378)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(378)
+msgctxt "PuzzleCube,IcecreamGoal3"
+msgid "파란 막대 아이스크림을 끼우면 박하 아이스크림이 녹아내립니다"
+msgstr "Fit the blue ice pop to make the mint ice cream melt down the sides"
+
+#. Key:	IcecreamGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(379)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(379)
+msgctxt "PuzzleCube,IcecreamGoal4"
+msgid "노란 종을 울리면 파라솔을 꽂을 자리가 열립니다. 트럭이 곧 출발합니다"
+msgstr "Ring the yellow bell to open a place for the parasol. The truck is about to leave"
+
+#. Key:	Fountain
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(384)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(384)
+msgctxt "PuzzleCube,Fountain"
+msgid "초콜릿 분수"
+msgstr "Choco Fountain"
+
+#. Key:	FountainGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(387)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(387)
+msgctxt "PuzzleCube,FountainGoal1"
+msgid "캐러멜은 붙잡고 젤리는 튕겨 냅니다. 둘을 함께 써서 파란 꼬치를 끼우세요"
+msgstr "Caramel catches parts and jelly bounces them. Use both to fit the blue skewer"
+
+#. Key:	FountainGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(388)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(388)
+msgctxt "PuzzleCube,FountainGoal2"
+msgid "노란 마시멜로를 끼우면 생크림이 둘러집니다"
+msgstr "Fit the yellow marshmallow to add a ring of whipped cream"
+
+#. Key:	FountainGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(389)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(389)
+msgctxt "PuzzleCube,FountainGoal3"
+msgid "노란 바나나를 먼저 끼우면 파란 거품기가 들어갈 자리가 열립니다"
+msgstr "Fit the yellow banana first to open a place for the blue whisk"
+
+#. Key:	FountainGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(390)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(390)
+msgctxt "PuzzleCube,FountainGoal4"
+msgid "파란 초콜릿 방울을 끼우면 초콜릿이 흘러내립니다"
+msgstr "Fit the blue chocolate drop to start the chocolate flowing"
+
+#. Key:	FountainGoal5
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(391)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(391)
+msgctxt "PuzzleCube,FountainGoal5"
+msgid "마지막은 노란 금구슬입니다. 파란 블록이 받침이 되어 줍니다"
+msgstr "The yellow gold pearl comes last. The blue block will support it"
+
+#. Key:	House
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(396)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(396)
+msgctxt "PuzzleCube,House"
+msgid "과자 집"
+msgstr "Gingerbread House"
+
+#. Key:	HouseGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(399)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(399)
+msgctxt "PuzzleCube,HouseGoal1"
+msgid "과자의 규칙이 모두 모였습니다. 노란 젤리 사탕으로 귀퉁이를 꾸미세요"
+msgstr "All the rules of candy come together. Decorate the corner with the yellow gumdrop"
+
+#. Key:	HouseGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(400)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(400)
+msgctxt "PuzzleCube,HouseGoal2"
+msgid "파란 지팡이 사탕을 끼우면 모서리마다 지팡이 사탕이 둘러집니다"
+msgstr "Fit the blue candy cane to line every edge with candy canes"
+
+#. Key:	HouseGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(401)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(401)
+msgctxt "PuzzleCube,HouseGoal3"
+msgid "노란 창에 불을 켜면 파란 고드름을 달 자리가 열립니다"
+msgstr "Light the yellow window to open a place for the blue icicle"
+
+#. Key:	HouseGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(402)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(402)
+msgctxt "PuzzleCube,HouseGoal4"
+msgid "노란 하트 쿠키를 끼우고 마지막으로 별을 달아 주세요. 과자 나라로 가는 문이 열립니다"
+msgstr "Fit the yellow heart cookie, then hang the star. The door to candy land will open"
+
+#. Key:	Clock
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(70)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(70)
+msgctxt "PuzzleCube,Clock"
+msgid "시계"
+msgstr "Clock"
+
+#. Key:	ClockGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(73)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(73)
+msgctxt "PuzzleCube,ClockGoal1"
+msgid "구멍이 위를 보게 큐브를 굴려 노란 부품을 떨어뜨리세요"
+msgstr "Roll the cube until the hole faces up, then let the yellow part drop in"
+
+#. Key:	ClockGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(74)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(74)
+msgctxt "PuzzleCube,ClockGoal2"
+msgid "회색 돌기에 걸어 구멍 앞에 세운 다음 넣으세요"
+msgstr "Catch the part on a gray peg to line it up with the hole, then drop it in"
+
+#. Key:	ClockGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(75)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(75)
+msgctxt "PuzzleCube,ClockGoal3"
+msgid "파란 화살표를 잡고 끌면 파란 부품만 그쪽으로 움직입니다"
+msgstr "Drag the blue arrow. Only blue parts move that way"
+
+#. Key:	ClockGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(76)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(76)
+msgctxt "PuzzleCube,ClockGoal4"
+msgid "노란 부품과 파란 부품을 같은 색 구멍에 각각 넣으세요"
+msgstr "Put the yellow and blue parts into the holes of the same color"
+
+#. Key:	ClockGoal5
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(77)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(77)
+msgctxt "PuzzleCube,ClockGoal5"
+msgid "노란 블록은 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요"
+msgstr "The yellow block is a support. Move it to where it can catch the blue part"
+
+#. Key:	MusicBox
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(82)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(82)
+msgctxt "PuzzleCube,MusicBox"
+msgid "오르골"
+msgstr "Music Box"
+
+#. Key:	BoxGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(85)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(85)
+msgctxt "PuzzleCube,BoxGoal1"
+msgid "이번에는 처음부터 중력을 돌릴 수 있습니다. 파란 화살표를 끌어 파란 부품을 넣으세요"
+msgstr "This time you can turn gravity from the start. Drag the blue arrow to fit the blue part"
+
+#. Key:	BoxGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(86)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(86)
+msgctxt "PuzzleCube,BoxGoal2"
+msgid "큐브를 굴려 노란 부품을 넣으세요"
+msgstr "Roll the cube to fit the yellow part"
+
+#. Key:	BoxGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(87)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(87)
+msgctxt "PuzzleCube,BoxGoal3"
+msgid "노란 부품과 파란 부품을 같은 색 구멍에 각각 넣으세요"
+msgstr "Put the yellow and blue parts into the holes of the same color"
+
+#. Key:	BoxGoal4
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(88)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(88)
+msgctxt "PuzzleCube,BoxGoal4"
+msgid "이번에는 파란 블록이 받침입니다. 노란 부품이 걸릴 자리로 옮겨 두세요"
+msgstr "This time the blue block is the support. Move it to where it can catch the yellow part"
+
+#. Key:	BoxGoal5
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(89)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(89)
+msgctxt "PuzzleCube,BoxGoal5"
+msgid "마지막은 노란 블록이 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요"
+msgstr "For the last step, the yellow block is the support. Move it to where it can catch the blue part"
+
+#. Key:	Bird
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(94)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(94)
+msgctxt "PuzzleCube,Bird"
+msgid "태엽 새"
+msgstr "Clockwork Bird"
+
+#. Key:	BirdGoal1
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(97)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(97)
+msgctxt "PuzzleCube,BirdGoal1"
+msgid "파란 화살표를 끌어 파란 부품을 넣으세요"
+msgstr "Drag the blue arrow to fit the blue part"
+
+#. Key:	BirdGoal2
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(98)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(98)
+msgctxt "PuzzleCube,BirdGoal2"
+msgid "큐브를 굴려 노란 부품을 넣으세요"
+msgstr "Roll the cube to fit the yellow part"
+
+#. Key:	BirdGoal3
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(99)
+#: Source/InvertedArchitect/Private/Game/PuzzleCube.cpp(99)
+msgctxt "PuzzleCube,BirdGoal3"
+msgid "노란 블록은 받침입니다. 파란 부품이 걸릴 자리로 옮겨 두세요"
+msgstr "The yellow block is a support. Move it to where it can catch the blue part"
+
+#. Key:	SolveStart
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1022)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1022)
+msgctxt "PuzzleHud,SolveStart"
+msgid "자동 풀이"
+msgstr "Auto-solve"
+
+#. Key:	Solve
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1026)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1026)
+msgctxt "PuzzleHud,Solve"
+msgid "자동 풀이  {0} / {1}  {2}"
+msgstr "Auto-solve  {0} / {1}  {2}"
+
+#. Key:	SolveBias
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1027)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1027)
+msgctxt "PuzzleHud,SolveBias"
+msgid "중력 돌리기"
+msgstr "Turn gravity"
+
+#. Key:	SolveCube
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1028)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1028)
+msgctxt "PuzzleHud,SolveCube"
+msgid "큐브 돌리기"
+msgstr "Turn the cube"
+
+#. Key:	HoleOpposite
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1063)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1063)
+msgctxt "PuzzleHud,HoleOpposite"
+msgid "반대쪽에도 구멍이 있습니다. Space를 누르면 번갈아 볼 수 있습니다"
+msgstr "There is a hole on the other side too. Press Space to switch between them"
+
+#. Key:	HoleBehind
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1066)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1066)
+msgctxt "PuzzleHud,HoleBehind"
+msgid "구멍이 가려져 있습니다. Space를 누르면 보이는 쪽으로 돌아갑니다"
+msgstr "The hole is hidden. Press Space to turn to a side where you can see it"
+
+#. Key:	HoleBelow
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1067)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(1067)
+msgctxt "PuzzleHud,HoleBelow"
+msgid "구멍이 아래를 보고 있습니다. 큐브를 굴려 보세요"
+msgstr "The hole is facing down. Try rolling the cube"
+
+#. Key:	Candy
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+msgctxt "PuzzleHud,Candy"
+msgid "과자"
+msgstr "Candy"
+
+#. Key:	Nature
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+msgctxt "PuzzleHud,Nature"
+msgid "자연"
+msgstr "Nature"
+
+#. Key:	Sea
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+msgctxt "PuzzleHud,Sea"
+msgid "바다"
+msgstr "Sea"
+
+#. Key:	Space
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+msgctxt "PuzzleHud,Space"
+msgid "외계"
+msgstr "Space"
+
+#. Key:	Workshop
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(165)
+msgctxt "PuzzleHud,Workshop"
+msgid "공방"
+msgstr "Workshop"
+
+#. Key:	HintBias
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(929)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(929)
+msgctxt "PuzzleHud,HintBias"
+msgid "힌트: 파란 화살표를 지금 움직이는 쪽으로 끌어 보세요"
+msgstr "Hint: drag the blue arrow the way it is moving now"
+
+#. Key:	HintCube
+#. SourceLocation:	Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(930)
+#: Source/InvertedArchitect/Private/Game/PuzzlePlayerController.cpp(930)
+msgctxt "PuzzleHud,HintCube"
+msgid "힌트: 큐브를 지금 기울어지는 쪽으로 돌려 보세요"
+msgstr "Hint: turn the cube the way it is tilting now"
+
+#. Key:	Fullscreen
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(155)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(155)
+msgctxt "PuzzleScreen,Fullscreen"
+msgid "화면  전체 화면"
+msgstr "Display  Fullscreen"
+
+#. Key:	Windowed
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(155)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(155)
+msgctxt "PuzzleScreen,Windowed"
+msgid "화면  창 모드"
+msgstr "Display  Windowed"
+
+#. Key:	QualityHigh
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(162)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(162)
+msgctxt "PuzzleScreen,QualityHigh"
+msgid "높음"
+msgstr "High"
+
+#. Key:	QualityLow
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(162)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(162)
+msgctxt "PuzzleScreen,QualityLow"
+msgid "낮음"
+msgstr "Low"
+
+#. Key:	QualityMedium
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(162)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(162)
+msgctxt "PuzzleScreen,QualityMedium"
+msgid "보통"
+msgstr "Medium"
+
+#. Key:	Quality
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(163)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(163)
+msgctxt "PuzzleScreen,Quality"
+msgid "그래픽 품질  {0}"
+msgstr "Graphics  {0}"
+
+#. Key:	FrameLimit
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(170)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(170)
+msgctxt "PuzzleScreen,FrameLimit"
+msgid "프레임 제한  {0}"
+msgstr "Frame limit  {0}"
+
+#. Key:	NoFrameLimit
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(170)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(170)
+msgctxt "PuzzleScreen,NoFrameLimit"
+msgid "프레임 제한  모니터에 맞춤"
+msgstr "Frame limit  Match monitor"
+
+#. Key:	GroupDone
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(237)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(237)
+msgctxt "PuzzleScreen,GroupDone"
+msgid "{0} / {1}"
+msgstr "{0} / {1}"
+
+#. Key:	ResetAsk
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(250)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(250)
+msgctxt "PuzzleScreen,ResetAsk"
+msgid "한 번 더 누르면 모두 지웁니다"
+msgstr "Press again to erase everything"
+
+#. Key:	ResetDone
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(251)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(251)
+msgctxt "PuzzleScreen,ResetDone"
+msgid "초기화했습니다"
+msgstr "Progress erased"
+
+#. Key:	ResetProgress
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(252)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(252)
+msgctxt "PuzzleScreen,ResetProgress"
+msgid "진행 상황 초기화 (테스트)"
+msgstr "Reset progress (test)"
+
+#. Key:	SolveSlowly
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(334)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(334)
+msgctxt "PuzzleScreen,SolveSlowly"
+msgid "천천히 풀기 (T)"
+msgstr "Solve slowly (T)"
+
+#. Key:	StopSolve
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(334)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(334)
+msgctxt "PuzzleScreen,StopSolve"
+msgid "멈추기 (T)"
+msgstr "Stop (T)"
+
+#. Key:	FaceHoles
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(337)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(337)
+msgctxt "PuzzleScreen,FaceHoles"
+msgid "구멍 보기 (Space)"
+msgstr "Show hole (Space)"
+
+#. Key:	Hint
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(338)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(338)
+msgctxt "PuzzleScreen,Hint"
+msgid "힌트 (H)"
+msgstr "Hint (H)"
+
+#. Key:	Undo
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(339)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(339)
+msgctxt "PuzzleScreen,Undo"
+msgid "되돌리기 (Z)"
+msgstr "Undo (Z)"
+
+#. Key:	Reset
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(340)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(340)
+msgctxt "PuzzleScreen,Reset"
+msgid "이 단계 처음부터 (R)"
+msgstr "Restart step (R)"
+
+#. Key:	HelpCube
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(345)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(345)
+msgctxt "PuzzleScreen,HelpCube"
+msgid "큐브 돌리기"
+msgstr "Turn cube"
+
+#. Key:	HelpCubeHow
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(345)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(345)
+msgctxt "PuzzleScreen,HelpCubeHow"
+msgid "큐브를 잡고 끌기"
+msgstr "Drag the cube"
+
+#. Key:	HelpBias
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(346)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(346)
+msgctxt "PuzzleScreen,HelpBias"
+msgid "중력 돌리기"
+msgstr "Turn gravity"
+
+#. Key:	HelpBiasHow
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(346)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(346)
+msgctxt "PuzzleScreen,HelpBiasHow"
+msgid "파란 화살표 끌기, Shift + 끌기"
+msgstr "Drag the blue arrow, or Shift + drag"
+
+#. Key:	HelpView
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(347)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(347)
+msgctxt "PuzzleScreen,HelpView"
+msgid "시점 돌리기"
+msgstr "Look around"
+
+#. Key:	HelpViewHow
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(347)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(347)
+msgctxt "PuzzleScreen,HelpViewHow"
+msgid "오른쪽 단추로 끌기"
+msgstr "Drag with the right button"
+
+#. Key:	HelpZoom
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(348)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(348)
+msgctxt "PuzzleScreen,HelpZoom"
+msgid "줌"
+msgstr "Zoom"
+
+#. Key:	HelpZoomHow
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(348)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(348)
+msgctxt "PuzzleScreen,HelpZoomHow"
+msgid "휠"
+msgstr "Mouse wheel"
+
+#. Key:	Menu
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(424)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(424)
+msgctxt "PuzzleScreen,Menu"
+msgid "메뉴 (Esc)"
+msgstr "Menu (Esc)"
+
+#. Key:	PlayAgain
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(436)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(436)
+msgctxt "PuzzleScreen,PlayAgain"
+msgid "다시 하기"
+msgstr "Play again"
+
+#. Key:	ToNewShelf
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(442)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(442)
+msgctxt "PuzzleScreen,ToNewShelf"
+msgid "새 선반 열러 가기"
+msgstr "Open the new shelf"
+
+#. Key:	ToShelf
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(442)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(442)
+msgctxt "PuzzleScreen,ToShelf"
+msgid "진열장 보기"
+msgstr "See the shelves"
+
+#. Key:	NextCube
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(450)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(450)
+msgctxt "PuzzleScreen,NextCube"
+msgid "다음 큐브"
+msgstr "Next cube"
+
+#. Key:	Shelf
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(534)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(534)
+msgctxt "PuzzleScreen,Shelf"
+msgid "진열장"
+msgstr "Shelves"
+
+#. Key:	ShelfFull
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(541)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(541)
+msgctxt "PuzzleScreen,ShelfFull"
+msgid "모두 완성했습니다"
+msgstr "All cubes complete"
+
+#. Key:	ShelfCount
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(542)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(542)
+msgctxt "PuzzleScreen,ShelfCount"
+msgid "완성 {0} / {1}"
+msgstr "Complete {0} / {1}"
+
+#. Key:	CubeLocked
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(560)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(560)
+msgctxt "PuzzleScreen,CubeLocked"
+msgid "큐브를 완성하면 다음 큐브가 나타납니다"
+msgstr "Complete a cube to reveal the next one"
+
+#. Key:	ShelfLocked
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(561)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(561)
+msgctxt "PuzzleScreen,ShelfLocked"
+msgid "큐브를 완성하면 다음 큐브가, '{0}' 선반을 다 채우면 새 선반이 나타납니다"
+msgstr "Complete a cube to reveal the next one. Fill the '{0}' shelf to reveal a new shelf"
+
+#. Key:	ShelfOpened
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(574)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(574)
+msgctxt "PuzzleScreen,ShelfOpened"
+msgid "새 선반이 열렸습니다"
+msgstr "A new shelf has opened"
+
+#. Key:	BackToTitle
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(589)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(589)
+msgctxt "PuzzleScreen,BackToTitle"
+msgid "처음으로 (Esc)"
+msgstr "Title screen (Esc)"
+
+#. Key:	Start
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(626)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(626)
+msgctxt "PuzzleScreen,Start"
+msgid "시작"
+msgstr "Start"
+
+#. Key:	Settings
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(630)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(630)
+msgctxt "PuzzleScreen,Settings"
+msgid "설정"
+msgstr "Settings"
+
+#. Key:	Quit
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(634)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(634)
+msgctxt "PuzzleScreen,Quit"
+msgid "끝내기"
+msgstr "Quit"
+
+#. Key:	Resume
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(650)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(650)
+msgctxt "PuzzleScreen,Resume"
+msgid "계속하기"
+msgstr "Resume"
+
+#. Key:	Restart
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(651)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(651)
+msgctxt "PuzzleScreen,Restart"
+msgid "1단계부터 다시"
+msgstr "Restart from step 1"
+
+#. Key:	OtherCube
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(652)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(652)
+msgctxt "PuzzleScreen,OtherCube"
+msgid "다른 큐브 고르기"
+msgstr "Choose another cube"
+
+#. Key:	Paused
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(668)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(668)
+msgctxt "PuzzleScreen,Paused"
+msgid "잠시 멈춤"
+msgstr "Paused"
+
+#. Key:	MusicVolume
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(701)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(701)
+msgctxt "PuzzleScreen,MusicVolume"
+msgid "음악  {0}"
+msgstr "Music  {0}"
+
+#. Key:	EffectVolume
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(705)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(705)
+msgctxt "PuzzleScreen,EffectVolume"
+msgid "효과음  {0}"
+msgstr "Effects  {0}"
+
+#. Key:	Language
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(709)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(709)
+msgctxt "PuzzleScreen,Language"
+msgid "언어  한국어"
+msgstr "Language  English"
+
+#. Key:	GoalsOff
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(715)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(715)
+msgctxt "PuzzleScreen,GoalsOff"
+msgid "단계 설명글  꺼짐"
+msgstr "Step guide  Off"
+
+#. Key:	GoalsOn
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(715)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(715)
+msgctxt "PuzzleScreen,GoalsOn"
+msgid "단계 설명글  켜짐"
+msgstr "Step guide  On"
+
+#. Key:	CloseSettings
+#. SourceLocation:	Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(721)
+#: Source/InvertedArchitect/Private/UI/SPuzzleScreen.cpp(721)
+msgctxt "PuzzleScreen,CloseSettings"
+msgid "돌아가기 (Esc)"
+msgstr "Back (Esc)"
+

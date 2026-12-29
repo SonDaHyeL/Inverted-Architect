@@ -57,9 +57,10 @@ public:
 		SLATE_ATTRIBUTE(bool, CanReset)
 		SLATE_ATTRIBUTE(bool, IsCleared)
 		SLATE_ATTRIBUTE(bool, IsFinaleDone)
-		SLATE_ATTRIBUTE(float, Volume)
+		SLATE_ATTRIBUTE(float, MusicVolume)
+		SLATE_ATTRIBUTE(float, EffectVolume)
 		SLATE_ATTRIBUTE(bool, IsFullscreen)
-		/** 에디터 안에서는 화면 모드를 바꿀 수 없다. */
+		/** 에디터 안에서는 화면 모드와 그래픽을 바꿀 수 없다. */
 		SLATE_ARGUMENT(bool, CanChangeWindow)
 		/** 진열장에 늘어놓는 큐브. 뒤의 함수와 이벤트에는 이 순서의 번호를 넘긴다. */
 		SLATE_ARGUMENT(TArray<FText>, CubeNames)
@@ -93,6 +94,12 @@ public:
 		SLATE_EVENT(FSimpleDelegate, OnQuit)
 		SLATE_EVENT(FSimpleDelegate, OnMenu)
 		SLATE_EVENT(FSimpleDelegate, OnToggleFullscreen)
+		/** 그래픽 품질. 0은 낮음, 1은 보통, 2는 높음이다. */
+		SLATE_ATTRIBUTE(int32, Quality)
+		SLATE_EVENT(FSimpleDelegate, OnNextQuality)
+		/** 1초에 그리는 장면 수의 제한. 0이면 모니터에 맞춘다. */
+		SLATE_ATTRIBUTE(int32, FrameLimit)
+		SLATE_EVENT(FSimpleDelegate, OnNextFrameLimit)
 		/** 시작 화면이나 메뉴 위에 겹치는 설정 창. */
 		SLATE_ATTRIBUTE(bool, IsSettingsOpen)
 		SLATE_EVENT(FSimpleDelegate, OnSettings)
@@ -110,9 +117,12 @@ public:
 		SLATE_EVENT(FSimpleDelegate, OnSolve)
 		SLATE_EVENT(FSimpleDelegate, OnUndo)
 		SLATE_EVENT(FSimpleDelegate, OnReset)
-		SLATE_EVENT(TDelegate<void(float)>, OnVolumeChanged)
+		SLATE_EVENT(TDelegate<void(float)>, OnMusicVolumeChanged)
+		SLATE_EVENT(TDelegate<void(float)>, OnEffectVolumeChanged)
 		/** 소리 크기 막대를 놓았을 때. */
-		SLATE_EVENT(FSimpleDelegate, OnVolumeCommitted)
+		SLATE_EVENT(FSimpleDelegate, OnMusicVolumeCommitted)
+		SLATE_EVENT(FSimpleDelegate, OnEffectVolumeCommitted)
+		SLATE_EVENT(FSimpleDelegate, OnToggleLanguage)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& Args);
@@ -122,17 +132,18 @@ private:
 
 	void MakeStyles(const FArguments& Args);
 	TSharedRef<STextBlock> MakeText(const TAttribute<FText>& Text, int32 Size, const FLinearColor& Color = FLinearColor::White, const TCHAR* Typeface = TEXT("Regular"));
-	TSharedRef<SWidget> MakeVolumeText(const FArguments& Args, int32 Size);
 	/** Sound는 눌렀을 때 나는 소리이다. */
 	TSharedRef<SButton> MakeButton(const TAttribute<FText>& Text, int32 Size, const FSimpleDelegate& Action, const TAttribute<bool>& Enabled = true, EPuzzleUiSound Sound = EPuzzleUiSound::Click);
 	/** 배경이 밝은 곳에서도 글자가 읽히게 나사로 박은 판을 깐다. */
 	TSharedRef<SWidget> OnPanel(const TSharedRef<SWidget>& Content, const FMargin& Inside = FMargin(20, 14));
-	TSharedRef<SWidget> MakeWindowButton(const FArguments& Args, int32 Size);
+	/** 화면 모드와 그래픽 품질, 프레임 제한을 바꾸는 단추. 누를 때마다 다음 값으로 넘어간다. */
+	TSharedRef<SWidget> MakeWindowButtons(const FArguments& Args, int32 Size);
 	/** 못에 걸린 묶음의 표지판. 처음 보일 때 흔들리다 멈춘다. Count는 완성한 수와 모든 수이다. */
 	TSharedRef<SWidget> MakeSign(int32 Group, const FText& Name, TFunction<bool()> IsShown, TFunction<FIntPoint()> Count);
 	/** 잘못 눌러 지우지 않게 두 번 눌러야 한다. */
 	TSharedRef<SWidget> MakeResetButton(const FArguments& Args);
-	TSharedRef<SWidget> MakeVolumeSlider(const FArguments& Args);
+	/** 소리 크기와 막대. Label의 {0}에 크기가 들어간다. */
+	TSharedRef<SWidget> MakeVolume(const FText& Label, const TAttribute<float>& Volume, const TDelegate<void(float)>& OnChanged, const FSimpleDelegate& OnCommitted);
 	TSharedRef<SWidget> MakePlayingLayer(const FArguments& Args);
 	TSharedRef<SWidget> MakeShelfLayer(const FArguments& Args);
 	TSharedRef<SWidget> MakeTitleLayer(const FArguments& Args);

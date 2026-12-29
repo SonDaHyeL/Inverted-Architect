@@ -66,7 +66,7 @@ void AGravityCubeManager::BeginPlay()
 		Device->SetSilent();
 	}
 	Device->RegisterComponent();
-	Device->SetVolume(Volume);
+	Device->SetVolume(MusicVolume, EffectVolume);
 	for (USoundBase* Sound : {GetSounds().Turn.Get(), GetSounds().Bias.Get(), GetSounds().Land.Get(), GetSounds().Lock.Get(), GetSounds().Note.Get(), BubbleSound.Get(), WarpSound.Get(), TunnelSound.Get(), HatchSound.Get(), CaramelSound.Get(), JellySound.Get()})
 	{
 		UGameplayStatics::PrimeSound(Sound);	// 처음 날 때 읽어 오느라 박자에 늦지 않게 한다.
@@ -176,7 +176,7 @@ void AGravityCubeManager::BeginPlay()
 				Water->AddGate(Index, GravityColor(Key->GetSlotGravity()));
 			}
 		}
-		Water->SetVolume(Volume);
+		Water->SetVolume(EffectVolume);
 	}
 
 	if (!Level.Vents.IsEmpty())

@@ -285,7 +285,7 @@ void UCubeDeviceComponent::SetFinale(float NewWind, float NewGold)
 
 void UCubeDeviceComponent::PlayChime() const
 {
-	UGameplayStatics::PlaySound2D(this, ChimeSound, Volume);
+	UGameplayStatics::PlaySound2D(this, ChimeSound, EffectVolume);
 }
 
 void UCubeDeviceComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
