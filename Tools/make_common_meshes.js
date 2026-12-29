@@ -107,3 +107,17 @@ m = new Mesh('SM_WarpPad').lathe([[46, -59], [45, -45], [41, -42.5], [36, -43], 
 m = new Mesh('SM_WarpSwirl'); for (let k = 0; k < 3; k++) { const f = m.v.length; m.tube(Array.from({ length: 33 }, (_, i) => { const t = i / 32, a = k * 120 + 230 * t; return [...polar(3 + 28 * t, a), 0, 0.6 + 4.6 * Math.sin(Math.PI * Math.pow(t, 0.75))]; }), 12, [0, 0, 1], true); m.map(f, ([x, y, z]) => [x, y, -47 + z * 0.5]); } m.save();
 m = new Mesh('SM_WarpHoop').lathe(Array.from({ length: 15 }, (_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / 14; return [47.5 + 2.3 * Math.cos(a), 2.3 * Math.sin(a)]; }), 88, 70); m.save();
 m = new Mesh('SM_TunnelShutter').lathe([[0, -3], [47, -3], [47, 0], [30, 1], [28, 4], [0, 6]], 72, 30); m.save();
+
+// 겉면에 고인 캐러멜. 칸의 바닥이 원점이다. Pool은 고인 것이고, Grip은 달라붙은 부품을 붙잡으려고 말려 올라온 것이다.
+const { surface } = require('./sea.js'), { curve } = require('./nature.js');
+const shore = a => 44.5 + 1.2 * Math.sin(a * 3 + 0.6) + 1.7 * Math.sin(a * 7 + 2);
+const drops = (inner, outer) => (u, v) => { const a = 2 * Math.PI * u, line = curve(inner(a).concat(outer(a)), 6), k = Math.min(Math.max(v, 0), 1) * (line.length - 1), n = Math.min(Math.floor(k), line.length - 2), [r, z] = [0, 1].map(j => line[n][j] + (line[n + 1][j] - line[n][j]) * (k - n)); return [r * Math.cos(a), r * Math.sin(a), z]; };
+// 겉면에 붙은 젤리. 칸의 바닥이 원점이고 +x로 튕긴다. 뒤가 높고 앞이 낮아 튕기는 쪽이 보인다.
+{
+	const top = x => 11 - 0.09 * x, ripple = a => 41 + 1.2 * Math.cos(a * 8), edge = a => ripple(a) * Math.pow(Math.pow(Math.abs(Math.cos(a)), 5) + Math.pow(Math.abs(Math.sin(a)), 5), -1 / 5);
+	m = new Mesh('SM_JellyPad'); surface(m, (u, v) => { const a = 2 * Math.PI * u, R = edge(a), line = curve([[0, 1], [R * 0.6, 1], [R * 0.86, 0.96], [R * 0.97, 0.72], [R, 0.35], [R * 0.98, 0], [R * 0.95, -0.2]], 8), k = Math.min(Math.max(v, 0), 1) * (line.length - 1), n = Math.min(Math.floor(k), line.length - 2), [r, z] = [0, 1].map(j => line[n][j] + (line[n + 1][j] - line[n][j]) * (k - n)); const x = r * Math.cos(a); return [x, r * Math.sin(a), z * top(x)]; }, 160, 40, ([x, y]) => [x * 0.05, y * 0.05, 1]); m.save();
+	m = new Mesh('SM_JellyArrow'); for (const x of [-21, 1]) m.tube([[x, -21, top(x) + 0.6, 4.2], [x + 17, 0, top(x + 17) + 0.6, 4.6], [x, 21, top(x) + 0.6, 4.2]], 14, [0, 0, 1], true); m.save();
+}
+m = new Mesh('SM_CaramelPool'); surface(m, drops(() => [[0, 9.5], [18, 9.5], [31, 10.5]], a => [[shore(a) - 4, 11.5], [shore(a), 6], [shore(a) + 1.5, 0], [shore(a), -4]]), 144, 40, ([x, y]) => [x * 0.05, y * 0.05, 1]); m.save();
+const wave = a => 0.5 + 0.5 * Math.cos(a * 6 + 0.5 * Math.sin(a * 2));
+m = new Mesh('SM_CaramelGrip'); surface(m, drops(a => [[35, 4], [37.5, 10 + 10 * wave(a)], [38.5, 16 + 26 * wave(a)]], a => [[41, 18 + 28 * wave(a)], [43.5, 14 + 18 * wave(a)], [45, 4]]), 192, 40, ([x, y, z]) => { const r = Math.hypot(x, y) - 40; return [x * r / 40, y * r / 40, z * 0.05]; }); m.save();

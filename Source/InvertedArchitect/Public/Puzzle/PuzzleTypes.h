@@ -127,6 +127,22 @@ struct FPuzzleWormhole
 	int32 Phase = 0;
 };
 
+/** 겉면에 고인 캐러멜. 지나가던 부품이 종류와 관계없이 달라붙어 그 자리에 멈추고, 다음 조작부터 다시 떨어진다. 정해진 Phase 동안에만 있다. */
+struct FPuzzleCaramel
+{
+	FIntVector Cell = FIntVector::ZeroValue;
+	int32 Phase = 0;
+};
+
+/** 겉면에 붙은 젤리. 떨어지던 부품이 닿으면 종류와 관계없이 Kick 쪽으로 튕겨 막힐 때까지 미끄러지고, 거기서 다시 떨어진다. 부품마다 한 조작에 한 번만 튕기고, Kick 쪽이 막혀 있으면 빈 칸과 같다. 정해진 Phase 동안에만 있다. */
+struct FPuzzleJelly
+{
+	FIntVector Cell = FIntVector::ZeroValue;
+	/** 젤리가 붙은 면을 따라가는 방향. 큐브에 새겨져 있어 함께 돈다. */
+	EPuzzleDir Kick = EPuzzleDir::PosX;
+	int32 Phase = 0;
+};
+
 /** 변하지 않는 레벨 정의. */
 struct FPuzzleLevel
 {
@@ -154,6 +170,10 @@ struct FPuzzleLevel
 	TArray<FPuzzleTunnel> Tunnels;
 	/** Phase마다 한 쌍까지. 겉면의 칸에만 둔다. */
 	TArray<FPuzzleWormhole> Wormholes;
+	/** 겉면의 칸에만 둔다. 웜홀의 출구와 샘이 있는 Phase에는 두지 않는다. */
+	TArray<FPuzzleCaramel> Caramels;
+	/** Phase마다 하나까지, 겉면의 칸에만 둔다. 샘, 공기방울, 웜홀이 있는 Phase에는 두지 않는다. */
+	TArray<FPuzzleJelly> Jellies;
 	TArray<FPuzzlePart> Parts;
 
 	bool IsInside(const FIntVector& Cell) const { return Cell.GetMin() >= 0 && (GridSize - Cell).GetMin() > 0; }
@@ -171,6 +191,15 @@ struct FPuzzleLevel
 
 	/** 그 Phase에 해치가 있는지. */
 	bool HasHatch(int32 Phase) const { return Bumps.ContainsByPredicate([Phase](const FPuzzleBump& Bump) { return Bump.bHatch && Bump.Phase == Phase; }); }
+
+	/** 그 Phase에 이 칸에 캐러멜이 있는지. */
+	bool HasCaramel(const FIntVector& Cell, int32 Phase) const { return Caramels.ContainsByPredicate([&](const FPuzzleCaramel& Caramel) { return Caramel.Cell == Cell && Caramel.Phase == Phase; }); }
+
+	/** 그 Phase에 이 칸에 있는 젤리. 없으면 null. */
+	const FPuzzleJelly* FindJelly(const FIntVector& Cell, int32 Phase) const { return Jellies.FindByPredicate([&](const FPuzzleJelly& Jelly) { return Jelly.Cell == Cell && Jelly.Phase == Phase; }); }
+
+	/** 그 Phase에는 파란 부품이 없어도 중력을 돌리면 다른 것이 움직이는지. 그런 때에는 파란 부품이 남아 있어야 돌릴 수 있다. */
+	bool StirsOnAnyMove(int32 Phase) const { return HasHatch(Phase) || Caramels.ContainsByPredicate([Phase](const FPuzzleCaramel& Caramel) { return Caramel.Phase == Phase; }); }
 
 	/** 그 Phase에 뚫려 있는 통로. 없으면 null. */
 	const FPuzzleTunnel* FindTunnel(int32 Phase) const { return Tunnels.FindByPredicate([Phase](const FPuzzleTunnel& Tunnel) { return Tunnel.Phase == Phase; }); }
@@ -258,6 +287,18 @@ struct FPuzzleLevel
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeStation();
 	/** 스물네 번째 큐브인 웜홀. 외계의 규칙이 모두 섞인다. */
 	static INVERTEDARCHITECT_API FPuzzleLevel MakeWormhole();
+	/** 스물다섯 번째 큐브인 컵케이크. 부품이 달라붙는 캐러멜이 처음 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeCupcake();
+	/** 스물여섯 번째 큐브인 사탕 뽑기 기계. 부품을 튕기는 젤리가 처음 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeGumball();
+	/** 스물일곱 번째 큐브인 초콜릿 상자. 캐러멜에 받침과 차단기가 더해진다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeChocolate();
+	/** 스물여덟 번째 큐브인 아이스크림 트럭. 노란 부품과 파란 부품을 함께 젤리로 튕긴다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeIcecream();
+	/** 스물아홉 번째 큐브인 초콜릿 분수. 캐러멜과 젤리가 함께 나온다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeFountain();
+	/** 서른 번째 큐브인 과자 집. 과자의 규칙이 모두 섞인다. */
+	static INVERTEDARCHITECT_API FPuzzleLevel MakeHouse();
 
 private:
 	INVERTEDARCHITECT_API void AddPart(FName Id, EPuzzleGravity Gravity, FIntVector Start, TOptional<FIntVector> Slot, int32 Phase, int32 SlotPhase = 0);
@@ -292,6 +333,7 @@ enum class EPuzzleEventType : uint8
 	PartFloated,	// 방울에 싸여 떠올랐다.
 	PartWrapped,	// 방울에 싸였다.
 	PartWarped,	// 웜홀로 들어가 다른 쪽으로 나왔다.
+	PartBounced,	// 젤리에 튕겨 옆으로 미끄러졌다.
 	PartPopped,	// 성게에 닿아 방울이 터졌다. To는 성게의 칸이다.
 	SeedGrown,	// PartIndex는 FPuzzleLevel::Bumps의 번호이다.
 	PartAssembled,

@@ -3,15 +3,27 @@
 #include "Game/BirdCageCaseComponent.h"
 #include "Game/CelestialGlobeCaseComponent.h"
 #include "Game/CelestialGlobeComponent.h"
+#include "Game/ChocolateCaseComponent.h"
+#include "Game/ChocolateComponent.h"
 #include "Game/ClockCaseComponent.h"
 #include "Game/ClockworkBirdComponent.h"
 #include "Game/ClockworkComponent.h"
 #include "Game/CoralReefCaseComponent.h"
 #include "Game/CoralReefComponent.h"
+#include "Game/CupcakeCaseComponent.h"
+#include "Game/CupcakeComponent.h"
+#include "Game/FountainCaseComponent.h"
+#include "Game/FountainComponent.h"
 #include "Game/GardenCaseComponent.h"
 #include "Game/GardenComponent.h"
 #include "Game/GreatTreeCaseComponent.h"
 #include "Game/GreatTreeComponent.h"
+#include "Game/GumballCaseComponent.h"
+#include "Game/GumballComponent.h"
+#include "Game/HouseCaseComponent.h"
+#include "Game/HouseComponent.h"
+#include "Game/IcecreamCaseComponent.h"
+#include "Game/IcecreamComponent.h"
 #include "Game/LighthouseCaseComponent.h"
 #include "Game/LighthouseComponent.h"
 #include "Game/MusicBoxCaseComponent.h"
@@ -34,10 +46,10 @@
 #include "Game/SeaTempleComponent.h"
 #include "Game/ShipwreckCaseComponent.h"
 #include "Game/ShipwreckComponent.h"
-#include "Game/SteamTrainCaseComponent.h"
-#include "Game/SteamTrainComponent.h"
 #include "Game/StationCaseComponent.h"
 #include "Game/StationComponent.h"
+#include "Game/SteamTrainCaseComponent.h"
+#include "Game/SteamTrainComponent.h"
 #include "Game/SubmarineCaseComponent.h"
 #include "Game/SubmarineComponent.h"
 #include "Game/WaterfallIslandCaseComponent.h"
@@ -322,6 +334,74 @@ const TArray<FPuzzleCube>& GetPuzzleCubes()
 				LOCTEXT("WormholeGoal4", "마지막 렌즈를 끼우면 다른 은하로 가는 문이 열립니다")
 			},
 			FLinearColor(0.05f, 0.036f, 0.16f), FLinearColor(0.085f, 0.06f, 0.26f), EPuzzleTheme::Space, ESeaStyle::Reef, EAlienStyle::Wormhole	// 별하늘이 든 짙은 남보라 돌
+		},
+		{
+			TEXT("Cupcake"), LOCTEXT("Cupcake", "컵케이크"), FPuzzleLevel::MakeCupcake(),
+			UCupcakeComponent::StaticClass(), UCupcakeCaseComponent::StaticClass(),
+			{
+				LOCTEXT("CupcakeGoal1", "끈적한 캐러멜에 닿은 부품은 달라붙어 멈추고, 다음에 돌릴 때 다시 떨어집니다. 노란 꽃을 끼우세요"),
+				LOCTEXT("CupcakeGoal2", "캐러멜은 파란 부품도 붙잡습니다. 파란 깍지를 끼우면 분홍 크림이 흘러내립니다"),
+				LOCTEXT("CupcakeGoal3", "노란 사탕 구슬과 파란 딸기로 케이크를 꾸미세요"),
+				LOCTEXT("CupcakeGoal4", "노란 체리를 올리면 초를 꽂을 자리가 열립니다. 마지막으로 초를 꽂으세요")
+			},
+			FLinearColor(0.66f, 0.34f, 0.1f), FLinearColor(0.8f, 0.44f, 0.14f), EPuzzleTheme::Candy	// 노릇하게 구운 스펀지
+		},
+		{
+			TEXT("Gumball"), LOCTEXT("Gumball", "사탕 뽑기 기계"), FPuzzleLevel::MakeGumball(),
+			UGumballComponent::StaticClass(), UGumballCaseComponent::StaticClass(),
+			{
+				LOCTEXT("GumballGoal1", "말랑한 젤리에 떨어진 부품은 화살표 쪽으로 튕겨 나갑니다. 파란 사탕을 끼우세요"),
+				LOCTEXT("GumballGoal2", "노란 껌볼도 젤리에서 튕깁니다. 껌볼을 끼우면 동그란 창이 생깁니다"),
+				LOCTEXT("GumballGoal3", "노란 동전과 파란 열쇠를 함께 옮기세요. 젤리는 떨어지는 방향이 맞을 때만 튕깁니다"),
+				LOCTEXT("GumballGoal4", "노란 다이얼을 돌리면 막대사탕을 꽂을 자리가 열립니다. 마지막으로 막대사탕을 꽂으세요")
+			},
+			FLinearColor(0.85f, 0.76f, 0.62f), FLinearColor(0.95f, 0.88f, 0.76f), EPuzzleTheme::Candy, ESeaStyle::Reef, EAlienStyle::Rocket, ECandyStyle::Gumball	// 크림색 자기
+		},
+		{
+			TEXT("Chocolate"), LOCTEXT("Chocolate", "초콜릿 상자"), FPuzzleLevel::MakeChocolate(),
+			UChocolateComponent::StaticClass(), UChocolateCaseComponent::StaticClass(),
+			{
+				LOCTEXT("ChocolateGoal1", "캐러멜에 붙은 부품은 다음에 돌릴 때 다시 떨어집니다. 노란 헤이즐넛을 끼우세요"),
+				LOCTEXT("ChocolateGoal2", "파란 아몬드를 끼우면 초콜릿에 통아몬드가 박힙니다"),
+				LOCTEXT("ChocolateGoal3", "노란 하트를 먼저 끼우면 막힌 자리가 열려 파란 초콜릿 콘이 들어갑니다"),
+				LOCTEXT("ChocolateGoal4", "노란 트러플을 끼울 차례입니다. 파란 블록이 길을 막거나 받쳐 줍니다"),
+				LOCTEXT("ChocolateGoal5", "마지막으로 파란 리본을 묶어 선물을 완성하세요")
+			},
+			FLinearColor(0.2f, 0.07f, 0.026f), FLinearColor(0.26f, 0.092f, 0.034f), EPuzzleTheme::Candy, ESeaStyle::Reef, EAlienStyle::Rocket, ECandyStyle::Chocolate	// 밀크초콜릿
+		},
+		{
+			TEXT("Icecream"), LOCTEXT("Icecream", "아이스크림 트럭"), FPuzzleLevel::MakeIcecream(),
+			UIcecreamComponent::StaticClass(), UIcecreamCaseComponent::StaticClass(),
+			{
+				LOCTEXT("IcecreamGoal1", "젤리로 노란 쿠키 바퀴를 튕겨 구멍에 넣으세요"),
+				LOCTEXT("IcecreamGoal2", "노란 아이스크림과 파란 콘을 함께 옮기세요. 끼울 때마다 와플에 맛이 더해집니다"),
+				LOCTEXT("IcecreamGoal3", "파란 막대 아이스크림을 끼우면 박하 아이스크림이 녹아내립니다"),
+				LOCTEXT("IcecreamGoal4", "노란 종을 울리면 파라솔을 꽂을 자리가 열립니다. 트럭이 곧 출발합니다")
+			},
+			FLinearColor(0.62f, 0.32f, 0.1f), FLinearColor(0.78f, 0.43f, 0.15f), EPuzzleTheme::Candy, ESeaStyle::Reef, EAlienStyle::Rocket, ECandyStyle::Icecream	// 노릇한 와플
+		},
+		{
+			TEXT("Fountain"), LOCTEXT("Fountain", "초콜릿 분수"), FPuzzleLevel::MakeFountain(),
+			UFountainComponent::StaticClass(), UFountainCaseComponent::StaticClass(),
+			{
+				LOCTEXT("FountainGoal1", "캐러멜은 붙잡고 젤리는 튕겨 냅니다. 둘을 함께 써서 파란 꼬치를 끼우세요"),
+				LOCTEXT("FountainGoal2", "노란 마시멜로를 끼우면 생크림이 둘러집니다"),
+				LOCTEXT("FountainGoal3", "노란 바나나를 먼저 끼우면 파란 거품기가 들어갈 자리가 열립니다"),
+				LOCTEXT("FountainGoal4", "파란 초콜릿 방울을 끼우면 초콜릿이 흘러내립니다"),
+				LOCTEXT("FountainGoal5", "마지막은 노란 금구슬입니다. 파란 블록이 받침이 되어 줍니다")
+			},
+			FLinearColor(0.72f, 0.42f, 0.15f), FLinearColor(0.85f, 0.52f, 0.2f), EPuzzleTheme::Candy, ESeaStyle::Reef, EAlienStyle::Rocket, ECandyStyle::Fountain	// 쇼트케이크
+		},
+		{
+			TEXT("House"), LOCTEXT("House", "과자 집"), FPuzzleLevel::MakeHouse(),
+			UHouseComponent::StaticClass(), UHouseCaseComponent::StaticClass(),
+			{
+				LOCTEXT("HouseGoal1", "과자의 규칙이 모두 모였습니다. 노란 젤리 사탕으로 귀퉁이를 꾸미세요"),
+				LOCTEXT("HouseGoal2", "파란 지팡이 사탕을 끼우면 모서리마다 지팡이 사탕이 둘러집니다"),
+				LOCTEXT("HouseGoal3", "노란 창에 불을 켜면 파란 고드름을 달 자리가 열립니다"),
+				LOCTEXT("HouseGoal4", "노란 하트 쿠키를 끼우고 마지막으로 별을 달아 주세요. 과자 나라로 가는 문이 열립니다")
+			},
+			FLinearColor(0.46f, 0.2f, 0.065f), FLinearColor(0.6f, 0.28f, 0.09f), EPuzzleTheme::Candy, ESeaStyle::Reef, EAlienStyle::Rocket, ECandyStyle::House	// 진저브레드
 		}
 	};
 	return Cubes;

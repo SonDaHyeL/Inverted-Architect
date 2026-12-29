@@ -5,6 +5,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Game/BubbleComponent.h"
+#include "Game/CaramelComponent.h"
+#include "Game/JellyComponent.h"
 #include "Game/CubeCaseComponent.h"
 #include "Game/CubeDeviceComponent.h"
 #include "Game/GravityCubeShared.h"
@@ -40,6 +42,7 @@ namespace
 	const FPuzzleFinish UrchinFinish{0.f, 0.35f, 0.02f};
 	const FPuzzleFinish LampFinish{0.f, 0.3f, 2.2f};
 	constexpr double TrimScale = 0.2;		// 몸통의 장식은 다섯 배로 저장한다.
+	constexpr double GrowthSpeed = 62.0;		// 장식이 구멍에서 번져 나가는 빠르기 (cm/초)
 	const FPuzzleFinish BumpFinish{0.85f, 0.38f, 0.02f};
 	const FPuzzleFinish StepFinish{0.85f, 0.38f, 0.12f};
 	const FPuzzleFinish GateFinish{0.6f, 0.35f, 0.35f};
@@ -64,7 +67,7 @@ void AGravityCubeManager::BeginPlay()
 	}
 	Device->RegisterComponent();
 	Device->SetVolume(Volume);
-	for (USoundBase* Sound : {GetSounds().Turn.Get(), GetSounds().Bias.Get(), GetSounds().Land.Get(), GetSounds().Lock.Get(), GetSounds().Note.Get(), BubbleSound.Get(), WarpSound.Get(), TunnelSound.Get()})
+	for (USoundBase* Sound : {GetSounds().Turn.Get(), GetSounds().Bias.Get(), GetSounds().Land.Get(), GetSounds().Lock.Get(), GetSounds().Note.Get(), BubbleSound.Get(), WarpSound.Get(), TunnelSound.Get(), CaramelSound.Get(), JellySound.Get()})
 	{
 		UGameplayStatics::PrimeSound(Sound);	// 처음 날 때 읽어 오느라 박자에 늦지 않게 한다.
 	}
@@ -197,6 +200,20 @@ void AGravityCubeManager::BeginPlay()
 		Warps->RegisterComponent();
 		Warps->Build(Level, CellSize);
 	}
+	if (!Level.Caramels.IsEmpty())
+	{
+		Caramels = NewObject<UCaramelComponent>(this);
+		Caramels->SetupAttachment(CubeRoot);
+		Caramels->RegisterComponent();
+		Caramels->Build(Level, CellSize);
+	}
+	if (!Level.Jellies.IsEmpty())
+	{
+		Jellies = NewObject<UJellyComponent>(this);
+		Jellies->SetupAttachment(CubeRoot);
+		Jellies->RegisterComponent();
+		Jellies->Build(Level, CellSize);
+	}
 
 	// 바닥 표시는 공방에 고정되고, 편향 표시는 큐브와 함께 돈다.
 	// 크기와 자리는 UpdateMarks가 큐브의 자세에 맞춘다.
@@ -219,8 +236,8 @@ void AGravityCubeManager::BeginPlay()
 			}
 		}
 	}
-	AddTrims(Faces);
 	Case->Build(Faces, (Level.GridSize.X - 2) * CellSize * 0.5);
+	AddTrims(Faces);	// 완성품의 위아래에 맞추는 장식이 있어서 외장을 먼저 만든다.
 	for (const TPair<FName, EPuzzleDir>& Face : Faces)
 	{
 		Device->AddMechanism(Device->FindMechanism(Face.Key), Face.Value, FaceCenters[Face.Key], Case->GetMechanismUp(DirVector(Face.Value)));
@@ -312,6 +329,8 @@ void AGravityCubeManager::BeginPlay()
 	UpdateTrails(0);
 	UpdateTunnel(0);
 	UpdateWarps(0);
+	UpdateCaramels(0);
+	UpdateGrowth(0);
 	if (bExhibit)
 	{
 		Case->SetExhibit();
@@ -378,21 +397,40 @@ void AGravityCubeManager::AddTrims(const TMap<FName, EPuzzleDir>& Faces)
 		return;
 	}
 	const FPuzzleLevel& Level = Session.GetLevel();
-	const auto Add = [&](const FCubeTrim& Trim, const FTransform& Transform)
+	const auto Add = [&](const FCubeTrim& Trim, const FTransform& Transform, const FVector& Out, const FLinearColor& Color)
 	{
-		TrimMeshes.Add(PuzzleVisuals::AddMesh(BodyMeshes[Trim.Mesh], CubeRoot, Transform, SurfaceMaterial, Trim.Color, Trim.Finish));
+		TrimMeshes.Add(PuzzleVisuals::AddMesh(BodyMeshes[Trim.Mesh], CubeRoot, Transform, SurfaceMaterial, Color, Trim.Finish));
+		if (Trim.GrownBy)
+		{
+			const int32 Part = Level.Parts.IndexOfByPredicate([&Trim](const FPuzzlePart& Each) { return Each.Id == Trim.GrownBy; });
+			const double Far = Out.IsZero() ? 0.0 : FVector::Dist(Transform.GetLocation(), CellToLocal(FVector(Level.Parts[Part].Slot.GetValue())));
+			GrowingTrims.Add({TrimMeshes.Num() - 1, Part, Transform.GetLocation(), Out, Trim.Place == ECubeTrim::Corners, static_cast<float>(Far / GrowthSpeed)});
+			TrimMeshes.Last()->SetVisibility(false);
+			TrimMeshes.Last()->SetCastShadow(Out.IsZero());
+		}
 	};
 	for (const FCubeTrim& Trim : Body->Trims)
 	{
 		if (Trim.Place == ECubeTrim::Whole)
 		{
-			Add(Trim, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(TrimScale)));
+			Add(Trim, FTransform(Trim.bStands ? Case->GetStanding() : FQuat::Identity, FVector::ZeroVector, FVector(TrimScale)), FVector::ZeroVector, Trim.Color);
 			continue;
 		}
 		for (const EPuzzleDir Dir : AllPuzzleDirs)
 		{
 			const FVector Out = DirVector(Dir);
-			Add(Trim, FTransform(FRotationMatrix::MakeFromZ(Out).ToQuat(), Out * (Level.GridSize.X - 2) * CellSize * 0.5, FVector(TrimScale)));
+			const FTransform Face(FRotationMatrix::MakeFromZ(Out).ToQuat(), Out * (Level.GridSize.X - 2) * CellSize * 0.5, FVector(TrimScale));
+			if (Trim.Place == ECubeTrim::Corners)
+			{
+				for (int32 Corner = 0; Corner < 4; ++Corner)
+				{
+					const FVector Place(Corner & 1 ? CellSize : -CellSize, Corner & 2 ? CellSize : -CellSize, 0);
+					const double Turn[] = {-90.0, 0.0, 180.0, 90.0};	// 모델의 대각선이 큐브의 귀퉁이를 본다.
+					Add(Trim, FTransform(Face.GetRotation() * FRotator(0, Turn[Corner], 0).Quaternion(), Face.TransformPositionNoScale(Place), Face.GetScale3D()), Out, Trim.Colors.IsEmpty() ? Trim.Color : Trim.Colors[(Corner + static_cast<int32>(Dir)) % Trim.Colors.Num()]);
+				}
+				continue;
+			}
+			Add(Trim, Face, Out, Trim.Color);
 			if (Trim.Place == ECubeTrim::Lights)
 			{
 				const FName* Key = Faces.FindKey(Dir);

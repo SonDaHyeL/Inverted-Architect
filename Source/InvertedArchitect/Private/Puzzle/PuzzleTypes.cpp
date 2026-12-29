@@ -700,3 +700,142 @@ FPuzzleLevel FPuzzleLevel::MakeWormhole()
 	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {4, 0, 0}, {}, 3);
 	return Level;
 }
+
+FPuzzleLevel FPuzzleLevel::MakeCupcake()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 3, 2}, 0}, {{0, 4, 0}, 0},
+		{{0, 4, 4}, 1}, {{1, 0, 2}, 1},
+		{{0, 1, 3}, 2}, {{1, 2, 0}, 2}, {{3, 1, 0}, 2}, {{3, 2, 4}, 2}, {{4, 2, 4}, 2},
+		{{1, 4, 2}, 3}, {{4, 2, 0}, 3}, {{4, 2, 1}, 3}, {{2, 4, 2}, 3, TEXT("Cherry")}
+	};
+	Level.Caramels = {{{1, 0, 2}, 0}, {{4, 3, 2}, 1}, {{3, 3, 4}, 2}, {{4, 1, 2}, 3}};
+	Level.AddPart(TEXT("Flower"), EPuzzleGravity::Normal, {0, 0, 0}, FIntVector(1, 2, 2), 0);
+	Level.AddPart(TEXT("Nozzle"), EPuzzleGravity::Biased, {4, 4, 0}, FIntVector(2, 1, 2), 1);
+	Level.AddPart(TEXT("Sprinkle"), EPuzzleGravity::Normal, {0, 2, 3}, FIntVector(2, 2, 3), 2);
+	Level.AddPart(TEXT("Strawberry"), EPuzzleGravity::Biased, {4, 4, 0}, FIntVector(2, 2, 1), 2);
+	Level.AddPart(TEXT("Cherry"), EPuzzleGravity::Normal, {4, 4, 0}, FIntVector(3, 2, 2), 3);
+	Level.AddPart(TEXT("Candle"), EPuzzleGravity::Biased, {2, 0, 4}, FIntVector(2, 3, 2), 3);
+	Level.Parts.Last().WaitsFor = TEXT("Cherry");
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeGumball()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 0, 2}, 0}, {{0, 1, 4}, 0}, {{0, 3, 4}, 0}, {{1, 2, 4}, 0},
+		{{1, 4, 2}, 1}, {{2, 4, 0}, 1}, {{2, 4, 3}, 1},
+		{{0, 0, 0}, 2}, {{0, 2, 1}, 2}, {{1, 4, 4}, 2}, {{4, 2, 1}, 2}, {{4, 3, 2}, 2},
+		{{1, 2, 0}, 3}, {{2, 0, 1}, 3}, {{2, 1, 0}, 3}, {{4, 2, 0}, 3}, {{2, 0, 2}, 3, TEXT("Dial")}
+	};
+	Level.Jellies = {{{0, 2, 3}, EPuzzleDir::PosZ, 0}, {{2, 4, 1}, EPuzzleDir::PosZ, 1}, {{4, 1, 2}, EPuzzleDir::PosY, 2}, {{3, 2, 0}, EPuzzleDir::NegX, 3}};
+	Level.AddPart(TEXT("Candy"), EPuzzleGravity::Biased, {0, 3, 0}, FIntVector(2, 2, 3), 0);
+	Level.AddPart(TEXT("Ball"), EPuzzleGravity::Normal, {1, 4, 3}, FIntVector(2, 3, 2), 1);
+	Level.AddPart(TEXT("Coin"), EPuzzleGravity::Normal, {4, 0, 4}, FIntVector(3, 2, 2), 2);
+	Level.AddPart(TEXT("Key"), EPuzzleGravity::Biased, {3, 4, 0}, FIntVector(1, 2, 2), 2);
+	Level.AddPart(TEXT("Dial"), EPuzzleGravity::Normal, {4, 1, 2}, FIntVector(2, 2, 1), 3);
+	Level.AddPart(TEXT("Lolly"), EPuzzleGravity::Biased, {4, 4, 4}, FIntVector(2, 1, 2), 3);
+	Level.Parts.Last().WaitsFor = TEXT("Dial");
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeChocolate()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 5;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 4, 4}, 0}, {{4, 1, 2}, 0}, {{4, 2, 3}, 0},
+		{{1, 0, 2}, 1}, {{2, 0, 3}, 1}, {{4, 0, 2}, 1},
+		{{2, 3, 4}, 2}, {{3, 4, 2}, 2}, {{4, 4, 2}, 2}, {{2, 2, 4}, 2, TEXT("Heart")},
+		{{0, 2, 1}, 3}, {{0, 2, 3}, 3},
+		{{1, 1, 4}, 4}, {{1, 2, 0}, 4}, {{2, 3, 0}, 4}, {{4, 0, 2}, 4}
+	};
+	Level.Caramels = {{{0, 2, 3}, 0}, {{3, 0, 2}, 1}, {{2, 0, 3}, 2}, {{0, 1, 2}, 3}, {{1, 0, 1}, 4}};
+	Level.AddPart(TEXT("Hazelnut"), EPuzzleGravity::Normal, {4, 1, 3}, FIntVector(3, 2, 2), 0);
+	Level.AddPart(TEXT("Almond"), EPuzzleGravity::Biased, {0, 1, 0}, FIntVector(2, 1, 2), 1);
+	Level.AddPart(TEXT("Heart"), EPuzzleGravity::Normal, {0, 1, 0}, FIntVector(2, 3, 2), 2);
+	Level.AddPart(TEXT("Cone"), EPuzzleGravity::Biased, {3, 0, 3}, FIntVector(2, 2, 3), 2);
+	Level.Parts.Last().WaitsFor = TEXT("Heart");
+	Level.AddPart(TEXT("Truffle"), EPuzzleGravity::Normal, {1, 0, 1}, FIntVector(1, 2, 2), 3);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {1, 4, 0}, {}, 3);
+	Level.AddPart(TEXT("Ribbon"), EPuzzleGravity::Biased, {4, 4, 1}, FIntVector(2, 2, 1), 4);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeIcecream()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 2, 2}, 0}, {{4, 0, 2}, 0}, {{4, 1, 2}, 0}, {{4, 2, 3}, 0},
+		{{2, 0, 1}, 1}, {{3, 4, 2}, 1}, {{4, 0, 4}, 1},
+		{{1, 2, 4}, 2}, {{2, 1, 4}, 2}, {{4, 2, 4}, 2},
+		{{0, 0, 0}, 3}, {{0, 2, 1}, 3}, {{1, 2, 0}, 3}, {{2, 3, 0}, 3}, {{2, 2, 0}, 3, TEXT("Bell")}
+	};
+	Level.Jellies = {{{4, 2, 1}, EPuzzleDir::PosZ, 0}, {{1, 4, 2}, EPuzzleDir::PosX, 1}, {{3, 2, 4}, EPuzzleDir::NegX, 2}, {{2, 1, 0}, EPuzzleDir::PosY, 3}};
+	Level.AddPart(TEXT("Wheel"), EPuzzleGravity::Normal, {0, 2, 3}, FIntVector(3, 2, 2), 0);
+	Level.AddPart(TEXT("Scoop"), EPuzzleGravity::Normal, {0, 4, 1}, FIntVector(2, 1, 2), 1);
+	Level.AddPart(TEXT("Cone"), EPuzzleGravity::Biased, {2, 0, 0}, FIntVector(2, 3, 2), 1);
+	Level.AddPart(TEXT("Popsicle"), EPuzzleGravity::Biased, {1, 4, 3}, FIntVector(2, 2, 3), 2);
+	Level.AddPart(TEXT("Bell"), EPuzzleGravity::Normal, {1, 4, 2}, FIntVector(1, 2, 2), 3);
+	Level.AddPart(TEXT("Parasol"), EPuzzleGravity::Biased, {4, 2, 0}, FIntVector(2, 2, 1), 3);
+	Level.Parts.Last().WaitsFor = TEXT("Bell");
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeFountain()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 5;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 1, 2}, 0}, {{0, 2, 1}, 0}, {{0, 2, 3}, 0}, {{2, 0, 1}, 0}, {{4, 0, 0}, 0}, {{4, 0, 3}, 0}, {{4, 2, 2}, 0},
+		{{0, 4, 1}, 1}, {{3, 0, 2}, 1}, {{3, 2, 4}, 1},
+		{{0, 0, 2}, 2}, {{4, 2, 3}, 2}, {{4, 3, 2}, 2}, {{4, 2, 2}, 2, TEXT("Banana")},
+		{{0, 0, 4}, 3}, {{0, 3, 4}, 3}, {{3, 4, 2}, 3},
+		{{1, 2, 0}, 4}, {{4, 2, 0}, 4}
+	};
+	Level.Caramels = {{{4, 1, 2}, 0}, {{1, 2, 0}, 1}, {{4, 1, 2}, 2}, {{4, 1, 2}, 3}};
+	Level.Jellies = {{{0, 3, 2}, EPuzzleDir::NegY, 0}, {{2, 4, 1}, EPuzzleDir::NegX, 1}, {{0, 1, 3}, EPuzzleDir::PosZ, 3}, {{3, 2, 0}, EPuzzleDir::NegX, 4}};
+	Level.AddPart(TEXT("Skewer"), EPuzzleGravity::Biased, {1, 0, 0}, FIntVector(1, 2, 2), 0);
+	Level.AddPart(TEXT("Marshmallow"), EPuzzleGravity::Normal, {2, 0, 0}, FIntVector(2, 2, 3), 1);
+	Level.AddPart(TEXT("Banana"), EPuzzleGravity::Normal, {1, 1, 0}, FIntVector(2, 1, 2), 2);
+	Level.AddPart(TEXT("Whisk"), EPuzzleGravity::Biased, {4, 1, 0}, FIntVector(3, 2, 2), 2);
+	Level.Parts.Last().WaitsFor = TEXT("Banana");
+	Level.AddPart(TEXT("Drop"), EPuzzleGravity::Biased, {0, 4, 3}, FIntVector(2, 3, 2), 3);
+	Level.AddPart(TEXT("Pearl"), EPuzzleGravity::Normal, {4, 4, 3}, FIntVector(2, 2, 1), 4);
+	Level.AddPart(TEXT("BiasedBlock"), EPuzzleGravity::Biased, {2, 4, 3}, {}, 4);
+	return Level;
+}
+
+FPuzzleLevel FPuzzleLevel::MakeHouse()
+{
+	FPuzzleLevel Level;
+	Level.NumPhases = 4;
+	Level.bSolidCore = true;
+	Level.Bumps = {
+		{{0, 2, 2}, 0}, {{1, 0, 3}, 0}, {{3, 0, 3}, 0}, {{3, 2, 0}, 0}, {{4, 1, 2}, 0}, {{4, 2, 3}, 0}, {{4, 4, 4}, 0},
+		{{0, 3, 1}, 1}, {{1, 2, 0}, 1}, {{2, 3, 0}, 1}, {{4, 1, 4}, 1}, {{4, 2, 4}, 1},
+		{{2, 4, 1}, 2}, {{4, 0, 2}, 2}, {{2, 4, 2}, 2, TEXT("Window")},
+		{{0, 1, 2}, 3}, {{0, 2, 1}, 3}, {{0, 3, 2}, 3}, {{2, 1, 4}, 3}, {{2, 3, 4}, 3}, {{3, 2, 4}, 3}, {{3, 4, 4}, 3}, {{4, 2, 0}, 3}, {{0, 2, 2}, 3, TEXT("HeartCookie")}
+	};
+	Level.Caramels = {{{1, 3, 0}, 0}, {{3, 1, 4}, 1}, {{2, 0, 1}, 2}};
+	Level.Jellies = {{{4, 2, 1}, EPuzzleDir::PosZ, 0}, {{2, 1, 0}, EPuzzleDir::PosY, 1}, {{0, 2, 3}, EPuzzleDir::NegZ, 3}};
+	Level.AddPart(TEXT("Gumdrop"), EPuzzleGravity::Normal, {4, 3, 0}, FIntVector(3, 2, 2), 0);
+	Level.AddPart(TEXT("Cane"), EPuzzleGravity::Biased, {3, 0, 0}, FIntVector(2, 2, 1), 1);
+	Level.AddPart(TEXT("Window"), EPuzzleGravity::Normal, {0, 0, 1}, FIntVector(2, 1, 2), 2);
+	Level.AddPart(TEXT("Icicle"), EPuzzleGravity::Biased, {4, 0, 1}, FIntVector(2, 3, 2), 2);
+	Level.Parts.Last().WaitsFor = TEXT("Window");
+	Level.AddPart(TEXT("HeartCookie"), EPuzzleGravity::Normal, {4, 4, 2}, FIntVector(2, 2, 3), 3);
+	Level.AddPart(TEXT("Star"), EPuzzleGravity::Biased, {0, 0, 4}, FIntVector(1, 2, 2), 3);
+	Level.Parts.Last().WaitsFor = TEXT("HeartCookie");
+	return Level;
+}

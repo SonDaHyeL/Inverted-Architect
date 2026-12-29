@@ -284,6 +284,74 @@ namespace PuzzleTests
 		};
 	}
 
+	TArray<TArray<FPuzzleMove>> GumballSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(NegX), Bias(PosZ), Bias(NegY), Bias(NegZ), Bias(PosX), Bias(PosZ), Bias(NegX), Bias(NegZ)},
+			{Cube(NegX), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(PosX), Cube(PosY), Cube(NegX), Cube(NegY)},
+			{Cube(PosX), Bias(NegX), Bias(NegY), Bias(PosX), Bias(PosZ), Cube(PosY), Cube(NegZ), Cube(NegX), Bias(NegX), Bias(NegZ), Bias(PosX)},
+			{Cube(NegY), Cube(NegX), Cube(PosZ), Bias(PosY), Bias(NegX), Bias(NegY), Bias(PosX), Bias(NegZ), Cube(PosY), Cube(NegZ), Cube(NegY), Cube(PosZ), Bias(PosY)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> ChocolateSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegY), Cube(NegX), Cube(PosY), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(NegX)},
+			{Bias(PosX), Bias(PosZ), Bias(NegY), Bias(NegZ), Bias(NegX), Bias(NegZ), Bias(NegX), Bias(PosY)},
+			{Bias(NegX), Cube(NegY), Cube(PosZ), Cube(PosY), Cube(PosX), Cube(NegY), Bias(NegY), Bias(PosX), Bias(PosZ), Bias(PosY), Bias(NegZ)},
+			{Cube(NegX), Bias(NegX), Bias(PosZ), Bias(NegY), Bias(NegZ), Bias(NegX), Cube(PosY), Cube(PosZ), Cube(PosY), Cube(NegX), Bias(PosY), Cube(NegY), Cube(PosX)},
+			{Bias(PosX), Bias(NegY), Bias(NegX), Bias(NegZ), Bias(PosY), Bias(PosX), Bias(PosZ), Bias(NegX), Bias(NegY), Bias(NegZ), Bias(PosY), Bias(PosZ)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> IcecreamSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegY), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(PosY), Cube(PosX), Cube(NegY), Cube(NegX)},
+			{Cube(NegZ), Bias(PosY), Cube(PosX), Cube(PosZ), Cube(NegY), Cube(NegZ), Cube(PosY), Bias(PosZ), Bias(NegY), Bias(NegZ), Bias(NegX), Bias(PosY), Bias(PosX), Bias(NegY)},
+			{Bias(PosX), Bias(NegY), Bias(PosZ), Bias(PosY), Bias(NegX), Bias(PosY), Bias(PosZ), Bias(NegY), Bias(NegZ)},
+			{Cube(NegX), Cube(PosZ), Bias(PosY), Bias(NegX), Bias(NegY), Bias(PosZ), Cube(NegY), Cube(NegZ), Cube(PosX), Bias(PosX), Bias(NegZ), Bias(NegX), Bias(PosZ)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> FountainSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Bias(PosY), Bias(PosX), Bias(NegY), Bias(PosZ), Bias(NegY), Bias(NegZ), Bias(PosY), Bias(NegX), Bias(NegY), Bias(PosZ), Bias(PosX)},
+			{Cube(PosY), Cube(PosZ), Cube(PosY), Cube(NegZ), Cube(NegY), Cube(NegX), Cube(PosZ), Cube(PosX), Cube(NegZ)},
+			{Cube(PosX), Bias(PosZ), Bias(NegY), Cube(PosZ), Cube(NegY), Bias(NegX), Cube(NegX), Cube(PosY), Bias(PosY), Bias(PosX), Bias(PosY), Cube(PosX), Bias(NegX)},
+			{Bias(NegY), Bias(PosX), Bias(NegZ), Bias(NegY), Bias(NegX), Bias(PosY), Bias(PosX), Bias(NegY)},
+			{Cube(NegZ), Bias(NegZ), Cube(NegX), Cube(NegY), Bias(NegY), Bias(PosZ), Cube(PosZ), Cube(PosY), Cube(NegZ), Cube(NegY), Cube(PosZ)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> HouseSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(NegX), Cube(NegY), Cube(PosZ), Cube(NegX), Cube(PosY), Cube(NegZ), Cube(PosX), Cube(PosZ), Cube(PosY), Cube(PosX), Cube(NegY), Cube(NegX)},
+			{Bias(PosY), Bias(PosZ), Bias(NegY), Bias(NegX), Bias(NegZ), Bias(PosX), Bias(NegZ), Bias(NegX), Bias(PosZ)},
+			{Cube(NegY), Cube(PosX), Cube(PosZ), Cube(NegY), Bias(NegX), Bias(PosY), Cube(NegZ), Cube(PosY), Bias(PosZ), Bias(PosY), Bias(NegZ), Bias(NegY)},
+			{Cube(NegX), Cube(PosZ), Cube(NegX), Bias(NegX), Bias(PosY), Bias(NegX), Cube(NegZ), Cube(NegY), Cube(PosZ), Cube(PosY), Cube(PosX), Cube(NegZ), Bias(NegZ), Bias(NegY), Bias(PosX)}
+		};
+	}
+
+	TArray<TArray<FPuzzleMove>> CupcakeSolution()
+	{
+		using enum EPuzzleDir;
+		return {
+			{Cube(PosX), Cube(PosY), Cube(NegX), Cube(NegY), Cube(PosZ), Cube(NegX), Cube(PosY), Cube(PosX)},
+			{Bias(NegX), Bias(NegY), Bias(PosZ), Bias(PosY), Bias(PosX), Bias(NegZ), Bias(NegY), Bias(NegX), Bias(PosY)},
+			{Cube(PosZ), Cube(PosX), Cube(NegZ), Bias(PosZ), Bias(NegY), Bias(NegX), Bias(PosY), Bias(NegZ), Bias(NegY), Bias(NegX), Bias(PosZ)},
+			{Cube(PosX), Bias(PosX), Bias(NegZ), Bias(PosY), Bias(PosZ), Cube(PosZ), Cube(NegY), Cube(NegZ), Cube(NegX), Bias(PosX), Bias(NegZ), Bias(PosY), Bias(NegX), Bias(NegY)}
+		};
+	}
+
 	struct FStage
 	{
 		const TCHAR* Name;
@@ -310,7 +378,13 @@ namespace PuzzleTests
 			{TEXT("Rover"), FPuzzleLevel::MakeRover(), RoverSolution()},
 			{TEXT("Robot"), FPuzzleLevel::MakeRobot(), RobotSolution()},
 			{TEXT("Station"), FPuzzleLevel::MakeStation(), StationSolution()},
-			{TEXT("Wormhole"), FPuzzleLevel::MakeWormhole(), WormholeSolution()}};
+			{TEXT("Wormhole"), FPuzzleLevel::MakeWormhole(), WormholeSolution()},
+			{TEXT("Cupcake"), FPuzzleLevel::MakeCupcake(), CupcakeSolution()},
+			{TEXT("Gumball"), FPuzzleLevel::MakeGumball(), GumballSolution()},
+			{TEXT("Chocolate"), FPuzzleLevel::MakeChocolate(), ChocolateSolution()},
+			{TEXT("Icecream"), FPuzzleLevel::MakeIcecream(), IcecreamSolution()},
+			{TEXT("Fountain"), FPuzzleLevel::MakeFountain(), FountainSolution()},
+			{TEXT("House"), FPuzzleLevel::MakeHouse(), HouseSolution()}};
 	}
 
 	void TestNoOverlap(FAutomationTestBase& Test, const FPuzzleSession& Session)
@@ -875,6 +949,125 @@ bool FPuzzleRulesTest::RunTest(const FString&)
 	}
 
 	{
+		// 캐러멜에 닿은 부품은 그 자리에 붙어 멈췄다가, 다음 조작부터 다시 떨어진다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Walls = {Unreachable};
+		Level.Caramels = {{{0, 1, 2}, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 1, 4}), MakePart(EPuzzleGravity::Biased, {4, 4, 0})};
+		Level.StartBias = PosY;
+		TArray<FPuzzleEvent> Events;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level, &Events);
+		TestEqual(TEXT("The part sticks to the caramel"), State.PartCells[0], FIntVector(0, 1, 2));
+		TestEqual(TEXT("It sticks in one fall"), Events.Num(), 1);
+		FPuzzleSolver::ApplyMove(Level, State, Bias(NegX));
+		TestEqual(TEXT("It falls again at the next move"), State.PartCells[0], FIntVector(0, 1, 0));
+
+		// 파란 부품도 붙잡는다.
+		Level.Parts[1].Start = FIntVector(0, 4, 2);
+		State = FPuzzleSolver::MakeInitialState(Level);
+		State.PartCells = {FIntVector(4, 0, 0), FIntVector(0, 4, 2)};
+		FPuzzleSolver::ApplyMove(Level, State, Bias(NegX));
+		FPuzzleSolver::ApplyMove(Level, State, Bias(NegY));
+		TestEqual(TEXT("The blue part sticks too"), State.PartCells[1], FIntVector(0, 1, 2));
+	}
+
+	{
+		// 젤리에 닿은 부품은 정해진 쪽으로 튕겨 끝까지 미끄러진 뒤 다시 떨어진다. 한 조작에 한 번만 튕긴다.
+		FPuzzleLevel Level;
+		Level.bSolidCore = true;
+		Level.Walls = {Unreachable};
+		Level.Jellies = {{{0, 1, 2}, PosY, 0}};
+		Level.Parts = {MakePart(EPuzzleGravity::Normal, {0, 1, 4}), MakePart(EPuzzleGravity::Biased, {4, 4, 0})};
+		Level.StartBias = PosX;
+		TArray<FPuzzleEvent> Events;
+		FPuzzleState State = FPuzzleSolver::MakeInitialState(Level, &Events);
+		TestEqual(TEXT("The part bounces to the edge and falls"), State.PartCells[0], FIntVector(0, 4, 0));
+		if (TestEqual(TEXT("It falls, bounces and falls"), Events.Num(), 3))
+		{
+			TestTrue(TEXT("It falls onto the jelly"), Events[0].Type == EPuzzleEventType::PartFell && Events[0].To == FIntVector(0, 1, 2));
+			TestTrue(TEXT("It bounces along the face"), Events[1].Type == EPuzzleEventType::PartBounced && Events[1].To == FIntVector(0, 4, 2));
+			TestTrue(TEXT("It falls again"), Events[2].Type == EPuzzleEventType::PartFell && Events[2].To == FIntVector(0, 4, 0));
+		}
+
+		// 튕길 쪽이 막혀 있으면 그대로 지나간다.
+		Level.Bumps = {{{0, 2, 2}, 0}};
+		State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("A blocked jelly lets the part pass"), State.PartCells[0], FIntVector(0, 1, 0));
+
+		// 미끄러지다 캐러멜에 닿으면 거기에 붙는다.
+		Level.Bumps.Reset();
+		Level.Caramels = {{{0, 3, 2}, 0}};
+		State = FPuzzleSolver::MakeInitialState(Level);
+		TestEqual(TEXT("Caramel catches the bouncing part"), State.PartCells[0], FIntVector(0, 3, 2));
+	}
+
+	{
+		// 젤리가 있는 단계는 젤리가 없으면 풀 수 없다. 젤리는 면 위의 칸에 하나씩만 있고, 다른 것과 겹치지 않으며, 면을 따라 튕긴다.
+		for (const FStage& Stage : AllStages())
+		{
+			FPuzzleSession Session(Stage.Level);
+			for (const TArray<FPuzzleMove>& Moves : Stage.Solution)
+			{
+				const int32 Phase = Session.GetState().CurrentPhase;
+				if (Stage.Level.Jellies.ContainsByPredicate([Phase](const FPuzzleJelly& Each) { return Each.Phase == Phase; }))
+				{
+					FPuzzleLevel Level = Stage.Level;
+					Level.Jellies.Reset();
+					TestFalse(FString::Printf(TEXT("%s phase %d needs its jelly"), Stage.Name, Phase + 1), FPuzzleSolver::FindSolution(Level, Session.GetState()).IsSet());
+				}
+				for (const FPuzzleMove& Move : Moves)
+				{
+					Session.TryMove(Move);
+				}
+			}
+			for (const FPuzzleJelly& Jelly : Stage.Level.Jellies)
+			{
+				int32 NumTouching = 0;
+				for (const EPuzzleDir Dir : AllPuzzleDirs)
+				{
+					NumTouching += Stage.Level.IsCore(Jelly.Cell + PuzzleDirToVector(Dir)) ? 1 : 0;
+				}
+				TestEqual(TEXT("The jelly sits on a face"), NumTouching, 1);
+				TestFalse(TEXT("It kicks along the face"), Stage.Level.IsCore(Jelly.Cell + PuzzleDirToVector(Jelly.Kick)) || Stage.Level.IsCore(Jelly.Cell - PuzzleDirToVector(Jelly.Kick)));
+				TestFalse(TEXT("No bump or caramel on jelly"), Stage.Level.HasCaramel(Jelly.Cell, Jelly.Phase) || Stage.Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Phase == Jelly.Phase && Bump.Cell == Jelly.Cell; }));
+			}
+		}
+	}
+
+	{
+		// 캐러멜이 있는 단계는 캐러멜이 없으면 풀 수 없다. 캐러멜은 면 위의 칸에만 있고, 다른 것과 겹치지 않는다.
+		for (const FStage& Stage : AllStages())
+		{
+			FPuzzleSession Session(Stage.Level);
+			for (const TArray<FPuzzleMove>& Moves : Stage.Solution)
+			{
+				const int32 Phase = Session.GetState().CurrentPhase;
+				if (Stage.Level.Caramels.ContainsByPredicate([Phase](const FPuzzleCaramel& Each) { return Each.Phase == Phase; }))
+				{
+					FPuzzleLevel Level = Stage.Level;
+					Level.Caramels.Reset();
+					TestFalse(FString::Printf(TEXT("%s phase %d needs its caramel"), Stage.Name, Phase + 1), FPuzzleSolver::FindSolution(Level, Session.GetState()).IsSet());
+				}
+				for (const FPuzzleMove& Move : Moves)
+				{
+					Session.TryMove(Move);
+				}
+			}
+			for (const FPuzzleCaramel& Caramel : Stage.Level.Caramels)
+			{
+				int32 NumTouching = 0;
+				for (const EPuzzleDir Dir : AllPuzzleDirs)
+				{
+					NumTouching += Stage.Level.IsCore(Caramel.Cell + PuzzleDirToVector(Dir)) ? 1 : 0;
+				}
+				TestEqual(TEXT("The caramel sits on a face"), NumTouching, 1);
+				TestFalse(TEXT("No bump on caramel"), Stage.Level.Bumps.ContainsByPredicate([&](const FPuzzleBump& Bump) { return Bump.Phase == Caramel.Phase && Bump.Cell == Caramel.Cell; }));
+			}
+		}
+	}
+
+	{
 		// 통로가 뚫린 단계는 통로가 없으면 풀 수 없다.
 		for (const FStage& Stage : AllStages())
 		{
@@ -1217,8 +1410,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleSoundsTest, "InvertedArchitect.Puzzle.So
 bool FPuzzleSoundsTest::RunTest(const FString&)
 {
 	// 효과음이 되풀이되게 저장되면 한 번 난 소리가 그치지 않고 겹쳐 쌓인다.
-	TArray<FString> Names = {TEXT("S_Bubble"), TEXT("S_Warp"), TEXT("S_Tunnel")};
-	for (const TCHAR* Theme : {TEXT("Workshop"), TEXT("Nature"), TEXT("Sea"), TEXT("Space")})
+	TArray<FString> Names = {TEXT("S_Bubble"), TEXT("S_Warp"), TEXT("S_Tunnel"), TEXT("S_Caramel"), TEXT("S_Jelly")};
+	for (const TCHAR* Theme : {TEXT("Workshop"), TEXT("Nature"), TEXT("Sea"), TEXT("Space"), TEXT("Candy")})
 	{
 		for (const TCHAR* Name : {TEXT("Turn"), TEXT("Bias"), TEXT("Land"), TEXT("Lock"), TEXT("Note")})
 		{

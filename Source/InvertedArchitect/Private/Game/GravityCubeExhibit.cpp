@@ -106,6 +106,8 @@ void AGravityCubeManager::TickExhibit(float DeltaSeconds)
 	UpdateBubbles(DeltaSeconds);
 	UpdateTunnel(DeltaSeconds);
 	UpdateWarps(DeltaSeconds);
+	UpdateCaramels(DeltaSeconds);
+	UpdateGrowth(DeltaSeconds);
 	UpdateSeaScene(DeltaSeconds);
 	HideLooseThings();
 	FadeExhibitColors(static_cast<float>(1.0 - GetExhibitAlpha()));
