@@ -90,9 +90,9 @@ save('S_Bird_Song', room(a, 0.6), 0.28);
 
 // 새장이 열릴 때: 올라가는 화음 위로 지저귐
 a = new Float64Array(R * 5);
-[65, 69, 72, 77, 81, 84, 89].forEach((m, i) => tone(a, i * 0.18, hz(m), 0.6, [[1, 1, 2.2], [2, 0.3, 4], [4.08, 0.15, 9]], 3));
-for (let k = 0; k < 10; k++) whistle(a, 1.6 + k * 0.2, 93 + [0, 3, 0, 3, 5, 3, 5, 8, 5, 8][k], 0.1, 0.45, { glide: [[0, 3], [1, -1]], attack: 0.008, breath: 0 });
-whistle(a, 3.8, 101, 0.5, 0.4, { glide: [[0, -5], [0.3, 0], [1, 0]], vibrato: 0.4, breath: 0, release: 0.2 });
+[65, 69, 72, 77, 81, 84, 89].forEach((m, i) => tone(a, i / 4, hz(m), 0.6, [[1, 1, 2.2], [2, 0.3, 4], [4.08, 0.15, 9]], 3));
+for (let k = 0; k < 10; k++) whistle(a, 2 + k / 4, 93 + [0, 3, 0, 3, 5, 3, 5, 8, 5, 8][k], 0.1, 0.45, { glide: [[0, 3], [1, -1]], attack: 0.008, breath: 0 });
+whistle(a, 5, 101, 0.5, 0.4, { glide: [[0, -5], [0.3, 0], [1, 0]], vibrato: 0.4, breath: 0, release: 0.2 });
 save('S_Bird_Chime', a, 0.4);
 
 metronome('S_Bird_Metronome', 4);

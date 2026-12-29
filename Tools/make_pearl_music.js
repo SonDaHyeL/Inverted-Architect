@@ -46,9 +46,9 @@ song(a, [
 save('S_Pearl_Song', room(sink(a, 2400), 0.55), 0.22);
 // 조개가 열릴 때: 하프를 훑어 올리고 진주가 울린다
 a = new Float64Array(R * 6);
-[38, 45, 50, 54, 57, 62, 66, 68, 69, 74, 78, 80, 81, 86].forEach((m, i) => tone(a, i * 0.075 / beat, hz(m), 0.6 - i * 0.02, harp, 3.4, 0.005));
-for (const m of [50, 57, 62, 66, 69, 73]) breath(a, 0.9 / beat, m, 4.6, 0.18, { overtones: 5, dull: 1.8, attack: 0.8, release: 2.4 });
-for (const [t, m] of [[1.2, 86], [1.65, 90], [2.1, 93], [2.8, 98]]) tone(a, t / beat, hz(m), 0.24, celesta, 2.8, 0.005);
+[38, 45, 50, 54, 57, 62, 66, 68, 69, 74, 78, 80, 81, 86].forEach((m, i) => tone(a, i / 8, hz(m), 0.6 - i * 0.02, harp, 3.4, 0.005));
+for (const m of [50, 57, 62, 66, 69, 73]) breath(a, 1, m, 4.6, 0.18, { overtones: 5, dull: 1.8, attack: 0.8, release: 2.4 });
+for (const [t, m] of [[2, 86], [2.5, 90], [3, 93], [4, 98]]) tone(a, t, hz(m), 0.24, celesta, 2.8, 0.005);
 save('S_Pearl_Chime', a, 0.42);
 
 metronome('S_Pearl_Metronome', 4);

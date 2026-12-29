@@ -90,11 +90,11 @@ save('S_Train_Tune', room(a, 0.4), 0.24);
 
 // 출발할 때: 짧고 긴 기적 소리와 점점 빨라지는 증기
 a = new Float64Array(R * 5);
-for (const [from, seconds, gain] of [[0, 0.35, 0.8], [0.55, 1.7, 1]]) {
-	for (const m of [66, 69, 72, 75]) reed(a, from / beat, m, seconds, 0.3 * gain, { overtones: 4, dull: 1.8, attack: 0.05, release: 0.2, slide: -1.5, vibrato: 0.08, breath: 0.9 });
-	steam(a, from, seconds, 0.5 * gain, 0.8, 0.03);
+for (const [from, seconds, gain] of [[0, 0.75 * beat, 0.8], [1, 3 * beat, 1]]) {
+	for (const m of [66, 69, 72, 75]) reed(a, from, m, seconds, 0.3 * gain, { overtones: 4, dull: 1.8, attack: 0.05, release: 0.2, slide: -1.5, vibrato: 0.08, breath: 0.9 });
+	steam(a, from * beat, seconds, 0.5 * gain, 0.8, 0.03);
 }
-for (let k = 0, t = 1.9, gap = 0.5; t < 4.6; k++, t += gap, gap = Math.max(gap * 0.88, beat / 2)) steam(a, t, 0.3, 0.9, 0.5);
+for (const t of [4, 5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5]) steam(a, t * beat, t < 6 ? 0.3 : 0.2, 0.9, 0.5);
 save('S_Train_Chime', a, 0.4);
 
 metronome('S_Train_Metronome', 4);

@@ -1,6 +1,7 @@
 #include "Game/NatureCaseComponent.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -21,15 +22,9 @@ USceneComponent* UNatureCaseComponent::AddPivot(const FVector& Location, const F
 {
 	if (!Stage)
 	{
-		Stage = NewObject<USceneComponent>(GetOwner());
-		Stage->SetupAttachment(this);
-		Stage->SetRelativeRotation(GetStanding());
-		Stage->RegisterComponent();
+		Stage = PuzzleVisuals::AddPivot(this, FTransform(GetStanding()));
 	}
-	USceneComponent* Pivot = NewObject<USceneComponent>(GetOwner());
-	Pivot->SetupAttachment(Parent ? Parent : Stage.Get());
-	Pivot->SetRelativeLocationAndRotation(Location, Rotation);
-	Pivot->RegisterComponent();
+	USceneComponent* Pivot = PuzzleVisuals::AddPivot(Parent ? Parent : Stage.Get(), FTransform(Rotation, Location));
 	return Pivot;
 }
 

@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "Game/ReefClumps.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -111,15 +112,8 @@ void UShipwreckCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double
 	AddPart(5, TEXT("SM_Wreck_LockShackle"), Lock, FLinearColor(0.266f, 0.275f, 0.305f), {0.9f, 0.3f, 0.03f});
 	AddPart(5, TEXT("SM_Wreck_LockBody"), Lock, FLinearColor(0.533f, 0.279f, 0.028f), GoldFinish);
 	AddPart(5, TEXT("SM_Wreck_LockKeyhole"), Lock, BrassColor * 0.04f, DarkFinish);
-	Gleam = NewObject<UPointLightComponent>(GetOwner());
-	Gleam->SetupAttachment(Lid->GetAttachParent());
-	Gleam->SetRelativeLocation(Hinge + FVector(9, -3, 9));
-	Gleam->SetLightColor(FLinearColor(1.f, 0.72f, 0.3f));
-	Gleam->SetAttenuationRadius(70.f);
-	Gleam->SetCastShadows(false);
+	Gleam = PuzzleVisuals::AddLight(Lid->GetAttachParent(), Hinge + FVector(9, -3, 9), FLinearColor(1.f, 0.72f, 0.3f), 70.f);
 	Gleam->SetSpecularScale(0.2f);
-	Gleam->SetIntensity(0);
-	Gleam->RegisterComponent();
 }
 
 void UShipwreckCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)

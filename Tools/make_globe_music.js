@@ -75,8 +75,8 @@ save('S_Globe_Moon', room(a, 0.65), 0.2);
 
 // 별하늘이 펼쳐질 때: 위로 흩어지는 별소리와 넓은 화음
 a = new Float64Array(R * 7);
-[62, 66, 69, 74, 78, 81, 86, 90, 93, 98].forEach((m, i) => tone(a, i * 0.09 / beat, hz(m), 0.5 - i * 0.025, glass, 4, 0.002));
-for (const [m, g] of [[38, 1], [50, 0.6], [57, 0.5], [62, 0.45], [66, 0.4], [69, 0.35]]) voice(a, 0.5 / beat, m, 5.6, 0.35 * g, { overtones: 6, dull: 1.7, attack: 0.9, release: 3 });
+[62, 66, 69, 74, 78, 81, 86, 90, 93, 98].forEach((m, i) => tone(a, i / 8, hz(m), 0.5 - i * 0.025, glass, 4, 0.002));
+for (const [m, g] of [[38, 1], [50, 0.6], [57, 0.5], [62, 0.45], [66, 0.4], [69, 0.35]]) voice(a, 1, m, 5.6, 0.35 * g, { overtones: 6, dull: 1.7, attack: 0.9, release: 3 });
 save('S_Globe_Chime', a, 0.42);
 
 metronome('S_Globe_Metronome', 4);

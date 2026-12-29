@@ -7,11 +7,13 @@
 #include "GravityCubeManager.generated.h"
 
 class UBubbleComponent;
+class UTunnelComponent;
+class UWarpComponent;
 class USeaSceneComponent;
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
 struct FPuzzleCube;
-struct FSeaBody;
+struct FCubeBody;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USoundBase;
@@ -66,6 +68,24 @@ struct FPuzzleTrail
 };
 
 /** 조작을 받아 퍼즐 상태를 바꾸고, 그 결과를 회전과 낙하로 보여준다. */
+/** 한 테마의 효과음. 에셋 이름은 S_<테마>_<이름>이다. */
+USTRUCT()
+struct FThemeSounds
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> Turn;
+	UPROPERTY()
+	TObjectPtr<USoundBase> Bias;
+	UPROPERTY()
+	TObjectPtr<USoundBase> Land;
+	UPROPERTY()
+	TObjectPtr<USoundBase> Lock;
+	UPROPERTY()
+	TObjectPtr<USoundBase> Note;
+};
+
 UCLASS()
 class INVERTEDARCHITECT_API AGravityCubeManager : public AActor
 {
@@ -77,6 +97,17 @@ public:
 	/** 보여줄 큐브를 정한다. GetPuzzleCubes의 번호이고, 스폰을 끝내기 전에만 부른다. */
 	void SetCubeIndex(int32 Index) { CubeIndex = Index; }
 	int32 GetCubeIndex() const { return CubeIndex; }
+
+	/** 진열장에 놓는 모형으로 만든다. 조작할 수 없고 소리와 빛을 내지 않는다. 스폰을 끝내기 전에만 부른다. Yaw는 풀지 않은 큐브가 놓인 방향이고, 완성품은 FrontDirection을 본다. */
+	void SetExhibit(double Yaw, const FVector& FrontDirection);
+	/** 모형을 완성품으로 바꾼다. bAssemble이면 외장이 날아와 붙는 모습을 보여준다. */
+	void FinishExhibit(bool bAssemble);
+	/** 모형이 보이는 동안에만 움직인다. */
+	void SetExhibitActive(bool bActive);
+	/** 풀지 않은 모습과 완성품이 들어가는 상자. 액터가 원점이다. */
+	FBox GetExhibitBox(bool bFinished) const;
+	/** 완성품으로 바뀐 정도. */
+	double GetExhibitAlpha() const { return FMath::SmoothStep(0.0, 1.0, static_cast<double>(Stand)); }
 
 	/** 연출 중에 들어온 요청은 마지막 하나만 기억했다가 이어서 실행한다. */
 	void RequestTurn(EPuzzleTurn Turn, bool bTurnBias, double CameraYawDegrees);
@@ -124,7 +155,7 @@ public:
 	/** 음악이 비어 있는 동안 메트로놈을 들려줄지. */
 	void SetTicking(bool bTicking) const;
 	/** 바꾼 소리 크기를 들려준다. */
-	void PlayVolumeSample() const { PlayEffect(LockSound); }
+	void PlayVolumeSample() const { PlayEffect(GetSounds().Lock); }
 
 	FText GetNotice() const;
 	void ShowNotice(const FText& Text);
@@ -159,6 +190,15 @@ private:
 		double CameraYawDegrees = 0;
 	};
 
+	void TickExhibit(float DeltaSeconds);
+	/** 유리 상자가 없는 모형에서, 몸통이 선반에 바로 놓이도록 그 아래에 있던 것과 물을 숨긴다. */
+	void HideLooseThings();
+	/** 풀지 않은 모형은 계속 움직이므로, 보이지 않는 외장과 장식은 떼어 두어 함께 옮기지 않는다. 완성될 때 다시 붙인다. */
+	void ParkHiddenThings();
+	void UnparkHiddenThings();
+	TArray<TWeakObjectPtr<USceneComponent>> Parked;
+	/** 풀지 않은 모형의 색을 빼서 잿빛으로 만든다. Amount가 0이면 제 색으로 돌아온다. */
+	void FadeExhibitColors(float Amount);
 	void Request(const FRequest& NewRequest);
 	void Execute(const FRequest& NewRequest);
 	void ExecuteTurn(const FRequest& NewRequest);
@@ -198,7 +238,8 @@ private:
 	/** 맞물린 직후 1에서 0으로 줄어든다. */
 	float GetFlash(int32 PartIndex) const;
 	void PlayEffect(USoundBase* Sound, float Loudness = 1.f, float Pitch = 1.f) const;
-	void PlayNote(int32 Step) const;
+	/** 지금 울리는 화음에서 LastNote 위의 다음 음을 낸다. 부를 때마다 한 음씩 올라간다. */
+	void PlayNote(float Loudness = 0.6f);
 
 	/** 구멍 입구에서 시점까지 다른 부품이나 돌기가 가로막는지. 제 짝은 막는 것으로 치지 않는다. */
 	bool IsSlotCovered(int32 PartIndex, const FVector& OpeningCell, const FVector& ViewLocation) const;
@@ -224,16 +265,22 @@ private:
 	void UpdateColors();
 	/** 부품이 지금 띠는 중력의 색. */
 	FLinearColor GetPartColor(int32 PartIndex) const;
+	/** 짝이 되는 부품이 먼저 끼워져야 해서 아직 끼울 수 없는지. */
+	bool IsWaiting(int32 PartIndex) const;
 	void AddTrail(int32 PartIndex);
 	void UpdateTrails(float DeltaSeconds);
 	/** 화면에 보이는 자세와 부품에 맞춰 물을 흘린다. */
 	void UpdateWater(float DeltaSeconds);
 	void UpdateBubbles(float DeltaSeconds);
+	void UpdateTunnel(float DeltaSeconds);
+	void UpdateWarps(float DeltaSeconds);
 	void UpdateSeaScene(float DeltaSeconds);
 	/** 몸통과 돌기의 재질. 큐브의 묶음에 맞춘다. */
 	UMaterialInterface* GetCoreMaterial() const;
 	/** 바다 묶음의 큐브가 아니면 null. */
-	const FSeaBody* GetSeaBody() const;
+	const FCubeBody* GetBody() const;
+	/** 몸통의 장식을 붙인다. Faces는 부품 Id별로 구멍이 난 면이다. */
+	void AddTrims(const TMap<FName, EPuzzleDir>& Faces);
 	/** 구멍이나 겉면의 칸에서 바깥을 보는 방향. */
 	FVector GetSurfaceOut(const FIntVector& Cell) const;
 	/** 해치는 한 수마다 뒤집힌다. */
@@ -241,11 +288,30 @@ private:
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Location, const FVector& SizeCm, const FLinearColor& Color, const FPuzzleFinish& Finish);
 	void AddFrame(USceneComponent* Parent, const FVector& Center, const FVector& HalfSize, float Thickness, const FLinearColor& Color, const FPuzzleFinish& Finish, TArray<TObjectPtr<UStaticMeshComponent>>* OutEdges = nullptr);
-	static void SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color);
 
 	const FPuzzleCube& GetCube() const;
+	const FThemeSounds& GetSounds() const;
 
 	int32 CubeIndex = 0;
+
+	bool bExhibit = false;
+	bool bExhibitFinished = false;
+	double ExhibitYaw = 0;
+	FVector ExhibitFront = FVector::ForwardVector;
+	FBox FinishedBox = FBox(ForceInit);
+	/** 모형이 자리를 잡을 때까지 남은 시간. 지나면 완성품의 움직이는 부분만 진행한다. */
+	float Settling = 0;
+
+	/** 잿빛으로 바꾼 재질의 값. 다른 곳에서 색을 다시 칠하면 Shown과 달라진다. */
+	struct FFadedColor
+	{
+		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+		FName Parameter;
+		FLinearColor Original;
+		FLinearColor Shown;
+	};
+	TArray<FFadedColor> FadedColors;
+
 	FPuzzleSession Session{FPuzzleLevel()};	// BeginPlay에서 고른 큐브의 레벨로 바꾼다.
 	TOptional<FRequest> Pending;
 
@@ -294,6 +360,11 @@ private:
 	bool bShownHatchesTurned = false;
 	/** 물이 닿기를 기다리는 씨앗. 없으면 INDEX_NONE. */
 	int32 GrowingSeed = INDEX_NONE;
+	/** 웜홀을 지나는 중인 부품과 나올 칸. 없으면 INDEX_NONE. */
+	int32 WarpingPart = INDEX_NONE;
+	FVector WarpExit = FVector::ZeroVector;
+	/** 들어가며 줄었다가 나오며 다시 커지는 크기. */
+	double WarpSize = 1;
 	int32 ShownPhase = 0;
 	float PhaseTime = 0;
 	/** 완성품이 좌우로 천천히 도는 각도. */
@@ -312,6 +383,12 @@ private:
 
 	/** 완성 연출이 시작되는 시각. 음악의 다음 박자에 맞춘다. */
 	float ClearStart = 0;
+	/** 음악이 센 박자로, 완성 연출이 시작된 때. 연출은 게임 시간이 아니라 이 박자를 따라간다. */
+	double ClearBeat = 0;
+	/** 여섯 음 뒤에 더 이어지는 걸음 수. 탁자에 닿는 순간이 마디의 첫 박에 오게 한다. */
+	float ClearGap = 0;
+	/** 마지막으로 낸 음. 미디 번호이다. */
+	int32 LastNote = 0;
 
 	/** 새로 꺼낸 큐브가 커지며 나타나는 정도. */
 	float Entrance = 0;
@@ -320,6 +397,8 @@ private:
 	float BiasShown = 0;
 	/** 부품마다 편향 부품으로 보이는 정도. 중력이 바뀌면 천천히 따라간다. */
 	TArray<float> BiasedShown;
+	/** 부품마다 기다리는 색으로 보이는 정도. 0이면 제 중력의 색이다. */
+	TArray<float> WaitingShown;
 
 	/** 바닥 표시와 편향 표시가 맞춘 상자의 절반 크기. 각각 월드와 BiasRoot 기준이다. */
 	FVector FloorHalf = FVector::ZeroVector;
@@ -390,8 +469,17 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> CoreMeshes;
+	/** 몸통에 붙은 장식. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> TrimMeshes;
+	/** 면마다 켜지는 장식. TrimMeshes의 순번과 그 면에 끼우는 부품의 순번이다. */
+	TArray<TPair<int32, int32>> TrimLights;
 	/** CoreMeshes와 같은 순서. */
 	TArray<FLinearColor> CoreColors;
+	TArray<FIntVector> CoreCells;
+
+	/** 외장의 속이 보여서 큐브를 숨겼는지. */
+	bool bHollow = false;
 
 	/** 돌로 된 몸통에 이끼가 번진 정도. */
 	float Moss = 0;
@@ -403,6 +491,14 @@ private:
 	/** 공기방울 구멍이 없는 큐브에서는 비어 있다. */
 	UPROPERTY()
 	TObjectPtr<UBubbleComponent> Bubbles;
+
+	/** 통로가 있는 큐브에만 있다. */
+	UPROPERTY()
+	TObjectPtr<UTunnelComponent> Tunnel;
+
+	/** 웜홀이 있는 큐브에만 있다. */
+	UPROPERTY()
+	TObjectPtr<UWarpComponent> Warps;
 
 	/** 바다 묶음의 큐브에만 있다. */
 	UPROPERTY()
@@ -501,12 +597,12 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> StoneMaterial;
 
-	/** 바다 묶음의 몸통에 쓰는 모델과 재질. */
+	/** CubeBody의 몸통에 쓰는 모델과 재질. */
 	UPROPERTY()
-	TMap<FName, TObjectPtr<UStaticMesh>> SeaMeshes;
+	TMap<FName, TObjectPtr<UStaticMesh>> BodyMeshes;
 
 	UPROPERTY()
-	TMap<FName, TObjectPtr<UMaterialInterface>> SeaMaterials;
+	TMap<FName, TObjectPtr<UMaterialInterface>> BodyMaterials;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> UrchinMesh;
@@ -520,21 +616,16 @@ private:
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> HatchLampsMesh;
 
+	/** 테마마다 한 벌씩 있는 효과음. EPuzzleTheme 순서이다. */
 	UPROPERTY()
-	TObjectPtr<USoundBase> TurnSound;
-
-	UPROPERTY()
-	TObjectPtr<USoundBase> BiasSound;
-
-	UPROPERTY()
-	TObjectPtr<USoundBase> LandSound;
-
-	UPROPERTY()
-	TObjectPtr<USoundBase> LockSound;
-
-	UPROPERTY()
-	TObjectPtr<USoundBase> NoteSound;
+	TArray<FThemeSounds> ThemeSounds;
 
 	UPROPERTY()
 	TObjectPtr<USoundBase> BubbleSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> WarpSound;
+
+	UPROPERTY()
+	TObjectPtr<USoundBase> TunnelSound;
 };

@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "GameFramework/SpringArmComponent.h"
 
 namespace
@@ -38,10 +39,7 @@ APuzzleCameraPawn::APuzzleCameraPawn()
 
 	// 회전할 때 밝기가 출렁이지 않게 노출을 고정한다.
 	FPostProcessSettings& Settings = Camera->PostProcessSettings;
-	Settings.bOverride_AutoExposureMinBrightness = true;
-	Settings.bOverride_AutoExposureMaxBrightness = true;
-	Settings.AutoExposureMinBrightness = 1.f;
-	Settings.AutoExposureMaxBrightness = 1.f;
+	PuzzleVisuals::LockExposure(Settings);
 
 	// 큐브에만 초점을 맞추고 주변은 흐리고 어둡게 둔다.
 	Settings.bOverride_DepthOfFieldFstop = true;

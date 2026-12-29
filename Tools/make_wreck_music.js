@@ -46,9 +46,9 @@ song(a, [
 save('S_Wreck_Song', room(sink(a, 2400), 0.5), 0.22);
 // 상자가 열릴 때: 종이 울리고 금화가 반짝인다
 a = new Float64Array(R * 6);
-for (const [t, m, g] of [[0, 62, 0.8], [0.5, 69, 0.7], [1, 74, 0.8]]) tone(a, t / beat, hz(m), g, bell, 4, 0.004);
-[74, 78, 81, 86, 90, 93, 98].forEach((m, i) => tone(a, (1.2 + i * 0.09) / beat, hz(m), 0.3 - i * 0.02, bell, 2.4, 0.003));
-for (const m of [50, 57, 62, 66, 69]) breath(a, 1 / beat, m, 4.2, 0.2, { overtones: 6, dull: 1.7, attack: 0.5, release: 2.2 });
+for (const [t, m, g] of [[0, 62, 0.8], [1, 69, 0.7], [2, 74, 0.8]]) tone(a, t, hz(m), g, bell, 4, 0.004);
+[74, 78, 81, 86, 90, 93, 98].forEach((m, i) => tone(a, 3 + i / 6, hz(m), 0.3 - i * 0.02, bell, 2.4, 0.003));
+for (const m of [50, 57, 62, 66, 69]) breath(a, 1, m, 4.2, 0.2, { overtones: 6, dull: 1.7, attack: 0.5, release: 2.2 });
 save('S_Wreck_Chime', a, 0.42);
 
 metronome('S_Wreck_Metronome', 4);

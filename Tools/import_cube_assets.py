@@ -22,7 +22,7 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
     mesh = U.load_asset('/Game/Meshes/' + name)
     box = mesh.get_bounding_box()
     U.log('mesh %s %s %s' % (name, box.min, box.max))
-    if name.startswith(('SM_Whale_Mother', 'SM_Whale_Sea')):
+    if name.startswith(('SM_Whale_Mother', 'SM_Whale_Sea', 'SM_Seasons_LandGround', 'SM_Seasons_LandStream')):
         # 정점을 굽이치게 하거나 방보다 커서 나나이트를 쓰지 않는다.
         nanite = mesh.get_editor_property('nanite_settings')
         nanite.set_editor_property('enabled', False)
@@ -31,9 +31,11 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
 
 for name in import_all('Audio/*.wav', '/Game/Audio'):
     wave = U.load_asset('/Game/Audio/' + name)
-    if not name.endswith(('_Chime', '_Bubble')):
+    # 음악의 겹만 되풀이한다. 효과음까지 되풀이하면 한 번 난 소리가 그치지 않는다.
+    once = name.endswith(('_Chime', '_Bubble', '_Turn', '_Bias', '_Land', '_Lock', '_Note', '_Warp', '_Tunnel'))
+    wave.set_editor_property('looping', not once)
+    if not once:
         # 아직 안 들리는 겹도 같은 자리에서 계속 돌아야 박자가 맞는다.
-        wave.set_editor_property('looping', True)
         wave.set_editor_property('virtualization_mode', U.VirtualizationMode.PLAY_WHEN_SILENT)
         wave.set_editor_property('loading_behavior', U.SoundWaveLoadingBehavior.FORCE_INLINE)
     U.EditorAssetLibrary.save_loaded_asset(wave)
@@ -344,7 +346,7 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Bubble'):
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_Bubble')
 
-# 바닷속 큐브의 몸통. M_Stone과 똑같이 쓰는 젖은 바위이고, Moss를 올리면 초록 해조가 번진다. Nacre가 1이면 해조 대신 무지갯빛 자개가 드러난다. 물결을 지난 햇빛이 월드 위쪽에서 어른거린다.
+# 바닷속 큐브의 몸통. M_Stone과 똑같이 쓰는 젖은 바위이고, Moss를 올리면 초록 해조가 번진다. Nacre가 1이면 해조 대신 무지갯빛 자개가 드러나고, Vein이 1이면 밝은 결이 흐르는 대리석이 된다. 물결을 지난 햇빛이 월드 위쪽에서 어른거린다.
 SEASTONE = NOISE + '''
 float3 L = abs(Position) * 0.02;
 float Edge = max(min(L.x, L.y), max(min(max(L.x, L.y), L.z), 0.0));
@@ -359,6 +361,11 @@ float Spread = Noise.At(P * 1.9 + 3.0) * 0.66 + Noise.At(P * 6.0) * 0.26 + Noise
 float Green = smoothstep(0.0, 0.05, Spread - lerp(0.7, 0.56, Moss)) * step(0.001, Moss);
 float3 Leaf = MossColor * (0.6 + 0.8 * Noise.At(P * 26.0));
 float Layer = Noise.At(P * 0.9 + 5.0) * 1.3 + 0.7 * dot(Normal, View);
+// 대리석은 갈라지는 대신 밝은 결이 흐른다.
+float3 Bent = P * 1.6 + 1.1 * Noise.At(P * 1.6 + 31.0);
+float Flow = smoothstep(0.93, 1.0, 1.0 - abs(2.0 * Noise.At(Bent) - 1.0)) * Noise.At(P * 1.4 + 17.0);
+float3 Marble = Color * (0.7 + 0.75 * Noise.At(P * 1.5 + 13.0)) + float3(0.12, 0.3, 0.27) * Flow;
+Rock = lerp(Rock, Marble, Vein);
 Leaf = lerp(Leaf, MossColor * (0.82 + 0.26 * cos(6.283 * (Layer + float3(0.0, 0.33, 0.67)))), Nacre);
 Green = lerp(Green, 0.75 * smoothstep(0.0, 0.16, Spread - lerp(0.7, 0.56, Moss)) * step(0.001, Moss), Nacre);
 float3 W = World * 0.055;
@@ -372,6 +379,7 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_SeaStone'):
     m, shape = make_coded('M_SeaStone', SEASTONE, U.CustomMaterialOutputType.CMOT_FLOAT4, dict(
         Position=('LocalPosition', {}), World=('WorldPosition', {}), Normal=('PixelNormalWS', {}), View=('CameraVectorWS', {}), Time=('Time', {}),
         Nacre=('ScalarParameter', dict(parameter_name='Nacre', default_value=0)),
+        Vein=('ScalarParameter', dict(parameter_name='Vein', default_value=0)),
         Offset=('VectorParameter', dict(parameter_name='Offset', default_value=U.LinearColor(0, 0, 0, 0))),
         Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(.1, .14, .16, 1))),
         MossColor=('VectorParameter', dict(parameter_name='MossColor', default_value=U.LinearColor(.1, .2, .035, 1))),
@@ -431,6 +439,83 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Nacre'):
     lib.recompile_material(m)
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_Nacre')
+
+# 점점이 박힌 둥근 별. Sky.Star(자리, 별이 나오는 비율, 반지름)은 한 변이 1인 칸마다 많아야 하나를 찍는다.
+STARS = '''
+struct FSky
+{
+    float3 Hash(float3 C) { C = frac(C * float3(0.1031, 0.1030, 0.0973)); C += dot(C, C.yxz + 33.33); return frac((C.xxy + C.yxx) * C.zyx); }
+    float Star(float3 P, float Share, float Size, float Time)
+    {
+        float3 C = floor(P), H = Hash(C), J = Hash(C + 57.0);
+        float R = Size * (0.45 + 0.55 * J.z);
+        float D = length(frac(P) - lerp(float3(R, R, R), 1.0 - float3(R, R, R), H));
+        return step(J.x, Share) * (smoothstep(R, 0.0, D) + smoothstep(R * 0.45, R * 0.3, D)) * (0.75 + 0.25 * sin(Time * (0.8 + J.y) + J.y * 40.0));
+    }
+} Sky;
+'''
+
+# 웜홀 큐브의 몸통. M_Metal처럼 쓰는 검은 돌이고, 속에 성운과 별이 비친다.
+COSMOS = NOISE + STARS + '''
+#define FBM(P) (Noise.At(P) * 0.5 + Noise.At((P) * 2.1) * 0.27 + Noise.At((P) * 4.3) * 0.15 + Noise.At((P) * 8.7) * 0.08)
+float3 P = (Position + 50.0 + Offset * 100.0) * 0.01 + 7.0;
+float A = FBM(P * 1.3), B = FBM(P * 1.9 + 21.0);
+float3 Cloud = lerp(float3(0.05, 0.02, 0.2), float3(0.34, 0.05, 0.3), smoothstep(0.42, 0.64, B)) * smoothstep(0.44, 0.7, A);
+float Star = Sky.Star(P * 3.1, 0.55, 0.17, Time) + 0.6 * Sky.Star(P * 6.3 + 40.0, 0.4, 0.17, Time);
+return Color * (0.7 + 0.6 * A) * 0.25 + Cloud * 0.32 + Star * float3(0.6, 0.62, 0.8);
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Cosmos'):
+    m, shape = make_coded('M_Cosmos', COSMOS, U.CustomMaterialOutputType.CMOT_FLOAT3, dict(
+        Position=('LocalPosition', {}), Time=('Time', {}),
+        Offset=('VectorParameter', dict(parameter_name='Offset', default_value=U.LinearColor(0, 0, 0, 0))),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(.05, .04, .16, 1)))))
+    P = U.MaterialProperty
+    lib.connect_material_property(shape, '', P.MP_BASE_COLOR)
+    lib.connect_material_property(shape, '', P.MP_EMISSIVE_COLOR)
+    for name, value, prop in (('Metallic', .2, P.MP_METALLIC), ('Roughness', .25, P.MP_ROUGHNESS)):
+        n = lib.create_material_expression(m, U.MaterialExpressionScalarParameter, -400, 400)
+        n.set_editor_property('parameter_name', name)
+        n.set_editor_property('default_value', value)
+        lib.connect_material_property(n, '', prop)
+    m.set_editor_property('used_with_nanite', True)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Cosmos')
+
+# 웜홀 큐브의 마지막에 방을 채우는 다른 은하. 안쪽을 보는 공(SM_Whale_SeaDome)에 쓰고 스스로 빛난다. 모델의 뒤쪽(-X)이 화면의 가운데이고, 나선 은하는 왼쪽에 뜬다.
+GALAXY = NOISE + STARS + '''
+#define FBM(P) (Noise.At(P) * 0.5 + Noise.At((P) * 2.1) * 0.27 + Noise.At((P) * 4.3) * 0.15 + Noise.At((P) * 8.7) * 0.08)
+float3 D = normalize(Position);
+float3 Q = float3(dot(D, float3(0.72, 0.51, -0.47)), dot(D, float3(-0.64, 0.75, -0.17)), dot(D, float3(0.27, 0.42, 0.87))) * 2.4 + float3(31.3, 17.7, 23.1);
+float Bend = FBM(Q * 0.8 + 11.0);
+float Cloud = FBM(Q + Bend * 1.8), Fine = FBM(Q * 2.6 + Bend * 2.5 + 5.0);
+float3 C = lerp(float3(0.006, 0.005, 0.03), float3(0.025, 0.012, 0.085), smoothstep(-0.8, 0.8, D.z));
+C += lerp(float3(0.16, 0.03, 0.3), float3(0.5, 0.09, 0.26), smoothstep(0.42, 0.62, Bend)) * pow(smoothstep(0.42, 0.74, Cloud), 1.4) * (0.35 + 1.1 * Fine);
+C += float3(0.02, 0.17, 0.26) * pow(smoothstep(0.44, 0.74, FBM(Q * 1.2 + 60.0)), 1.5) * (0.4 + Fine);
+C *= 1.0 - 0.6 * smoothstep(0.52, 0.68, FBM(Q * 1.7 + 90.0));
+C += float3(0.9, 0.92, 1.0) * (1.6 * Sky.Star(D * 17.0 + 100.0, 0.35, 0.13, Time) + 0.9 * Sky.Star(D * 37.0 + 200.0, 0.4, 0.14, Time) + 0.5 * Sky.Star(D * 70.0 + 300.0, 0.4, 0.16, Time));
+float3 G = normalize(float3(-1.0, 0.62, 0.1));
+float3 S = normalize(cross(G, float3(0.0, 0.0, 1.0))), T = cross(S, G);
+float2 E = float2(dot(D, S), dot(D, T)) / max(dot(D, G), 0.02);
+E = float2(E.x * 0.88 + E.y * 0.47, E.y * 0.88 - E.x * 0.47) / float2(0.4, 0.21);
+float R = length(E) + 0.0001, A = atan2(E.y, E.x);
+float Arm = pow(0.5 + 0.5 * cos(2.0 * A + 5.2 * log(R + 0.08) - Time * 0.12), 1.6);
+float Dust = 0.55 + 0.9 * Noise.At(float3(E * 7.0, 2.0));
+float3 Tint = lerp(float3(1.0, 0.5, 0.62), float3(0.34, 0.34, 1.0), smoothstep(0.15, 0.85, R));
+float Front = step(0.0, dot(D, G));
+C += Front * Tint * Arm * Dust * exp(-R * R * 2.6) * smoothstep(0.02, 0.2, R) * 0.7;
+C += Front * float3(1.0, 0.8, 0.62) * (1.0 * exp(-R * R * 42.0) + 0.16 * exp(-R * 4.6));
+return C * Color;
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Galaxy'):
+    m, shape = make_coded('M_Galaxy', GALAXY, U.CustomMaterialOutputType.CMOT_FLOAT3, dict(
+        Position=('LocalPosition', {}), Time=('Time', {}),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(1, 1, 1, 1)))))
+    m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT)
+    lib.connect_material_property(shape, '', U.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_Galaxy')
 
 # 고래 큐브의 마지막에 방을 채우는 바다. 안쪽을 보는 공(SM_Whale_SeaDome)에 쓰고 스스로 빛난다. 위는 물결이 어른거리는 수면이고 아래로 갈수록 깊다.
 SEA = NOISE + '''
@@ -528,3 +613,74 @@ if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Whale'):
     lib.recompile_material(m)
     U.EditorAssetLibrary.save_loaded_asset(m)
     U.log('made M_Whale')
+
+# 사계절 큐브의 마지막에 방을 채우는 하늘과 땅. 화면의 왼쪽부터 봄, 여름, 가을, 겨울이 26도마다 이어지고 카메라 뒤에서 겨울과 봄이 만난다. 모델의 뒤쪽(-X)이 화면의 가운데이다.
+SEASON_SKY = NOISE + '''
+#define FBM(P) (Noise.At(P) * 0.5 + Noise.At((P) * 2.1) * 0.27 + Noise.At((P) * 4.3) * 0.15 + Noise.At((P) * 8.7) * 0.08)
+float3 D = normalize(Position);
+float H = D.z;
+float A = degrees(atan2(-D.y, -D.x)) + (FBM(D * 2.2 + 5.0) - 0.5) * 14.0;
+float Summer = smoothstep(-33.0, -19.0, A), Autumn = smoothstep(-8.0, 8.0, A), Winter = smoothstep(19.0, 33.0, A);
+float3 Low = lerp(lerp(lerp(float3(0.92, 0.5, 0.58), float3(0.6, 0.84, 0.86), Summer), float3(0.98, 0.52, 0.16), Autumn), float3(0.36, 0.5, 0.78), Winter);
+float3 High = lerp(lerp(lerp(float3(0.42, 0.5, 0.86), float3(0.07, 0.32, 0.78), Summer), float3(0.55, 0.24, 0.16), Autumn), float3(0.015, 0.035, 0.14), Winter);
+float3 C = lerp(Low, High, pow(saturate(H * 1.5 + 0.04), 0.7));
+float3 Q = float3(D.xy / (max(H, 0.0) + 0.32) * 2.1 + float2(Time * 0.006, Time * 0.01), 3.0);
+float Cloud = smoothstep(0.5, 0.68, FBM(Q)) * smoothstep(-0.02, 0.14, H) * (1.0 - 0.8 * Winter);
+C = lerp(C, lerp(float3(1.0, 0.94, 0.93), float3(1.0, 0.8, 0.6), Autumn), Cloud * 0.78);
+C += float3(1.0, 0.72, 0.36) * pow(saturate(dot(D, normalize(float3(-0.96, -0.12, 0.2)))), 26.0) * 0.55;
+float Star = smoothstep(0.8, 0.86, Noise.At(D * 95.0)) * smoothstep(0.15, 0.4, H);
+C += Star * Winter * 0.9;
+for (int I = 0; I < 2; ++I)
+{
+    float Foot = 0.27 + 0.17 * I + 0.075 * sin(A * 0.085 + Time * 0.16 + I * 2.0) + 0.05 * sin(A * 0.19 - Time * 0.11);
+    float V = H - Foot;
+    float Ray = 0.45 + 0.8 * Noise.At(float3(A * 0.42 + I * 9.0, Time * 0.22, 1.0)) * Noise.At(float3(A * 1.3, Time * 0.3, 7.0)) * 1.6;
+    C += lerp(float3(0.1, 0.95, 0.5), float3(0.5, 0.2, 0.9), saturate(V * 4.2)) * smoothstep(0.0, 0.035, V) * exp(-max(V, 0.0) * 8.0) * Ray * Winter * smoothstep(125.0, 95.0, A) * (0.85 - 0.3 * I);
+}
+return C * Color;
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_SeasonSky'):
+    m, shape = make_coded('M_SeasonSky', SEASON_SKY, U.CustomMaterialOutputType.CMOT_FLOAT3, dict(
+        Position=('LocalPosition', {}), Time=('Time', {}),
+        Color=('VectorParameter', dict(parameter_name='Color', default_value=U.LinearColor(1, 1, 1, 1)))))
+    m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT)
+    lib.connect_material_property(shape, '', U.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_SeasonSky')
+
+SEASON_LAND = NOISE + '''
+#define FBM(P) (Noise.At(P) * 0.5 + Noise.At((P) * 2.1) * 0.27 + Noise.At((P) * 4.3) * 0.15 + Noise.At((P) * 8.7) * 0.08)
+float3 P = Position + 700.0;
+float R = length(Position.xy);
+float2 Bent = Position.xy + (float2(FBM(P * 0.016), FBM(P * 0.016 + 31.0)) - 0.5) * (60.0 + R * 0.2);
+float A = degrees(atan2(-Bent.y, -Bent.x));
+float Summer = smoothstep(-29.0, -23.0, A), Autumn = smoothstep(-3.0, 3.0, A);
+float Winter = lerp(smoothstep(23.0, 28.0, A), 0.5, smoothstep(174.0, 180.0, abs(A)));
+float Broad = FBM(P * 0.021), Fine = FBM(P * 0.11 + 9.0);
+float3 Spring = lerp(float3(0.17, 0.36, 0.06), float3(0.33, 0.5, 0.11), Broad);
+Spring = lerp(Spring, float3(0.85, 0.42, 0.5), smoothstep(0.55, 0.63, Fine) * smoothstep(0.42, 0.62, FBM(P * 0.03 + 17.0)) * 0.85);
+float3 Green = lerp(float3(0.05, 0.22, 0.02), float3(0.16, 0.4, 0.04), Broad);
+float3 Fall = lerp(float3(0.36, 0.15, 0.025), float3(0.62, 0.32, 0.05), Broad);
+Fall = lerp(Fall, float3(0.55, 0.07, 0.015), smoothstep(0.54, 0.62, Fine) * 0.8);
+float3 Snow = lerp(float3(0.42, 0.55, 0.78), float3(0.72, 0.8, 0.9), Broad);
+float3 C = lerp(lerp(lerp(Spring, Green, Summer), Fall, Autumn), Snow, Winter);
+float3 Haze = lerp(lerp(lerp(float3(0.75, 0.46, 0.55), float3(0.3, 0.55, 0.5), Summer), float3(0.85, 0.45, 0.17), Autumn), float3(0.45, 0.58, 0.82), Winter);
+float Far = smoothstep(300.0, 640.0, R);
+return float4(lerp(C, Haze, Far * 0.6), 0.22 + 0.4 * Far);
+'''
+if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_SeasonLand'):
+    m, shape = make_coded('M_SeasonLand', SEASON_LAND, U.CustomMaterialOutputType.CMOT_FLOAT4, dict(Position=('LocalPosition', {})))
+    P = U.MaterialProperty
+    base = mask(m, shape, r=True, g=True, b=True)
+    lib.connect_material_property(base, '', P.MP_BASE_COLOR)
+    rough = lib.create_material_expression(m, U.MaterialExpressionConstant, -250, 300)
+    rough.set_editor_property('r', .85)
+    lib.connect_material_property(rough, '', P.MP_ROUGHNESS)
+    lit = lib.create_material_expression(m, U.MaterialExpressionMultiply, -100, 400)
+    lib.connect_material_expressions(base, '', lit, 'A')
+    lib.connect_material_expressions(mask(m, shape, a=True), '', lit, 'B')
+    lib.connect_material_property(lit, '', P.MP_EMISSIVE_COLOR)
+    lib.recompile_material(m)
+    U.EditorAssetLibrary.save_loaded_asset(m)
+    U.log('made M_SeasonLand')

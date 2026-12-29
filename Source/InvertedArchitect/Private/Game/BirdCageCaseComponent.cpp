@@ -1,5 +1,6 @@
 #include "Game/BirdCageCaseComponent.h"
 
+#include "Game/PuzzleVisuals.h"
 #include "Puzzle/PuzzleOrientation.h"
 
 namespace
@@ -48,10 +49,7 @@ void UBirdCageCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double 
 
 	for (const double Side : {1.0, -1.0})
 	{
-		USceneComponent* Hinge = NewObject<USceneComponent>(GetOwner());
-		Hinge->SetupAttachment(this);
-		Hinge->SetRelativeLocation(GetStanding().RotateVector(FVector(0, Side * CageRadius, 0)));
-		Hinge->RegisterComponent();
+		USceneComponent* Hinge = PuzzleVisuals::AddPivot(this, FTransform(GetStanding().RotateVector(FVector(0, Side * CageRadius, 0))));
 		Hinges.Add(Hinge);
 		AddPiece(5, Side > 0 ? TEXT("SM_Bird_CageDoorRight") : TEXT("SM_Bird_CageDoorLeft"), FTransform::Identity, FVector(0.7, 0.7 * Side, 0), BrassColor, BrassFinish, false, Hinge);
 	}

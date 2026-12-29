@@ -3,7 +3,7 @@
 const { Mesh, polar } = require('./mesh.js');
 Mesh.out = process.argv[2];
 require('fs').mkdirSync(Mesh.out, { recursive: true });
-const { makeRandom, curve, leaf, lay, lobes, blob, meadow, pebbles, box } = require('./nature.js');
+const { makeRandom, curve, leaf, lay, lobes, blob, moss, collar, box } = require('./nature.js');
 const rng = makeRandom(17), { between } = rng;
 const make = name => new Mesh('SM_Watermill_' + name);
 let m;
@@ -29,10 +29,10 @@ for (let i = 0; i < 10; i++) { const a = i * 36; m.bar(polar(30, a), polar(49, a
 m.save();
 
 // 모든 면의 바탕: 풀, 조약돌, 귀퉁이의 토끼풀
-meadow(make('Grass'), rng).save();
-pebbles(make('Pebbles'), rng).save();
-m = make('Clover');
-for (const sx of [1, -1]) for (const sy of [1, -1]) for (const [x, y] of [[25.5, 25.5], [21, 27], [27, 20.5]]) for (let i = 0; i < 3; i++) leaf(m, [sx * x, sy * y, 1], i * 120 + x * 31, 2.6, 2.7, t => 0.6 * Math.sin(t * 2.4), { n: 5, tip: -0.15 });
+moss(make('Grass'), rng).save();
+collar(make('Pebbles')).save();
+m = make('Clover');	// 이끼 위의 큼직한 토끼풀
+for (const [x, y, s] of [[24.4, 24.6, 1], [-25, -24.6, 0.85]]) for (let i = 0; i < 3; i++) { const [p, q] = polar(2 * s, i * 120 + x); blob(m, [x + p, y + q, 1.6], [1.8 * s, 1.8 * s, 0.4], 16); }
 m.save();
 
 // 1 제비. 머리가 +x이고 몸통이 날개의 경첩이다.
@@ -61,51 +61,68 @@ m = make('PinHub'); blob(m, [0, 0, 1.3], [1.1, 1.1, 0.6]); m.save();
 m = make('Paddle').bar([-0.6, 0], [15.6, 0], 1.5, 1.5, 0.3, 1.2); box(m, 11.6, 16.2, -2.4, 2.4, 0.3, 1.9); m.save();
 make('WheelRims').ring(10.8, 12.6, 0, 1.6, 72).ring(19.4, 20.8, 0.2, 1.6, 72).ring(24.6, 26, 0.2, 1.6, 72).save();
 
-// 외장. +x가 앞, z가 위이다. 가져올 때 Y가 뒤집힌다.
-const S = 5;
-// 벽 한 면의 나무 뼈대. 정원이 보이도록 가운데를 비운다.
+// 외장. +x가 앞, z가 위이고 큐브 중심이 원점이다. y는 가져올 때 뒤집혀 앞에서 볼 때 오른쪽이 +y이다.
+const { stone, cushion, clump, box: block, pipe, put } = require('./diorama.js');
+const S = 5, SIDES = [0, 90, 180, 270], GROUND = -34, WHEEL_Y = 54;
+const turned = (m, deg, fn) => { const from = m.v.length, c = Math.round(Math.cos(deg * Math.PI / 180)), s = Math.round(Math.sin(deg * Math.PI / 180)); fn(m); return m.map(from, ([x, y, z]) => [x * c - y * s, x * s + y * c, z]); };
+block(make('CaseGround'), [6, 13, -41], [60, 64, 5], 3.4, 4).scaled(S).save();
+m = block(make('CaseTurf'), [6, 13, -36], [58.6, 62.6, 2], 1.9, 4);
+for (const [x, y, r] of [[52, -38, 9], [56, -20, 6], [44, 26, 7], [-44, -44, 9], [-46, 66, 9], [10, -44, 8], [-20, -45, 6], [-48, 6, 7], [8, 70, 6]]) cushion(m, [x, y, -35], r, 3.4, rng, 6);
+m.scaled(S).save();
+// 문 앞의 디딤돌, 기둥을 받치는 돌, 웅덩이를 두른 돌
+m = make('CaseStones');
+for (const [x, y, r] of [[43, 0, 6], [48, -13, 5], [54, 6, 6], [60, -8, 4.6]]) blob(m, [x, y, -34], [r, r * 1.25, 1.6], 24);
+for (const [px, py] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) { const [x, y] = polar(5.2, i * 90 + row * 45); stone(m, [px * 36 + x, py * 36 + y, -31 + row * 6.2], [between(3.9, 4.6), between(3.7, 4.4), 3.3], i * 90 + row * 45 + between(-9, 9)); }
+for (let i = 0; i < 13; i++) { const [x, y] = polar(17.4, i * 360 / 13); stone(m, [44 + x, WHEEL_Y + y, -32], [between(3.6, 4.4), 4.5, between(4.4, 5.2)], i * 360 / 13 + between(-6, 6)); }
+for (const x of [-10, 10]) stone(m, [x, WHEEL_Y + 11, -30], [5, 4, 5], between(-8, 8));
+m.scaled(S).save();
+// 통나무 기둥과 들보
 m = make('CaseFrame');
-for (const s of [1, -1]) { box(m, s > 0 ? 29 : -33.5, s > 0 ? 33.5 : -29, -33, 33, 0.4, 4.4); box(m, -33, 33, s > 0 ? 29.4 : -33, s > 0 ? 33 : -29.4, 0.6, 4); for (const t of [1, -1]) m.bar([s * 30, t * 16], [s * 16, t * 30], 2.6, 2.6, 1.4, 3.6); }
+for (const x of [1, -1]) for (const y of [1, -1]) block(m, [x * 36, y * 36, 4], [3.3, 3.3, 37], 1);
+for (const d of SIDES) turned(m, d, m => { block(m, [36.6, 0, 39], [3, 41, 3], 1); for (const s of [1, -1]) pipe(m, [[36.4, s * 33.5, 20], [36.4, s * 29, 30], [36.4, s * 19, 37]], 2, 14, 5); });
 m.scaled(S).save();
-// 짚을 얹은 지붕. 용마루는 x를 따라간다. 짚단이 아래에서 위로 겹친다.
-m = make('CaseThatch');
-const EAVE = 45, RIDGE = 78, WIDE = 45, at = (t, lift) => [WIDE * (1 - t) - lift * 0.05, 38 + (RIDGE - 38) * t + lift];
-for (const s of [1, -1]) {
-	const from = m.v.length;
-	{ const [y0, z0] = at(0, 0), a = m.v.length; m.prism([[0, RIDGE], [y0, z0], [y0 - 5, z0], [0, RIDGE - 5]].reverse(), -EAVE + 1, EAVE - 1).map(a, ([p, q, r]) => [r, p, q]); }
-	for (let row = 0; row < 7; row++) for (let i = 0; i < 40; i++) {
-		const x = -EAVE + (i + between(0.1, 0.9)) * 2 * EAVE / 40, t0 = row / 7 - 0.035 + between(-0.02, 0.02), t1 = Math.min(t0 + 0.25, 1.01), [y0, z0] = at(t0, 1.7 + between(-0.3, 0.6)), [y1, z1] = at(t1, 0.7);
-		m.tube([[x, y0, z0, 1.35], [x + between(-0.6, 0.6), (y0 + y1) / 2, (z0 + z1) / 2 + 0.5, 1.45], [x, y1, z1, 0.8]], 6, [1, 0, 0]);
-	}
-	if (s < 0) m.map(from, ([x, y, z]) => [-x, -y, z]);
-}
-m.tube([[-EAVE - 1, 0, RIDGE + 1, 3], [0, 0, RIDGE + 1.6, 3.2], [EAVE + 1, 0, RIDGE + 1, 3]], 14, [0, 1, 0]);
-m.scaled(S).save();
-m = make('CaseRope'); for (let i = -4; i <= 4; i++) { const a = m.v.length; m.ring(3.1, 3.9, -0.7, 0.7, 24).map(a, ([x, y, z]) => [z + i * 10, x, y + RIDGE + 1.4]); } m.scaled(S).save();
-// 박공 벽과 들보, 불 켜진 둥근 창
-m = make('CaseGable'); for (const s of [1, -1]) { const a = m.v.length; m.prism([[-33, 39], [33, 39], [0, 72]], 34, 36).map(a, ([y, z, x]) => [s * x, s * y, z]); } m.scaled(S).save();
+// 네 쪽의 박공. 회벽 위에 나무를 댄다.
+m = make('CaseGable'); for (const d of SIDES) turned(m, d, m => { const a = m.v.length; m.prism([[-37, 40], [37, 40], [0, 76]], 34, 37).map(a, ([y, z, x]) => [x, y, z]); }); m.scaled(S).save();
 m = make('CaseBeams');
-for (const s of [1, -1]) { const a = m.v.length; m.bar([-36, 41], [36, 41], 3.4, 3.4, 35, 38).bar([0, 39], [0, 72], 3, 3, 35, 37.4).bar([-34, 40], [0, 74], 3.4, 3.4, 35, 38).bar([34, 40], [0, 74], 3.4, 3.4, 35, 38).ring(6, 8, 36, 39, 40, [0, 53]).map(a, ([y, z, x]) => [s * x, s * y, z]); }
-for (const x of [1, -1]) for (const y of [1, -1]) box(m, x * 34.5 - 3.2, x * 34.5 + 3.2, y * 34.5 - 3.2, y * 34.5 + 3.2, -33, 40);
+for (const d of SIDES) turned(m, d, m => { block(m, [38, 0, 57], [1.8, 2.4, 19], 0.8); for (const s of [1, -1]) { pipe(m, [[38, s * 3, 43], [38, s * 9, 52], [38, s * 19, 58]], 1.9, 14, 5); const a = m.v.length; block(m, [0, 0, 0], [2.4, 27, 2.6], 0.9).map(a, ([x, y, z]) => { const k = 0.7071; return [39.4 + x, s * (20 + y * k * 1.06 + z * k * 0.9), 58.4 - y * k * 0.98 + z * k]; }); } });
 m.scaled(S).save();
-m = make('CaseWindow'); for (const s of [1, -1]) { const a = m.v.length; m.disc(6.2, 36, 38, 40, [0, 53]).map(a, ([y, z, x]) => [s * x, s * y, z]); } m.scaled(S).save();
+// 두툼한 짚단을 비늘처럼 얹은 지붕. 용마루 둘이 가운데에서 엇갈린다.
+const RIDGE = 82, SLOPE = 0.93, EAVE = 48, OUT = 50, LEN = Math.hypot(1, SLOPE);
+const thatch = [make('CaseThatch'), make('CaseThatchDark')];
+for (const d of SIDES) for (const side of [1, -1]) {
+	turned(thatch[1], d, m => { const P = (u, v, drop) => [u, side * v, RIDGE - v * SLOPE - drop], up = [0, side * SLOPE / LEN, 1 / LEN], down = up.map(x => -x), out = [0, side, 0], q = [[0, 0], [OUT, 0], [OUT, EAVE], [EAVE, EAVE]]; m.quad(q.map(([u, v]) => P(u, v, 0)), Array(4).fill(up)); m.quad(q.map(([u, v]) => P(u, v, 5)), Array(4).fill(down)); m.quad([P(OUT, EAVE, 0), P(EAVE - 6, EAVE, 0), P(EAVE - 6, EAVE, 5), P(OUT, EAVE, 5)], Array(4).fill(out)); m.quad([P(OUT, 0, 0), P(OUT, EAVE, 0), P(OUT, EAVE, 5), P(OUT, 0, 5)], Array(4).fill([1, 0, 0])); });
+	for (let row = 0; row < 5; row++) {
+		const v = EAVE - 4 - row * 9.6;
+		for (let u = OUT - 3.4 - (row % 2) * 4.6; u > v - 7; u -= 9.4) {
+			const w = between(4.9, 5.5), long = between(7.4, 8.4), lift = between(1.2, 2.2), m = thatch[rng.random() < 0.6 ? 0 : 1], tilt = Math.atan(SLOPE) - 0.13, c = Math.cos(tilt), s = Math.sin(tilt), x = u + between(-0.6, 0.6);
+			turned(m, d, m => { const from = m.v.length; block(m, [0, 0, 0], [w, long, 2.1], 1.9, 3).map(from, ([a, b, h]) => [x + a, side * (v + b * c + h * s), RIDGE - v * SLOPE + lift - b * s + h * c]); });
+		}
+	}
+}
+for (const m of thatch) m.scaled(S).save();
+m = make('CaseRidge').tube([[-55, 0, RIDGE + 2.4, 3.6], [55, 0, RIDGE + 2.4, 3.6]], 24, [0, 1, 0]); m.tube([[0, -55, RIDGE + 2.4, 3.7], [0, 55, RIDGE + 2.4, 3.7]], 24, [1, 0, 0]); m.scaled(S).save();
+m = make('CaseRope'); for (const d of SIDES) turned(m, d, m => { for (const u of [24, 46]) { const a = m.v.length; for (const o of [-1.1, 1.1]) m.lathe([[3.6, o - 1], [4.6, o - 0.6], [4.6, o + 0.6], [3.6, o + 1]], 28, 60); m.map(a, ([x, y, z]) => [z + u, x, y + RIDGE + 2.4]); } }); m.scaled(S).save();
+// 용마루 앞에 달린 황동 바람개비. 축은 x이고 가운데가 원점이다.
+m = make('CasePinwheel');
+for (let i = 0; i < 5; i++) { const { surface } = require('./diorama.js'), f = lift => (u, v) => { const r = 2 + 19 * u, a = (i * 72 + v * (58 - 26 * u) - 8) * Math.PI / 180, k = r * (1 - 0.2 * u * v); return [1 + lift + 7 * v * v * (0.3 + 0.7 * u), k * Math.cos(a), k * Math.sin(a)]; }; surface(m, f(0.35), 10, 10, [1, 0, 0]); surface(m, f(-0.35), 10, 10, [-1, 0, 0]); }
+blob(m, [2.4, 0, 0], [3, 3.6, 3.6], 24); m.scaled(S).save();
 // 커다란 물레바퀴. 축은 y이고 가운데가 원점이다.
 m = make('CaseWheel');
-for (const s of [1, -1]) { m.ring(24.5, 28.5, s * 4.5 - 0.9, s * 4.5 + 0.9, 72); for (let i = 0; i < 8; i++) m.bar(polar(3, i * 45), polar(26, i * 45), 2.2, 2, s * 4.5 - 0.7, s * 4.5 + 0.7); }
-for (let i = 0; i < 16; i++) { const a = i * 22.5; m.bar(polar(23, a), polar(30.5, a - 5), 0.9, 0.9, -4.4, 4.4); }
+for (const s of [1, -1]) { m.ring(21, 27, s * 5.2 - 1.3, s * 5.2 + 1.3, 72); for (let i = 0; i < 8; i++) m.bar(polar(3, i * 45), polar(22, i * 45), 3.2, 2.8, s * 5.2 - 1, s * 5.2 + 1); }
+for (let i = 0; i < 14; i++) { const a = i * 360 / 14; m.bar(polar(20, a), polar(28.4, a - 5), 1.6, 1.6, -5, 5); }
 m.map(0, ([x, y, z]) => [x, z, y]).scaled(S).save();
-m = make('CaseAxle').disc(3.6, -7, 7, 32).disc(1.8, -13, 9, 24); m.map(0, ([x, y, z]) => [x, z, y]).scaled(S).save();
-// 물길: 지붕 옆의 나무 홈통, 받침 다리, 바퀴 아래의 돌 수로
-m = make('CaseChute'); box(m, -62, 2, 41, 53, 25, 26.4); box(m, -62, 2, 40, 41.4, 25, 30.5); box(m, -62, 2, 52.6, 54, 25, 30.5);
-for (const x of [-58, -36]) for (const y of [40.6, 53.4]) box(m, x - 1.5, x + 1.5, y - 1.5, y + 1.5, -50, 25.4); for (const x of [-58, -36]) box(m, x - 1.2, x + 1.2, 39, 55, 20.6, 24);
+m = make('CaseAxle').disc(5.4, -7.4, 7.4, 32).disc(2.4, -16, 13, 24); for (const s of [1, -1]) for (let i = 0; i < 8; i++) { const [x, y] = polar(24, i * 45 + 22); blob(m, [x, y, s * 6.5], [1.1, 1.1, 0.8], 12); } m.map(0, ([x, y, z]) => [x, z, y]).scaled(S).save();
+// 물길: 지붕 옆의 나무 홈통과 다리, 바퀴의 축을 받치는 다리
+m = make('CaseChute'); block(m, [-24, WHEEL_Y, 24.6], [30, 7, 1.1], 0.6); for (const s of [1, -1]) block(m, [-24, WHEEL_Y + s * 7, 28], [31, 1.3, 4], 0.7);
+for (const s of [1, -1]) { block(m, [-44, WHEEL_Y + s * 6, -5], [2, 2, 30], 0.7); pipe(m, [[s * 9, WHEEL_Y + 11, -30], [s * 3, WHEEL_Y + 11, -7]], 2.2, 14, 2); } block(m, [-44, WHEEL_Y, 8], [1.6, 8, 1.6], 0.6); block(m, [0, WHEEL_Y + 11, -7], [4.4, 2.6, 4.4], 1.2);
+pipe(m, [[-14, 38, 14], [-14, 45, 20], [-14, 52, 24]], 2, 14, 4); m.scaled(S).save();
+m = make('CaseStream'); box(m, -54, 5, WHEEL_Y - 5.6, WHEEL_Y + 5.6, 26, 29.6); m.scaled(S); m.v.uv = ([x, y]) => [(x / S + 54) / 60, (y / S - WHEEL_Y + 5.6) / 11.2]; m.save();	// 물결은 U를 따라 흐른다.
+// 홈통에서 바퀴를 타고 웅덩이로 쏟아지는 물. 홈통의 끝이 원점이다.
+m = make('CaseFall'); { const L = curve([[-2, 0], [6, -0.6], [15, -4], [23, -11], [28.4, -22], [30.6, -36], [31.4, -62]], 7); for (let i = 0; i + 1 < L.length; i++) { const [x0, z0] = L[i], [x1, z1] = L[i + 1], nn = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l * 1.6, (b[0] - a[0]) / l * 1.6]; }, n0 = nn(L[Math.max(i - 1, 0)], L[i + 1]), n1 = nn(L[i], L[Math.min(i + 2, L.length - 1)]), a = m.v.length; m.prism([[x0, z0], [x1, z1], [x1 + n1[0], z1 + n1[1]], [x0 + n0[0], z0 + n0[1]]], -5.6, 5.6).map(a, ([x, z, y]) => [x, -y, z]); } } m.scaled(S); m.v.uv = ([x, y, z]) => [(x - z) / S / 94, y / S / 11.4 + 0.5]; m.save();
+m = make('CasePool').disc(16.5, -35, -31.4, 48, [44, WHEEL_Y]); m.scaled(S).save();
+m = make('CaseFoam'); for (let i = 0; i < 16; i++) { const [x, y] = polar(between(2, 6.5), i * 137.5); blob(m, [x * 0.8, y, between(0, 1)], [between(1.8, 3), between(1.8, 3), between(1.2, 2.2)], 16); } m.scaled(S).save();
+// 둘레의 둥근 덤불과 밀 이삭
+m = make('CaseBushes'); for (const [x, y, r] of [[-38, -48, 12], [-20, -49, 8.5], [-52, 60, 11], [-34, 71, 8], [24, 71, 7], [-50, -30, 8]]) clump(m, [x, y, GROUND + r * 0.55], [r, r, r * 0.95]); m.scaled(S).save();
+m = make('CaseWheat');
+for (const [x, y, h, lx] of [[52, -42, 26, 2], [47, -46, 30, -2], [56, -47, 22, 4], [43, -42, 21, -4], [50, -50, 19, 1]]) { m.tube(curve([[x, y, GROUND, 0.75], [x, y + lx * 0.3, GROUND + h * 0.5, 0.7], [x, y + lx, GROUND + h, 0.6]], 4), 10, [1, 0, 0], true); for (let k = 0; k < 4; k++) for (const s of [1, -1]) put(m, m => blob(m, [0, 0, 1.7], [1.15, 1.15, 2.2], 14), [x, y + lx + s * 1.1, GROUND + h - 3 + k * 2.7], [0, s * 0.75, 1]); blob(m, [x, y + lx, GROUND + h + 9], [1.1, 1.1, 2.6], 14); }
 m.scaled(S).save();
-m = make('CaseTrough'); box(m, -64, 48, 36, 40, -50, -39); box(m, -64, 48, 54, 58.5, -50, -39); box(m, -64, 48, 38, 57, -50, -45.5); box(m, -64, -60.5, 38, 57, -50, -39); m.scaled(S).save();
-m = make('CaseStream'); box(m, -60.5, 47.6, 40, 54, -46, -42); box(m, -61.8, 2.4, 41.4, 52.6, 26, 28.8); m.scaled(S); m.v.uv = ([x, y]) => [(x / S + 62) / 110, (y / S - 40) / 14]; m.save();	// 물결은 U를 따라 흐른다.
-// 홈통에서 바퀴로 쏟아지는 물. 홈통의 끝이 원점이고 아래로 떨어진다.
-m = make('CaseFall'); { const L = curve([[0, 0], [5, -1], [9, -5], [11.4, -12], [12.4, -22]], 5); for (let i = 0; i + 1 < L.length; i++) { const [x0, z0] = L[i], [x1, z1] = L[i + 1], l = Math.hypot(x1 - x0, z1 - z0), n = [-(z1 - z0) / l * 1.1, (x1 - x0) / l * 1.1], a = m.v.length; m.prism([[x0, z0], [x1, z1], [x1 + n[0], z1 + n[1]], [x0 + n[0], z0 + n[1]]], -5.4, 5.4).map(a, ([x, z, y]) => [x, -y, z]); } } m.scaled(S); m.v.uv = ([x, y, z]) => [(x - z) / S / 35, y / S / 11 + 0.5]; m.save();
-m = make('CaseFoam'); for (let i = 0; i < 26; i++) blob(m, [between(-9, 9), between(-5.5, 5.5), between(0, 1.4)], [between(1, 2.4), between(1, 2.2), between(0.6, 1.5)], 10); m.scaled(S).save();
-// 받침 둘레의 덤불
-m = make('CaseBushes');
-for (const [x, y, r] of [[42, -40, 8], [45, -27, 6], [30, -44, 6.5], [-41, -41, 8], [44, 31, 5.5], [-20, -45, 5]]) { blob(m, [x, y, -45 + r * 0.6], [r * 0.8, r * 0.8, r * 0.75]); for (let i = 0; i < 70; i++) { const u = between(-0.2, 1), a = rng.random() * 360, k = Math.sqrt(Math.max(0, 1 - u * u)) * r * 0.75, [p, q] = polar(k, a); leaf(m, [x + p, y + q, -45 + r * 0.6 + u * r * 0.7], a, between(2.2, 3.6), 1.7, t => (u + 0.3) * 2.4 * t, { n: 4, tip: 0.1 }); } }
-m.scaled(S).save();
-m = make('CaseBlooms'); for (const [x, y, r] of [[42, -40, 8], [45, -27, 6], [30, -44, 6.5], [-41, -41, 8], [44, 31, 5.5]]) for (let i = 0; i < 7; i++) { const u = between(0.1, 0.95), a = rng.random() * 360, k = Math.sqrt(1 - u * u) * r * 1.05, [p, q] = polar(k, a); blob(m, [x + p, y + q, -45 + r * 0.6 + u * r], [1.1, 1.1, 0.9], 10); } m.scaled(S).save();

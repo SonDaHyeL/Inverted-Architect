@@ -3,6 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Game/PuzzleVisuals.h"
 #include "Game/ReefClumps.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -61,6 +62,10 @@ namespace
 		return FVector(Radius * FMath::Sin(Turn), Radius * 1.28 * FMath::Cos(Turn), -Radius * 0.43 * FMath::Sin(Turn) + 9.0 * FMath::Sin(Turn * 2.0 + 0.6));
 	}
 
+	/** 진열장의 모형에서 고래가 떠 있는 자리. */
+	const FVector MotherPlace(0, 0, 88);
+	const FVector CalfPlace(46, -34, 62);
+
 	/** 늘 같은 자리에서 나오는 0~1의 어지러운 값. */
 	double Scatter(int32 Index, double Seed)
 	{
@@ -84,9 +89,7 @@ UWhaleCaseComponent::UWhaleCaseComponent()
 
 USceneComponent* UWhaleCaseComponent::AddRoot(USceneComponent* Parent)
 {
-	USceneComponent* Root = NewObject<USceneComponent>(GetOwner());
-	Root->SetupAttachment(Parent);
-	Root->RegisterComponent();
+	USceneComponent* Root = PuzzleVisuals::AddPivot(Parent);
 	return Root;
 }
 
@@ -171,15 +174,8 @@ void UWhaleCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double Fac
 	const TTuple<FVector, FLinearColor> Places[] = {{FVector(-40, 60, 340), FLinearColor(0.55f, 0.92f, 1.f)}, {FVector(300, -170, 90), FLinearColor(0.5f, 0.78f, 1.f)}};
 	for (const TTuple<FVector, FLinearColor>& Place : Places)
 	{
-		UPointLightComponent* Light = NewObject<UPointLightComponent>(GetOwner());
-		Light->SetupAttachment(Still);
-		Light->SetRelativeLocation(Place.Get<0>());
-		Light->SetLightColor(Place.Get<1>());
-		Light->SetAttenuationRadius(1100.f);
-		Light->SetCastShadows(false);
+		UPointLightComponent* Light = PuzzleVisuals::AddLight(Still, Place.Get<0>(), Place.Get<1>(), 1100.f);
 		Light->SetSpecularScale(0.35f);
-		Light->SetIntensity(0);
-		Light->RegisterComponent();
 		Lights.Add(Light);
 	}
 	Animate(0, 0, 0);
@@ -198,6 +194,11 @@ double UWhaleCaseComponent::GetRoomAway(double Open) const
 void UWhaleCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
 {
 	Turned = Open > 0 ? Turned + DeltaSeconds : 0;
+	if (IsExhibit())
+	{
+		AnimateExhibit(Beat, Open);
+		return;
+	}
 
 	// 큐브는 물에 떠서 천천히 돈다. 되돌리면 제자세로 돌아온다.
 	const FQuat Roll = FRotator(3.4 * FMath::Sin(Turned * 0.23 + 1.0), FMath::Fmod(Turned * 6.0, 360.0), 4.0 * FMath::Sin(Turned * 0.31)).Quaternion();
@@ -232,6 +233,58 @@ void UWhaleCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
 	UpdateBubbles(Come);
 }
 
+void UWhaleCaseComponent::Swim(const FWhale& Whale, bool bCalf, double Beat)
+{
+	for (UMaterialInstanceDynamic* Each : Whale.Skins)
+	{
+		Each->SetScalarParameterValue(TEXT("Swim"), static_cast<float>(FMath::Fmod(Beat * UE_DOUBLE_TWO_PI / (bCalf ? 3.0 : 4.0) + (bCalf ? 1.0 : 0.0), UE_DOUBLE_TWO_PI)));
+		Each->SetScalarParameterValue(TEXT("Flap"), static_cast<float>(0.42 * FMath::Sin(Beat * UE_DOUBLE_PI / (bCalf ? 3.0 : 4.0) + (bCalf ? 1.0 : 0.0)) - 0.05));
+		Each->SetScalarParameterValue(TEXT("Turn"), 1.f);
+	}
+}
+
+void UWhaleCaseComponent::AnimateExhibit(double Beat, double Open)
+{
+	Still->SetRelativeRotation(GetStanding());
+	for (USceneComponent* Each : {static_cast<USceneComponent*>(Dome), static_cast<USceneComponent*>(Skin), static_cast<USceneComponent*>(Floor)})
+	{
+		Each->SetVisibility(false);
+	}
+	for (USceneComponent* Beam : Beams)
+	{
+		Beam->SetVisibility(false, true);
+	}
+	for (UStaticMeshComponent* Bubble : Bubbles)
+	{
+		Bubble->SetVisibility(false);
+	}
+	Life->SetVisibility(false, true);
+	for (int32 Index = 0; Index < Whales.Num(); ++Index)
+	{
+		const bool bCalf = Index > 0;
+		const FWhale& Whale = Whales[Index];
+		const double Bob = 2.0 * FMath::Sin(Turned * 0.7 + Index * 1.7);
+		Whale.Pivot->SetVisibility(Open > 0, true);
+		Whale.Pivot->SetRelativeLocation((bCalf ? CalfPlace : MotherPlace) + FVector(0, 0, Bob));
+		Whale.Pivot->SetRelativeRotation(FRotator(bCalf ? 8.0 : 14.0, 90.0, 6.0));	// 옆모습이 보이게 옆을 보고 살짝 솟구친다.
+		SetSize(Whale.Pivot, (bCalf ? 0.34 : 0.8) * Smooth(0.0, 0.8, Open));
+		Swim(Whale, bCalf, Beat);
+	}
+}
+
+FBox UWhaleCaseComponent::GetExhibitBox(const FQuat& Turn) const
+{
+	FBox Box = Super::GetExhibitBox(Turn);
+	for (const FWhale& Whale : Whales)
+	{
+		for (const USceneComponent* Skinned : Whale.Pivot->GetAttachChildren())
+		{
+			Box += GetPieceBox(*CastChecked<UStaticMeshComponent>(Skinned), Turn);
+		}
+	}
+	return Box;
+}
+
 void UWhaleCaseComponent::UpdateWhales(double Beat, double Come)
 {
 	for (int32 Index = 0; Index < Whales.Num(); ++Index)
@@ -249,13 +302,7 @@ void UWhaleCaseComponent::UpdateWhales(double Beat, double Come)
 		const double Lean = 9.0 + 5.0 * FMath::Sin(Turned * 0.4 + Index);
 		Whale.Pivot->SetRelativeRotation(FRotationMatrix::MakeFromXZ(GetPlace(0.04) - GetPlace(0), FVector::UpVector).ToQuat() * FRotator(0, 0, Lean).Quaternion());
 		SetSize(Whale.Pivot, bCalf ? 0.56 : 1.5);
-		// 어미는 네 박에 한 번, 새끼는 세 박에 한 번 꼬리를 젓는다.
-		for (UMaterialInstanceDynamic* Each : Whale.Skins)
-		{
-			Each->SetScalarParameterValue(TEXT("Swim"), static_cast<float>(FMath::Fmod(Beat * UE_DOUBLE_TWO_PI / (bCalf ? 3.0 : 4.0) + Index, UE_DOUBLE_TWO_PI)));
-			Each->SetScalarParameterValue(TEXT("Flap"), static_cast<float>(0.42 * FMath::Sin(Beat * UE_DOUBLE_PI / (bCalf ? 3.0 : 4.0) + Index) - 0.05));
-			Each->SetScalarParameterValue(TEXT("Turn"), 1.f);
-		}
+		Swim(Whale, bCalf, Beat);
 	}
 }
 

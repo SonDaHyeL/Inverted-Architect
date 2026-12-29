@@ -2,6 +2,7 @@
 
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -70,11 +71,6 @@ namespace
 	{
 		return FMath::Frac((Beat - At) / Length) * Length;
 	}
-
-	FVector Around(double Radius, double Degrees)
-	{
-		return FRotator(0, Degrees, 0).RotateVector(FVector(Radius, 0, 0));
-	}
 }
 
 ULighthouseComponent::ULighthouseComponent()
@@ -91,7 +87,7 @@ void ULighthouseComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 		for (int32 Each = 0; Each < Count; ++Each)
 		{
 			const double Degrees = 360.0 * Each / Count;
-			AddPiece(Mechanism, Piece, Around(Radius, Degrees), Color, true, Finish)->SetRelativeRotation(FRotator(0, Degrees, 0));
+			AddPiece(Mechanism, Piece, PuzzleVisuals::Around(Radius, Degrees), Color, true, Finish)->SetRelativeRotation(FRotator(0, Degrees, 0));
 		}
 	};
 	switch (static_cast<ELighthouseMechanism>(Index))
@@ -126,9 +122,7 @@ void ULighthouseComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 		AddAround(TEXT("Prism"), NumPrisms, 0, GlassColor, GlassFinish);
 		AddPiece(Mechanism, TEXT("LensRing"), FVector::ZeroVector, Metal, false);
 
-		Lantern = NewObject<USceneComponent>(GetOwner());
-		Lantern->SetupAttachment(Mechanism.Root);
-		Lantern->RegisterComponent();
+		Lantern = PuzzleVisuals::AddPivot(Mechanism.Root);
 		Lens = AddPiece(Mechanism, TEXT("Lens"), FVector::ZeroVector, LightColor, true, GlassFinish);
 		Lens->AttachToComponent(Lantern, FAttachmentTransformRules::KeepRelativeTransform);
 		for (int32 Side = 0; Side < 2; ++Side)
@@ -197,8 +191,8 @@ void ULighthouseComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 				Movers[Piece]->SetRelativeRotation(FRotator(0, Degrees, 0));
 				Movers[Piece]->SetRelativeScale3D(Size);
 			}
-			SetColor(Movers[Wave], FMath::Lerp(SeaBlue, CrestBlue, static_cast<float>(Swell)));
-			SetColor(Movers[NumWaves + Wave], FMath::Lerp(CrestBlue, FoamColor, static_cast<float>(FMath::SmoothStep(0.15, 0.75, Swell))));
+			PuzzleVisuals::SetColor(Movers[Wave], FMath::Lerp(SeaBlue, CrestBlue, static_cast<float>(Swell)));
+			PuzzleVisuals::SetColor(Movers[NumWaves + Wave], FMath::Lerp(CrestBlue, FoamColor, static_cast<float>(FMath::SmoothStep(0.15, 0.75, Swell))));
 
 			// 가장 높이 솟을 때 물방울이 앞으로 튀었다가 물속으로 가라앉는다.
 			const double Burst = FMath::Clamp((Time - 0.36) / 0.34, 0.0, 1.0);
@@ -215,7 +209,7 @@ void ULighthouseComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 		{
 			Movers[Piece]->SetRelativeRotation(FRotator(0, GetSpinDegrees(Index, Beat) + 90.0 * (Piece - 2), 0));	// 첫 바늘이 위를 본다.
 		}
-		SetColor(Movers[1], RedPaint * static_cast<float>(1.0 + 4.0 * Ring(FMath::Frac(Beat * 2.0) * 0.5 * BeatSeconds, 7.0)));
+		PuzzleVisuals::SetColor(Movers[1], RedPaint * static_cast<float>(1.0 + 4.0 * Ring(FMath::Frac(Beat * 2.0) * 0.5 * BeatSeconds, 7.0)));
 		break;
 
 	case ELighthouseMechanism::Bells:
@@ -225,7 +219,7 @@ void ULighthouseComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 			const double Time = Since(Beat, Bell % 3 * BarBeats, BarBeats * 3.0) * BeatSeconds;
 			const double Swing = 17.0 * Ring(Time, 0.9) * FMath::Sin(Time * 8.0);
 			Movers[Bell]->SetRelativeRotation(FRotator(0, 360.0 * Bell / NumBells + Swing, 0));
-			SetColor(Movers[Bell], FMath::Lerp(Metal, GoldColor * 7.f, static_cast<float>(Ring(Time, 2.2))));
+			PuzzleVisuals::SetColor(Movers[Bell], FMath::Lerp(Metal, GoldColor * 7.f, static_cast<float>(Ring(Time, 2.2))));
 		}
 		break;
 
@@ -238,7 +232,7 @@ void ULighthouseComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 		{
 			const double Degrees = 360.0 * Fish / NumFishes + Beat * 14.0;
 			const double Wag = FMath::Sin(Beat * UE_DOUBLE_PI + Fish * 1.7);
-			Movers[Fish]->SetRelativeLocation(Around(FishRadius + 2.6 * FMath::Sin(Beat * 0.7 + Fish * 2.3), Degrees));
+			Movers[Fish]->SetRelativeLocation(PuzzleVisuals::Around(FishRadius + 2.6 * FMath::Sin(Beat * 0.7 + Fish * 2.3), Degrees));
 			Movers[Fish]->SetRelativeRotation(FRotator(0, Degrees + 13.0 * Wag, 0));
 			Movers[Fish]->SetRelativeScale3D(FVector(1.0 + 0.16 * Ring(FMath::Frac(Beat / BarBeats) * BarBeats * BeatSeconds, 5.0)));
 		}
@@ -252,7 +246,7 @@ void ULighthouseComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 			const double Degrees = 360.0 * Prism / NumPrisms + Spin;
 			Movers[Prism]->SetRelativeRotation(FRotator(0, Degrees, 0));
 			const double Bright = FMath::Pow(0.5 + 0.5 * FMath::Cos(FMath::DegreesToRadians(Degrees * 2.0 - Spin * 4.0)), 3.0);
-			SetColor(Movers[Prism], FMath::Lerp(GlassColor, LightColor, static_cast<float>(Bright * 0.8)));
+			PuzzleVisuals::SetColor(Movers[Prism], FMath::Lerp(GlassColor, LightColor, static_cast<float>(Bright * 0.8)));
 		}
 		// 전망대가 놓이면(다섯 번째) 등명기가 등실로 올라가고, 다 되면 빛줄기가 뻗는다.
 		const double Rise = FMath::SmoothStep(0.0, 1.0, FMath::Clamp(CaseSteps - 4.0, 0.0, 1.0));
@@ -260,12 +254,12 @@ void ULighthouseComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 		Lantern->SetRelativeLocationAndRotation(FVector(0, 0, LensHeight * Rise), FRotator(0, Spin, 0));
 		Lens->SetVisibility(Rise > 0);
 		Lens->SetRelativeScale3D(FVector(FMath::Max(Rise, 0.01)));
-		SetColor(Lens, FMath::Lerp(GlassColor, LightColor, static_cast<float>(0.15 * Rise + 0.85 * Lit)));
+		PuzzleVisuals::SetColor(Lens, FMath::Lerp(GlassColor, LightColor, static_cast<float>(0.15 * Rise + 0.85 * Lit)));
 		for (int32 Side = 0; Side < Beams.Num(); ++Side)
 		{
 			Beams[Side]->SetVisibility(Lit > 0);
 			Beams[Side]->SetRelativeScale3D(FVector(BeamLength * FMath::Max(Lit, 0.01), 1, 1));
-			SetColor(Beams[Side], BeamColor * static_cast<float>(Lit));
+			PuzzleVisuals::SetColor(Beams[Side], BeamColor * static_cast<float>(Lit));
 			SpotLights[Side]->SetIntensity(SpotIntensity * Lit);
 		}
 		break;

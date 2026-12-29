@@ -51,10 +51,10 @@ song(a, [
 save('S_Island_Song', room(a, 0.4), 0.21);
 // 폭포가 쏟아질 때: 물소리와 함께 올라가는 쇠북
 a = new Float64Array(R * 6);
-[48, 55, 60, 64, 67, 72, 76, 79, 84, 88, 91].forEach((m, i) => tone(a, i * 0.08 / beat, hz(m), 0.55, pan, 2.6, 0.003));
-for (const m of [36, 48, 55, 60, 64, 67]) breath(a, 0.7 / beat, m, 4.6, 0.18, { overtones: 5, dull: 1.8, attack: 0.5, release: 2.2 });
+[48, 55, 60, 64, 67, 72, 76, 79, 84, 88, 91].forEach((m, i) => tone(a, i / 8, hz(m), 0.55, pan, 2.6, 0.003));
+for (const m of [36, 48, 55, 60, 64, 67]) breath(a, 1, m, 4.6, 0.18, { overtones: 5, dull: 1.8, attack: 0.5, release: 2.2 });
 brush(a, 0.2 / beat, 0.24, 0.8, 0.25, 1);
-for (const [t, m] of [[1.3, 84], [1.55, 88], [1.8, 91], [2.05, 96]]) tone(a, t / beat, hz(m), 0.3, glass, 2.4, 0.003);
+for (const [t, m] of [[2, 84], [2.5, 88], [3, 91], [4, 96]]) tone(a, t, hz(m), 0.3, glass, 2.4, 0.003);
 save('S_Island_Chime', a, 0.42);
 
 metronome('S_Island_Metronome', 4);

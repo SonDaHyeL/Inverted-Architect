@@ -1,6 +1,7 @@
 #include "Game/CelestialGlobeComponent.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -78,11 +79,6 @@ namespace
 	{
 		return FMath::Frac((Beat - At) / Length) * Length;
 	}
-
-	FVector Around(double Radius, double Degrees)
-	{
-		return FRotator(0, Degrees, 0).RotateVector(FVector(Radius, 0, 0));
-	}
 }
 
 UCelestialGlobeComponent::UCelestialGlobeComponent()
@@ -106,7 +102,7 @@ void UCelestialGlobeComponent::AddLight(FMechanism& Mechanism, const TCHAR* Piec
 	UStaticMeshComponent* Light = AddPiece(Mechanism, Piece, FVector(0, 0, 0.35), FLinearColor::Black, true);
 	Light->SetRelativeScale3D(FVector(Size / 100.0));
 	Light->SetMaterial(0, UMaterialInstanceDynamic::Create(Material, this));
-	SetColor(Light, FLinearColor::Black);
+	PuzzleVisuals::SetColor(Light, FLinearColor::Black);
 }
 
 void UCelestialGlobeComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
@@ -175,7 +171,7 @@ void UCelestialGlobeComponent::BuildMechanism(int32 Index, FMechanism& Mechanism
 	case EGlobeMechanism::Moons:
 		for (int32 Moon = 0; Moon < NumMoons; ++Moon)
 		{
-			const FVector Location = Around(MoonRadius, 360.0 * Moon / NumMoons - 90.0);
+			const FVector Location = PuzzleVisuals::Around(MoonRadius, 360.0 * Moon / NumMoons - 90.0);
 			AddPiece(Mechanism, TEXT("MoonDial"), Location, Metal, false);
 			if (MoonPieces[Moon])
 			{
@@ -185,7 +181,7 @@ void UCelestialGlobeComponent::BuildMechanism(int32 Index, FMechanism& Mechanism
 		for (int32 Moon = 1; Moon < NumMoons; ++Moon)
 		{
 			AddLight(Mechanism, TEXT("Halo"), HaloMaterial, 17.0);
-			Mechanism.Movers.Last()->SetRelativeLocation(Around(MoonRadius, 360.0 * Moon / NumMoons - 90.0) + FVector(0, 0, 0.35));
+			Mechanism.Movers.Last()->SetRelativeLocation(PuzzleVisuals::Around(MoonRadius, 360.0 * Moon / NumMoons - 90.0) + FVector(0, 0, 0.35));
 		}
 		AddPiece(Mechanism, TEXT("MoonRing"), FVector::ZeroVector, Metal, false);
 		break;
@@ -219,12 +215,12 @@ void UCelestialGlobeComponent::Animate(int32 Index, FMechanism& Mechanism, doubl
 			const double At = bBig ? (Each % 2 ? 1.5 : 0.0) : Each * 0.8;
 			const double Bright = Ring(Since(Beat, At, bBig ? BarBeats : BarBeats * 2.0) * BeatSeconds, 1.8);
 			const double Degrees = bBig ? 72.0 * Each - 90.0 + Beat * 6.0 : 36.0 * Each - Beat * 3.0;
-			Movers[Star]->SetRelativeLocationAndRotation(Around(bBig ? 17.0 : 24.0, Degrees), FRotator(0, Degrees, 0));
+			Movers[Star]->SetRelativeLocationAndRotation(PuzzleVisuals::Around(bBig ? 17.0 : 24.0, Degrees), FRotator(0, Degrees, 0));
 			Movers[Star]->SetRelativeScale3D(FVector(FVector2D((bBig ? 0.95 : 0.5) * (0.75 + 0.45 * Bright)), 1));
-			SetColor(Movers[Star], FMath::Lerp(StarColor, StarBright, static_cast<float>(Bright)));
+			PuzzleVisuals::SetColor(Movers[Star], FMath::Lerp(StarColor, StarBright, static_cast<float>(Bright)));
 			UStaticMeshComponent* Halo = Movers[NumBigStars + NumSmallStars + Star];
 			Halo->SetRelativeLocation(Movers[Star]->GetRelativeLocation() + FVector(0, 0, 0.35));
-			SetColor(Halo, StarGlow * static_cast<float>(0.12 + Bright));
+			PuzzleVisuals::SetColor(Halo, StarGlow * static_cast<float>(0.12 + Bright));
 		}
 		break;
 
@@ -237,9 +233,9 @@ void UCelestialGlobeComponent::Animate(int32 Index, FMechanism& Mechanism, doubl
 			const double Flicker = FMath::Sin(Beat * 2.3 + Ray * 2.1);
 			Movers[Ray]->SetRelativeRotation(FRotator(0, 360.0 * Ray / NumRays + GetSpinDegrees(Index, Beat), 0));
 			Movers[Ray]->SetRelativeScale3D(FVector((Ray % 2 ? 0.76 : 0.9) + 0.12 * Swell + 0.025 * Flicker, 1, 1));
-			SetColor(Movers[Ray], FMath::Lerp(RayColor, RayBright, static_cast<float>(0.12 + (Ray % 2 ? 0.35 : 0.6) * Swell)));
+			PuzzleVisuals::SetColor(Movers[Ray], FMath::Lerp(RayColor, RayBright, static_cast<float>(0.12 + (Ray % 2 ? 0.35 : 0.6) * Swell)));
 		}
-		SetColor(Movers[NumRays], SunGlow * static_cast<float>(0.35 + 0.9 * Swell));
+		PuzzleVisuals::SetColor(Movers[NumRays], SunGlow * static_cast<float>(0.35 + 0.9 * Swell));
 		break;
 	}
 
@@ -259,11 +255,11 @@ void UCelestialGlobeComponent::Animate(int32 Index, FMechanism& Mechanism, doubl
 		{
 			const double Degrees = 120.0 * Satellite + Beat * (18.0 + 7.0 * Satellite);
 			const double Beaten = Ring(FMath::Frac(Beat / BarBeats) * BarBeats * BeatSeconds, 3.0);
-			Movers[NumBands + Satellite]->SetRelativeLocation(Around(26.0, Degrees));
+			Movers[NumBands + Satellite]->SetRelativeLocation(PuzzleVisuals::Around(26.0, Degrees));
 			Movers[NumBands + Satellite]->SetRelativeScale3D(FVector(1.0 - 0.2 * Satellite + 0.35 * Beaten));
 			UStaticMeshComponent* Glow = Movers[NumBands + NumSatellites + Satellite];
-			Glow->SetRelativeLocation(Around(26.0, Degrees) + FVector(0, 0, 1.6));
-			SetColor(Glow, SatelliteGlow * static_cast<float>(0.35 + Beaten));
+			Glow->SetRelativeLocation(PuzzleVisuals::Around(26.0, Degrees) + FVector(0, 0, 1.6));
+			PuzzleVisuals::SetColor(Glow, SatelliteGlow * static_cast<float>(0.35 + Beaten));
 		}
 		break;
 
@@ -273,12 +269,12 @@ void UCelestialGlobeComponent::Animate(int32 Index, FMechanism& Mechanism, doubl
 			// 여덟 음에 맞춰 시위를 떠났다가 천천히 돌아온다.
 			const double Time = Since(Beat, Arrow * 0.5, BarBeats) * BeatSeconds;
 			const double Shot = FMath::Min(Time / 0.06, 1.0) * Ring(Time - 0.06, 1.7) * (Time < 0.06 ? 0.0 : 1.0) + (Time < 0.06 ? Time / 0.06 : 0.0);
-			Movers[Arrow]->SetRelativeLocation(Around(3.4 * Shot, 360.0 * Arrow / NumArrows));
-			SetColor(Movers[Arrow], FMath::Lerp(Ivory * 0.6f, GoldColor * 4.f, static_cast<float>(Shot)));
+			Movers[Arrow]->SetRelativeLocation(PuzzleVisuals::Around(3.4 * Shot, 360.0 * Arrow / NumArrows));
+			PuzzleVisuals::SetColor(Movers[Arrow], FMath::Lerp(Ivory * 0.6f, GoldColor * 4.f, static_cast<float>(Shot)));
 			// 화살촉에 맺힌 빛
 			UStaticMeshComponent* Glow = Movers[NumArrows + Arrow];
-			Glow->SetRelativeLocation(Around(23.4 + 3.4 * Shot, 360.0 * Arrow / NumArrows) + FVector(0, 0, 1.2));
-			SetColor(Glow, ArrowGlow * static_cast<float>(Shot * Shot));
+			Glow->SetRelativeLocation(PuzzleVisuals::Around(23.4 + 3.4 * Shot, 360.0 * Arrow / NumArrows) + FVector(0, 0, 1.2));
+			PuzzleVisuals::SetColor(Glow, ArrowGlow * static_cast<float>(Shot * Shot));
 		}
 		break;
 
@@ -288,8 +284,8 @@ void UCelestialGlobeComponent::Animate(int32 Index, FMechanism& Mechanism, doubl
 			// 한 박마다 다음 달로 빛이 넘어가고, 보름에서 가장 밝다. 삭에는 빛이 없다.
 			const double Away = FMath::Abs(Since(Beat, Moon + 1.0 - NumMoons * 0.5, NumMoons) - NumMoons * 0.5);
 			const double Lit = FMath::SmoothStep(0.0, 1.0, FMath::Max(1.0 - Away / 1.6, 0.0));
-			SetColor(Movers[Moon], FMath::Lerp(MoonDark, MoonBright, static_cast<float>(Lit * (Moon == 3 ? 1.0 : 0.65))));
-			SetColor(Movers[NumMoons - 1 + Moon], MoonGlow * static_cast<float>(0.08 + Lit * (Moon == 3 ? 1.3 : 0.8)));
+			PuzzleVisuals::SetColor(Movers[Moon], FMath::Lerp(MoonDark, MoonBright, static_cast<float>(Lit * (Moon == 3 ? 1.0 : 0.65))));
+			PuzzleVisuals::SetColor(Movers[NumMoons - 1 + Moon], MoonGlow * static_cast<float>(0.08 + Lit * (Moon == 3 ? 1.3 : 0.8)));
 		}
 		break;
 	}
@@ -307,16 +303,16 @@ void UCelestialGlobeComponent::AnimateComets(const TArray<UStaticMeshComponent*>
 		const double Falling = Since(Beat, BarBeats, BarBeats * 2.0);	// 하프가 쏟아질 때 밝아진다.
 		const float Bright = static_cast<float>(0.75 + 1.1 * Ring(FMath::Max(Falling - 0.5 * Comet, 0.0) * BeatSeconds, 1.0));
 
-		const FVector Head = Around(Path, Degrees) + FVector(0, 0, CometHeight);
+		const FVector Head = PuzzleVisuals::Around(Path, Degrees) + FVector(0, 0, CometHeight);
 		Movers[First]->SetRelativeLocation(Head);
 		Movers[First + 1]->SetRelativeLocation(Head);
-		SetColor(Movers[First + 1], CometColors[Comet] * (1.3f * Bright));
+		PuzzleVisuals::SetColor(Movers[First + 1], CometColors[Comet] * (1.3f * Bright));
 
 		// 가져올 때 모델이 뒤집혀서, 음수로 돌면 꼬리가 뒤에 온다.
 		UStaticMeshComponent* Trail = Movers[First + 2];
 		Trail->SetRelativeLocationAndRotation(FVector(0, 0, CometHeight), FRotator(0, Degrees, 0));
 		Trail->SetRelativeScale3D(FVector(Path / TrailRadius));
-		SetColor(Trail, CometColors[Comet] * (1.6f * Bright));
+		PuzzleVisuals::SetColor(Trail, CometColors[Comet] * (1.6f * Bright));
 
 		// 불티는 머리가 지나간 자리에서 태어나 길 밖으로 흩어지며 꺼진다.
 		for (int32 Spark = 0; Spark < NumSparks; ++Spark)
@@ -326,10 +322,10 @@ void UCelestialGlobeComponent::AnimateComets(const TArray<UStaticMeshComponent*>
 			const double Chance = FMath::Frac(FMath::Sin(FMath::Fmod(FMath::Floor(Turn), 1000.0) * 12.99 + Spark * 78.23 + Comet * 37.7) * 43758.5);
 			const double Born = DegreesAt(Time - Age * SparkSeconds);
 			UStaticMeshComponent* Mesh = Movers[First + 3 + Spark];
-			Mesh->SetRelativeLocation(Around(Path + (Chance - 0.5) * (1.5 + 5.0 * Age), Born - 5.0 * Age) + FVector(0, 0, CometHeight + (1.0 + 2.5 * FMath::Frac(Chance * 7.0)) * Age));
+			Mesh->SetRelativeLocation(PuzzleVisuals::Around(Path + (Chance - 0.5) * (1.5 + 5.0 * Age), Born - 5.0 * Age) + FVector(0, 0, CometHeight + (1.0 + 2.5 * FMath::Frac(Chance * 7.0)) * Age));
 			Mesh->SetRelativeScale3D(FVector((1.0 + 0.9 * Chance) * (1.0 - 0.6 * Age) / 100.0));
 			const double Twinkle = 0.65 + 0.35 * FMath::Sin(Time * 19.0 + Spark * 2.1);
-			SetColor(Mesh, FMath::Lerp(FLinearColor(2.5f, 2.6f, 2.8f), CometColors[Comet] * 2.f, static_cast<float>(Age)) * static_cast<float>(FMath::Square(1.0 - Age) * Twinkle));
+			PuzzleVisuals::SetColor(Mesh, FMath::Lerp(FLinearColor(2.5f, 2.6f, 2.8f), CometColors[Comet] * 2.f, static_cast<float>(Age)) * static_cast<float>(FMath::Square(1.0 - Age) * Twinkle));
 		}
 	}
 }

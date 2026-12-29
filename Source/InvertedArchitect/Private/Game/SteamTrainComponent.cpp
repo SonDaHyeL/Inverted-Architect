@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 
 namespace
 {
@@ -57,11 +58,6 @@ namespace
 	{
 		return FMath::Frac((Beat - At) / Length) * Length;
 	}
-
-	FVector Around(double Radius, double Degrees)
-	{
-		return FRotator(0, Degrees, 0).RotateVector(FVector(Radius, 0, 0));
-	}
 }
 
 USteamTrainComponent::USteamTrainComponent()
@@ -76,7 +72,7 @@ void USteamTrainComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 		for (int32 Each = 0; Each < Count; ++Each)
 		{
 			const double Degrees = 360.0 * Each / Count + Offset;
-			AddPiece(Mechanism, Piece, Around(Radius, Degrees), Color, bMoves, Finish)->SetRelativeRotation(FRotator(0, Degrees, 0));
+			AddPiece(Mechanism, Piece, PuzzleVisuals::Around(Radius, Degrees), Color, bMoves, Finish)->SetRelativeRotation(FRotator(0, Degrees, 0));
 		}
 	};
 	switch (static_cast<ETrainMechanism>(Index))
@@ -106,15 +102,7 @@ void USteamTrainComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 		AddAround(TEXT("Ray"), NumRays, 0, RayColor, MetalFinish);
 		AddPiece(Mechanism, TEXT("Lens"), FVector::ZeroVector, LightColor, true, FireFinish);
 		AddPiece(Mechanism, TEXT("Reflector"), FVector::ZeroVector, Metal, false);
-		HeadLight = NewObject<UPointLightComponent>(GetOwner());
-		HeadLight->SetMobility(EComponentMobility::Movable);
-		HeadLight->SetupAttachment(Mechanism.Root);
-		HeadLight->SetRelativeLocation(FVector(0, 0, 26));
-		HeadLight->SetAttenuationRadius(120);
-		HeadLight->SetCastShadows(false);
-		HeadLight->SetLightColor(FLinearColor(1.f, 0.75f, 0.42f));
-		HeadLight->SetIntensity(0);
-		HeadLight->RegisterComponent();
+		HeadLight = PuzzleVisuals::AddLight(Mechanism.Root, FVector(0, 0, 26), FLinearColor(1.f, 0.75f, 0.42f), 120);
 		break;
 	}
 }
@@ -155,8 +143,8 @@ void USteamTrainComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 			// 캠의 볼록한 쪽이 지나갈 때 밀려나고, 그때마다 칙 하고 빛난다.
 			const double Push = 0.5 + 0.5 * FMath::Cos((Beat - Piston) * UE_DOUBLE_PI * 0.5);
 			const double Loud = Ring(Since(Beat, Piston, NumPistons) * GetBeatSeconds(), 6.0);
-			Movers[Piston + 1]->SetRelativeLocation(Around(1.0 + 3.0 * Push, 45.0 + 90.0 * Piston));
-			SetColor(Movers[Piston + 1 + NumPistons], FMath::Lerp(DarkMetal * 2.f, GoldColor * 4.f, static_cast<float>(Loud)));
+			Movers[Piston + 1]->SetRelativeLocation(PuzzleVisuals::Around(1.0 + 3.0 * Push, 45.0 + 90.0 * Piston));
+			PuzzleVisuals::SetColor(Movers[Piston + 1 + NumPistons], FMath::Lerp(DarkMetal * 2.f, GoldColor * 4.f, static_cast<float>(Loud)));
 		}
 		break;
 
@@ -167,9 +155,9 @@ void USteamTrainComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 			const double Age = Since(Beat, Whistle % 2 ? 2.5 : 0.0, 4.0);
 			const double Life = FMath::Clamp(Age / 1.6, 0.0, 1.0);
 			const double Degrees = 30.0 + 60.0 * Whistle;
-			SetColor(Movers[Whistle], FMath::Lerp(Metal, GoldColor * 6.f, static_cast<float>(Ring(Age * GetBeatSeconds(), 2.5))));
+			PuzzleVisuals::SetColor(Movers[Whistle], FMath::Lerp(Metal, GoldColor * 6.f, static_cast<float>(Ring(Age * GetBeatSeconds(), 2.5))));
 			UStaticMeshComponent* Puff = Movers[Whistle + NumWhistles];
-			Puff->SetRelativeLocation(Around(FMath::Lerp(20.0, 27.5, FMath::Sqrt(Life)), Degrees) + FVector(0, 0, 1.2));
+			Puff->SetRelativeLocation(PuzzleVisuals::Around(FMath::Lerp(20.0, 27.5, FMath::Sqrt(Life)), Degrees) + FVector(0, 0, 1.2));
 			Puff->SetRelativeScale3D(FVector(0.05, 0.05, 0.03) * FMath::Max(FMath::Sin(Life * UE_DOUBLE_PI), 0.01));
 		}
 		break;
@@ -183,7 +171,7 @@ void USteamTrainComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 			const double Side = Flame % 2 ? 1.0 : -1.0;
 			Movers[Flame]->SetRelativeScale3D(FVector(Size, Side * (1.15 - 0.3 * Flicker), 1));
 			Movers[Flame]->SetRelativeRotation(FRotator(0, 360.0 * Flame / NumFlames + 9.0 * FMath::Sin(Beat * 3.1 + Flame), 0));
-			SetColor(Movers[Flame], FMath::Lerp(EmberColor, FlameColor, static_cast<float>(Flicker)));
+			PuzzleVisuals::SetColor(Movers[Flame], FMath::Lerp(EmberColor, FlameColor, static_cast<float>(Flicker)));
 		}
 		break;
 
@@ -196,12 +184,12 @@ void USteamTrainComponent::Animate(int32 Index, FMechanism& Mechanism, double Be
 		{
 			// 빛이 한 마디에 한 바퀴 돈다. 달리는 동안에는 모두 켜진다.
 			const double Loud = FMath::Max(Ring(Since(Beat, Ray / 3.0, 4.0) * GetBeatSeconds(), 2.2), 0.55 * Open);
-			SetColor(Movers[Ray], FMath::Lerp(RayColor, LightColor, static_cast<float>(Loud)));
+			PuzzleVisuals::SetColor(Movers[Ray], FMath::Lerp(RayColor, LightColor, static_cast<float>(Loud)));
 		}
 		UStaticMeshComponent* Lens = Movers[NumRays];
 		Lens->SetVisibility(Forward > 0);
 		Lens->SetRelativeScale3D(FVector(FMath::Max(Forward, 0.01)));
-		SetColor(Lens, LightColor * static_cast<float>(0.25 + 0.75 * Open));
+		PuzzleVisuals::SetColor(Lens, LightColor * static_cast<float>(0.25 + 0.75 * Open));
 		HeadLight->SetIntensity(HeadLightIntensity * Open);
 		break;
 	}

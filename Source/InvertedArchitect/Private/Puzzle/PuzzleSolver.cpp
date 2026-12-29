@@ -19,13 +19,8 @@ namespace
 		return false;
 	}
 
-	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& Cell)
+	bool HasPart(const FPuzzleLevel& Level, const FPuzzleState& State, const FIntVector& Cell)
 	{
-		const FPuzzlePart& Moving = Level.Parts[MovingPart];
-		if (Level.IsCore(Cell) && (Moving.Slot != Cell || !Level.IsSlotOpen(MovingPart, State.CurrentPhase, State.Assembled)))
-		{
-			return true;
-		}
 		for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
 		{
 			if (Level.IsActive(Index, State.CurrentPhase) && State.PartCells[Index] == Cell)
@@ -33,7 +28,26 @@ namespace
 				return true;
 			}
 		}
-		return !Level.IsInside(Cell)
+		return false;
+	}
+
+	/** 부품이 From에서 Dir 쪽 이웃 칸으로 가지 못하는지. */
+	bool IsBlocked(const FPuzzleLevel& Level, const FPuzzleState& State, int32 MovingPart, const FIntVector& From, const FIntVector& Dir)
+	{
+		const FIntVector Cell = From + Dir;
+		const bool bIntoTunnel = Level.IsTunnelCell(Cell, State.CurrentPhase);
+		if ((bIntoTunnel || Level.IsTunnelCell(From, State.CurrentPhase)) && Dot(Dir, PuzzleDirToVector(Level.FindTunnel(State.CurrentPhase)->Axis)) == 0)
+		{
+			return true;	// 통로의 옆은 벽이다.
+		}
+		const FPuzzlePart& Moving = Level.Parts[MovingPart];
+		const bool bPassable = bIntoTunnel && Level.IsTunnelOpen(State.CurrentPhase, State.PartCells, State.Assembled);
+		if (Level.IsCore(Cell) && !bPassable && (Moving.Slot != Cell || !Level.IsSlotOpen(MovingPart, State.CurrentPhase, State.Assembled)))
+		{
+			return true;
+		}
+		return HasPart(Level, State, Cell)
+			|| !Level.IsInside(Cell)
 			|| Level.Walls.Contains(Cell)
 			|| HasBump(Level, State, Cell);
 	}
@@ -95,8 +109,8 @@ namespace
 	/** 부품이 움직이는 까닭. */
 	enum class EPull : uint8 { Floor, Bias, Bubble };
 
-	/** 까닭이 같은 부품을 모두 끝까지 떨어뜨리거나 띄운다. Held는 이번 조작에서 방울에 막 싸여 멈춘 부품이다. 하나라도 움직이면 true. */
-	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPull Pull, TArray<bool>& Held, TArray<FPuzzleEvent>* OutEvents)
+	/** 까닭이 같은 부품을 모두 끝까지 떨어뜨리거나 띄운다. Held는 이번 조작에서 방울에 막 싸여 멈춘 부품이고, Warped는 이미 웜홀을 지난 부품이다. 하나라도 움직이면 true. */
+	bool DropParts(const FPuzzleLevel& Level, FPuzzleState& State, EPull Pull, TArray<bool>& Held, TArray<bool>& Warped, TArray<FPuzzleEvent>* OutEvents)
 	{
 		const EPuzzleGravity Gravity = Pull == EPull::Bias ? EPuzzleGravity::Biased : EPuzzleGravity::Normal;
 		const bool bFloats = Pull == EPull::Bubble;
@@ -121,13 +135,29 @@ namespace
 		TArray<int32, TInlineAllocator<8>> Popped;
 		for (const int32 Index : Order)
 		{
-			const FIntVector From = State.PartCells[Index];
+			FIntVector From = State.PartCells[Index];
 			FIntVector To = From;
 			bool bCaught = false;
-			while (!bCaught && !IsBlocked(Level, State, Index, To + Dir))
+			while (!bCaught && !IsBlocked(Level, State, Index, To, Dir))
 			{
 				To += Dir;
 				bCaught = Pull == EPull::Floor && Level.HasVent(To, State.CurrentPhase);
+				const TOptional<FIntVector> Exit = Warped[Index] ? TOptional<FIntVector>() : Level.FindWormholeExit(To, State.CurrentPhase);
+				if (Exit)
+				{
+					State.PartCells[Index] = To;	// 떠나온 칸은 비어 있다.
+				}
+				if (Exit && !HasPart(Level, State, *Exit))
+				{
+					if (OutEvents)
+					{
+						OutEvents->Add({bFloats ? EPuzzleEventType::PartFloated : EPuzzleEventType::PartFell, Index, From, To});
+						OutEvents->Add({EPuzzleEventType::PartWarped, Index, To, *Exit});
+					}
+					Warped[Index] = true;
+					bAnyMoved = true;
+					From = To = State.PartCells[Index] = *Exit;
+				}
 			}
 			if (bCaught)
 			{
@@ -195,7 +225,7 @@ namespace
 			}
 			const FIntVector From = Water[Step];
 			FIntVector To = From;
-			while (Water.Contains(To) && IsDry(Level, State, To + Down) && IsBlocked(Level, State, Index, To + Down) && !IsBlocked(Level, State, Index, To + Dir))
+			while (Water.Contains(To) && IsDry(Level, State, To + Down) && IsBlocked(Level, State, Index, To, Down) && !IsBlocked(Level, State, Index, To, Dir))
 			{
 				To += Dir;
 			}
@@ -222,12 +252,7 @@ namespace
 			{
 				continue;
 			}
-			bool bCovered = false;
-			for (int32 Index = 0; Index < Level.Parts.Num(); ++Index)
-			{
-				bCovered |= Level.IsActive(Index, State.CurrentPhase) && State.PartCells[Index] == Cell;
-			}
-			if (!bCovered)
+			if (!HasPart(Level, State, Cell))
 			{
 				State.Grown[Seed] = true;
 				if (OutEvents)
@@ -242,20 +267,21 @@ namespace
 
 	/**
 	 * 모든 부품이 멈출 때까지 떨어뜨린 뒤 조립하고, Phase가 끝나면 다음 부품을 풀어 반복한다.
-	 * 부품은 서로 밀지 않고, 자기 중력 방향과 물이 꺾이는 방향으로만 움직이므로 반드시 끝난다. 방울에 싸인 부품은 떠오르기만 하고, 성게에 닿아 터지면 다시 가라앉는다. 한 조작에서 두 번 떠오르지는 않는다.
+	 * 부품은 서로 밀지 않고, 자기 중력 방향과 물이 꺾이는 방향으로만 움직이므로 반드시 끝난다. 방울에 싸인 부품은 떠오르기만 하고, 성게에 닿아 터지면 다시 가라앉는다. 한 조작에서 두 번 떠오르거나 웜홀을 두 번 지나지는 않는다.
 	 */
 	void Settle(const FPuzzleLevel& Level, FPuzzleState& State, TArray<FPuzzleEvent>* OutEvents)
 	{
 		TArray<bool> Held;
 		Held.Init(false, Level.Parts.Num());
+		TArray<bool> Warped = Held;
 		while (!FPuzzleSolver::IsCleared(Level, State))
 		{
 			bool bMoved;
 			do
 			{
-				bMoved = DropParts(Level, State, EPull::Floor, Held, OutEvents);
-				bMoved |= DropParts(Level, State, EPull::Bubble, Held, OutEvents);
-				bMoved |= DropParts(Level, State, EPull::Bias, Held, OutEvents);
+				bMoved = DropParts(Level, State, EPull::Floor, Held, Warped, OutEvents);
+				bMoved |= DropParts(Level, State, EPull::Bubble, Held, Warped, OutEvents);
+				bMoved |= DropParts(Level, State, EPull::Bias, Held, Warped, OutEvents);
 				if (!bMoved)
 				{
 					bMoved = SweepParts(Level, State, OutEvents) || GrowSeed(Level, State, OutEvents);	// 물길은 떨어지던 부품이 모두 멈춘 뒤에 정해진다.

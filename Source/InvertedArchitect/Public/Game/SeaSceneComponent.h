@@ -22,6 +22,8 @@ struct FSeaView
 	FVector ToCamera = FVector::ForwardVector;
 	/** 완성되어 외장이 붙는 중인지. */
 	bool bCleared = false;
+	/** 유리 상자 없이 몸통만 놓인 모형인지. 상자 안을 떠다니는 것을 뺀다. */
+	bool bBare = false;
 };
 
 /**

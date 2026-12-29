@@ -37,10 +37,17 @@ public:
 	/** 공방이 통째로 사라져 다른 곳이 되는 정도. 0보다 크면 탁자가 어둠 속으로 내려가고, 1이면 공방이 보이지 않는다. */
 	virtual double GetRoomAway(double Open) const { return 0; }
 
+	/** 진열장에 놓을 작은 모형으로 만든다. 방 전체를 쓰는 연출은 큐브 둘레로 줄이거나 뺀다. Build 다음에 부른다. */
+	void SetExhibit() { bExhibit = true; }
+	/** 다 붙은 외장을 Turn만큼 돌렸을 때 들어가는 상자. 큐브의 가운데가 원점이다. */
+	virtual FBox GetExhibitBox(const FQuat& Turn) const;
+
 	/** 완성품 전체가 보이도록 카메라가 물러나는 거리. */
 	virtual double GetViewDistance() const { return 85.0; }
 	/** 완성품을 정면에서 이만큼 비껴 보여준다. */
 	virtual double GetViewYaw() const { return 0; }
+	/** 완성품이 좌우로 천천히 돌아 보이는 폭(각도). */
+	virtual double GetSwayDegrees() const { return 32.0; }
 	/** 탁자에 놓인 완성품에서 카메라가 바라볼 높이. */
 	virtual double GetViewHeight() const { return -36.0; }
 	/** 큐브 중심에서 발바닥까지. */
@@ -49,8 +56,12 @@ public:
 	virtual bool KeepsCage() const { return true; }
 	/** 다 붙은 뒤에 큐브만 따로 도는 회전. 큐브 기준이다. 받침처럼 함께 돌지 않을 조각은 외장이 되돌려 놓는다. */
 	virtual FQuat GetCubeTumble() const { return FQuat::Identity; }
+	/** 다 붙은 뒤에 큐브와 외장이 함께 떠오르는 높이. 탁자에 남을 조각은 외장이 그만큼 내려놓는다. */
+	virtual double GetCubeLift() const { return 0; }
 	/** 외장이 큐브를 덮어 가리는지. 가리지 않으면 완성한 뒤에도 구멍의 빛을 켜 둔다. */
 	virtual bool HidesCube() const { return true; }
+	/** 외장의 속이 들여다보여서, 이만큼 붙은 뒤에는 안에 든 큐브를 치워야 하는 단계. */
+	virtual double GetHollowStep() const { return NumSteps + 1; }
 	/** 부품의 구멍이 있는 면이 빛나는 정도. 끼우기 전에는 0이고, 끼우는 순간 1을 넘었다가 1로 가라앉는다. */
 	virtual void SetFaceLight(FName PartId, float Light) {}
 
@@ -71,6 +82,10 @@ protected:
 	/** 차례와 관계없이 물려받은 쪽에서 직접 움직이는 조각. */
 	UStaticMeshComponent* AddProp(const TCHAR* Mesh, const FLinearColor& Color, const FPuzzleFinish& Finish);
 
+	bool IsExhibit() const { return bExhibit; }
+	/** 조각이 외장을 Turn만큼 돌렸을 때 들어가는 상자. */
+	FBox GetPieceBox(const UStaticMeshComponent& Piece, const FQuat& Turn) const;
+
 private:
 	struct FPiece
 	{
@@ -83,6 +98,7 @@ private:
 	TArray<FPiece> Pieces;
 	FQuat LocalStanding = FQuat::Identity;
 	double ShownSteps = -1;
+	bool bExhibit = false;
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UStaticMesh>> Meshes;

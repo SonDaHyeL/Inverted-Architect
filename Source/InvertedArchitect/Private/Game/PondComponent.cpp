@@ -28,7 +28,7 @@ UPondComponent::UPondComponent()
 	LoadAssets(TEXT("Pond"), Infos, PieceNames, BeatSeconds);
 
 	Grounds = {
-		{TEXT("Moss"), {0.035f, 0.17f, 0.07f}, LeafFinish},
+		{TEXT("Moss"), {0.1f, 0.26f, 0.05f}, LeafFinish},
 		{TEXT("Duckweed"), {0.2f, 0.42f, 0.06f}, LeafFinish},
 		{TEXT("Pebbles"), {0.24f, 0.27f, 0.27f}, StoneFinish}
 	};

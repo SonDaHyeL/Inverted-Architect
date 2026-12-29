@@ -70,6 +70,8 @@ TArray<FReefClumpPiece> ReefClumps::GetPieces(EReefClump Kind)
 		return {{TEXT("SM_Sub_BigStack"), {0.56f, 0.26f, 0.08f}, Bronze}};
 	case EReefClump::Barnacles:
 		return {{TEXT("SM_Whale_BigBarnacle"), {0.72f, 0.64f, 0.5f}, Stone}};
+	case EReefClump::Urn:
+		return {{TEXT("SM_Temple_BigUrn"), {0.52f, 0.17f, 0.07f}, Coral}};
 	default:
 		return {};
 	}

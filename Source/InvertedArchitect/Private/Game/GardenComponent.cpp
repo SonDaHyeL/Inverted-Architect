@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 
 namespace
 {
@@ -46,23 +47,23 @@ namespace
 	constexpr float ShrinkSpeed = 5.f;		// 물이 닿을 때 움츠리는 빠르기
 	constexpr float RegrowSpeed = 1.4f;
 
-	constexpr double SoilHeight = 6.4;		// 꼭대기 면에서 온실의 흙까지. Tools/make_garden_meshes.js의 CaseSoil과 같다.
+	constexpr double SoilHeight = 5.4;		// 꼭대기 면에서 온실의 이끼까지. Tools/make_garden_meshes.js의 CaseMoss와 같다.
 	constexpr double TallLength = 34.0;		// 해바라기의 뿌리에서 목까지
-	constexpr int32 NumBedTulips = 10;
+	constexpr int32 NumBedTulips = 6;
 	constexpr int32 NumFlying = 3;
 	constexpr float SunIntensity = 26.f;
 
-	const FLinearColor GrassColor(0.06f, 0.2f, 0.025f);
+	const FLinearColor GrassColor(0.13f, 0.27f, 0.03f);
 	const FLinearColor StemColor(0.07f, 0.24f, 0.035f);
 	const FLinearColor SproutColor(0.2f, 0.46f, 0.06f);
 	const FLinearColor FernColor(0.03f, 0.2f, 0.07f);
-	const FLinearColor PebbleColor(0.36f, 0.33f, 0.28f);
+	const FLinearColor PebbleColor(0.5f, 0.45f, 0.34f);
 	const FLinearColor DaisyColor(0.85f, 0.83f, 0.76f);
 	const FLinearColor YolkColor(0.9f, 0.48f, 0.04f);
 	const FLinearColor CapColors[] = {{0.62f, 0.05f, 0.025f}, {0.72f, 0.24f, 0.05f}};
 	const FLinearColor CreamColor(0.78f, 0.68f, 0.52f);
 	const FLinearColor TulipColors[] = {{0.78f, 0.1f, 0.16f}, {0.9f, 0.5f, 0.08f}, {0.8f, 0.24f, 0.42f}, {0.45f, 0.12f, 0.5f}};
-	const FLinearColor WingColors[] = {{0.9f, 0.32f, 0.04f}, {0.12f, 0.4f, 0.75f}, {0.85f, 0.62f, 0.12f}, {0.6f, 0.2f, 0.6f}, {0.8f, 0.78f, 0.7f}};
+	const FLinearColor WingColors[] = {{0.9f, 0.32f, 0.04f}, {0.36f, 0.12f, 0.7f}, {0.85f, 0.62f, 0.12f}, {0.6f, 0.2f, 0.6f}, {0.8f, 0.78f, 0.7f}};
 	const FLinearColor InkColor(0.03f, 0.02f, 0.015f);
 	const FLinearColor PetalColor(0.95f, 0.5f, 0.02f);
 	const FLinearColor InnerPetalColor(0.9f, 0.32f, 0.01f);
@@ -81,11 +82,6 @@ namespace
 	double Since(double Beat, double At, double Length)
 	{
 		return FMath::Frac((Beat - At) / Length) * Length;
-	}
-
-	FVector Around(double Radius, double Degrees)
-	{
-		return FRotator(0, Degrees, 0).RotateVector(FVector(Radius, 0, 0));
 	}
 }
 
@@ -120,7 +116,7 @@ void UGardenComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 	const auto AddAround = [this, &Mechanism](const TCHAR* Piece, int32 Each, int32 Count, double Radius, const FLinearColor& Color, const FPuzzleFinish& Finish)
 	{
 		const double Degrees = 360.0 * Each / Count - 90.0;	// 첫째가 위에 온다.
-		AddPiece(Mechanism, Piece, Around(Radius, Degrees), Color, true, Finish)->SetRelativeRotation(FRotator(0, Degrees, 0));
+		AddPiece(Mechanism, Piece, PuzzleVisuals::Around(Radius, Degrees), Color, true, Finish)->SetRelativeRotation(FRotator(0, Degrees, 0));
 	};
 
 	// 어느 면이든 먼저 풀밭이 된다. 돌려 놓아 면마다 달라 보이게 한다.
@@ -194,15 +190,7 @@ void UGardenComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 		{
 			AddButterfly(Mechanism, WingColors[Butterfly]);
 		}
-		SunLight = NewObject<UPointLightComponent>(GetOwner());
-		SunLight->SetMobility(EComponentMobility::Movable);
-		SunLight->SetupAttachment(Mechanism.Root);
-		SunLight->SetRelativeLocation(FVector(-34, 46, 74));
-		SunLight->SetAttenuationRadius(170);
-		SunLight->SetCastShadows(false);
-		SunLight->SetLightColor(FLinearColor(1.f, 0.84f, 0.6f));
-		SunLight->SetIntensity(0);
-		SunLight->RegisterComponent();
+		SunLight = PuzzleVisuals::AddLight(Mechanism.Root, FVector(-34, 46, 74), FLinearColor(1.f, 0.84f, 0.6f), 170);
 		break;
 	}
 	}
@@ -230,8 +218,8 @@ void UGardenComponent::ShrinkWetPlants(int32 Index, const FMechanism& Mechanism,
 	for (int32 Plant = 0; Plant < NumPlants; ++Plant)
 	{
 		const double Degrees = 360.0 * Plant / NumPlants - 90.0;
-		const double Size = FMath::Max(StayDry(Index, Mechanism, Plant, Around(RootRadius + PlantReach, Degrees)), 0.01);
-		const FVector PlantRoot = Around(RootRadius, Degrees);
+		const double Size = FMath::Max(StayDry(Index, Mechanism, Plant, PuzzleVisuals::Around(RootRadius + PlantReach, Degrees)), 0.01);
+		const FVector PlantRoot = PuzzleVisuals::Around(RootRadius, Degrees);
 		for (int32 Piece = 0; Piece < NumPieces; ++Piece)
 		{
 			UStaticMeshComponent* Mesh = Mechanism.Movers[Plant * NumPieces + Piece];
@@ -266,7 +254,7 @@ void UGardenComponent::Animate(int32 Index, FMechanism& Mechanism, double Beat)
 			const double Nod = 13.0 * Ring(Time, 3.2) * FMath::Sin(Time * 13.0) + 3.0 * FMath::Sin(Beat * 0.9 + Sprout);
 			Movers[Sprout]->SetRelativeRotation(FRotator(0, 360.0 * Sprout / NumSprouts - 90.0 + Nod, 0));
 			Movers[Sprout]->SetRelativeScale3D(FVector((Sprout % 2 ? 0.95 : 1.18) + 0.08 * Ring(Time, 5.0)));
-			SetColor(Movers[Sprout], SproutColor * static_cast<float>(1.0 + 1.2 * Ring(Time, 5.0)));
+			PuzzleVisuals::SetColor(Movers[Sprout], SproutColor * static_cast<float>(1.0 + 1.2 * Ring(Time, 5.0)));
 		}
 		ShrinkWetPlants(Index, Mechanism, NumSprouts, 1, 12.4);
 		break;
@@ -294,7 +282,7 @@ void UGardenComponent::Animate(int32 Index, FMechanism& Mechanism, double Beat)
 			const double Degrees = 360.0 * Tulip / NumTulips - 90.0 + 4.0 * FMath::Sin(Beat * 0.8 + Tulip * 1.9);
 			Movers[Tulip * 2]->SetRelativeRotation(FRotator(0, Degrees, 0));
 			Movers[Tulip * 2]->SetRelativeScale3D(FVector::OneVector);
-			Movers[Tulip * 2 + 1]->SetRelativeLocationAndRotation(Around(12.2, 360.0 * Tulip / NumTulips - 90.0) + Around(StemLength, Degrees), FRotator(0, Degrees, 0));
+			Movers[Tulip * 2 + 1]->SetRelativeLocationAndRotation(PuzzleVisuals::Around(12.2, 360.0 * Tulip / NumTulips - 90.0) + PuzzleVisuals::Around(StemLength, Degrees), FRotator(0, Degrees, 0));
 			Movers[Tulip * 2 + 1]->SetRelativeScale3D(FVector(1.12 - 0.08 * Bloom, 0.95 + 0.5 * Bloom, 1.0));
 		}
 		ShrinkWetPlants(Index, Mechanism, NumTulips, 2, 12.2);
@@ -319,7 +307,7 @@ void UGardenComponent::Animate(int32 Index, FMechanism& Mechanism, double Beat)
 			// 반 박마다 한 번 젓는다. 지나가는 부품에 닿지 않게 낮게 편다.
 			const double Flap = 16.0 + 14.0 * FMath::Sin((Beat * 2.0 + Butterfly * 0.3) * UE_DOUBLE_TWO_PI);
 			// 물 위에서는 더 높이 난다.
-			const FVector Place = Around(Radius, Degrees);
+			const FVector Place = PuzzleVisuals::Around(Radius, Degrees);
 			const double Height = 1.9 + 4.0 * (1.0 - StayDry(Index, Mechanism, Butterfly, Place));
 			PoseButterfly(Movers, Butterfly * ButterflyPieces, Place + FVector(0, 0, Height), FRotator(0, Degrees + 90.0 + 12.0 * FMath::Sin(Beat * 1.3 + Butterfly), 0).Quaternion(), 0.92, Flap);
 		}
@@ -332,7 +320,7 @@ void UGardenComponent::Animate(int32 Index, FMechanism& Mechanism, double Beat)
 			const double Wave = FMath::Cos((Beat / BarBeats - static_cast<double>(Petal) / (NumPetals * 2)) * UE_DOUBLE_TWO_PI);
 			const bool bInner = Petal % 2 != 0;
 			Movers[Petal]->SetRelativeScale3D(FVector((bInner ? 0.86 : 0.97) + 0.06 * Wave, 1, bInner ? 0.6 : 1.0));
-			SetColor(Movers[Petal], (bInner ? InnerPetalColor : PetalColor) * static_cast<float>(1.0 + 0.45 * FMath::Max(Wave, 0.0)));
+			PuzzleVisuals::SetColor(Movers[Petal], (bInner ? InnerPetalColor : PetalColor) * static_cast<float>(1.0 + 0.45 * FMath::Max(Wave, 0.0)));
 		}
 		AnimateMeadow(Movers, NumPetals * 2, Beat);
 		break;
@@ -369,9 +357,9 @@ void UGardenComponent::AnimateMeadow(const TArray<UStaticMeshComponent*>& Movers
 	for (int32 Tulip = 0; Tulip < NumBedTulips; ++Tulip)
 	{
 		// 해바라기의 앞을 가리지 않게 둘러선다. 누운 꽃을 세워서 쓴다.
-		const double Degrees = 36.0 * Tulip + 11.0 * FMath::Sin(Tulip * 2.7);
-		const double Size = Sprouted * (1.0 + 0.3 * FMath::Sin(Tulip * 1.9)) * FMath::Lerp(0.55, 1.25, Grown);
-		const FVector At = Around(20.0 + 4.5 * FMath::Sin(Tulip * 3.1), Degrees) + Root;
+		const double Degrees = 60.0 * Tulip + 11.0 * FMath::Sin(Tulip * 2.7);
+		const double Size = Sprouted * (1.0 + 0.3 * FMath::Sin(Tulip * 1.9)) * FMath::Lerp(0.6, 1.7, Grown);
+		const FVector At = PuzzleVisuals::Around(20.0 + 4.5 * FMath::Sin(Tulip * 3.1), Degrees) + Root;
 		const FQuat Lean = FRotator(0, Degrees, 0).Quaternion() * FQuat(FRotator(82.0 + 4.0 * FMath::Sin(Beat * 0.8 + Tulip), 0, 0));
 		Movers[First + 3 + Tulip * 2]->SetRelativeLocationAndRotation(At, Lean);
 		Movers[First + 3 + Tulip * 2]->SetRelativeScale3D(FVector(Size));
@@ -385,6 +373,6 @@ void UGardenComponent::AnimateMeadow(const TArray<UStaticMeshComponent*>& Movers
 		const double Radius = FMath::Lerp(14.0, 36.0 + 6.0 * FMath::Sin(Beat * 0.35 + Butterfly * 2.0), Grown);
 		const double Height = SoilHeight + FMath::Lerp(8.0, 30.0 + 9.0 * Butterfly + 6.0 * FMath::Sin(Beat * 0.5 + Butterfly), Grown);
 		const FQuat Heading = FRotator(12.0 * FMath::Cos(Beat * 0.5 + Butterfly), Along + 90.0, 0).Quaternion();
-		PoseButterfly(Movers, First + 3 + NumBedTulips * 2 + Butterfly * ButterflyPieces, Around(Radius, Along) + FVector(0, 0, Height), Heading, Sprouted * 1.1, 22.0 + 42.0 * FMath::Sin((Beat * 2.0 + Butterfly * 0.4) * UE_DOUBLE_TWO_PI));
+		PoseButterfly(Movers, First + 3 + NumBedTulips * 2 + Butterfly * ButterflyPieces, PuzzleVisuals::Around(Radius, Along) + FVector(0, 0, Height), Heading, Sprouted * 1.6, 22.0 + 42.0 * FMath::Sin((Beat * 2.0 + Butterfly * 0.4) * UE_DOUBLE_TWO_PI));
 	}
 }

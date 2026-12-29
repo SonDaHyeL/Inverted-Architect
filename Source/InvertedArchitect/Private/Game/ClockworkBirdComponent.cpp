@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 
 namespace
 {
@@ -104,7 +105,7 @@ void UClockworkBirdComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 		AddPiece(Mechanism, TEXT("Cam"), FVector::ZeroVector, Metal, true);
 		for (int32 Hammer = 0; Hammer < NumHammers; ++Hammer)
 		{
-			AddPiece(Mechanism, TEXT("Hammer"), Around(26.0, 45.0 + 90.0 * Hammer), Ivory, true);
+			AddPiece(Mechanism, TEXT("Hammer"), PuzzleVisuals::Around(26.0, 45.0 + 90.0 * Hammer), Ivory, true);
 		}
 		break;
 	case EBirdMechanism::Cuckoo:
@@ -116,7 +117,7 @@ void UClockworkBirdComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 		AddPiece(Mechanism, TEXT("LeafRing"), FVector::ZeroVector, Metal, false);
 		for (int32 Leaf = 0; Leaf < NumLeaves; ++Leaf)
 		{
-			AddPiece(Mechanism, TEXT("Leaf"), Around(12.6, 360.0 * Leaf / NumLeaves), LeafColor, true, EnamelFinish);
+			AddPiece(Mechanism, TEXT("Leaf"), PuzzleVisuals::Around(12.6, 360.0 * Leaf / NumLeaves), LeafColor, true, EnamelFinish);
 		}
 		break;
 	case EBirdMechanism::Bird:
@@ -140,15 +141,7 @@ void UClockworkBirdComponent::BuildMechanism(int32 Index, FMechanism& Mechanism)
 			AddBird(TEXT("BirdWing"), WingColor, EnamelFinish);
 			AddBird(TEXT("BirdCovert"), CovertColor, EnamelFinish);
 		}
-		StageLight = NewObject<UPointLightComponent>(GetOwner());
-		StageLight->SetMobility(EComponentMobility::Movable);
-		StageLight->SetupAttachment(Mechanism.Root);
-		StageLight->SetRelativeLocation(FVector(10, 34, 40));
-		StageLight->SetAttenuationRadius(95);
-		StageLight->SetCastShadows(false);
-		StageLight->SetLightColor(FLinearColor(1.f, 0.8f, 0.55f));
-		StageLight->SetIntensity(0);
-		StageLight->RegisterComponent();
+		StageLight = PuzzleVisuals::AddLight(Mechanism.Root, FVector(10, 34, 40), FLinearColor(1.f, 0.8f, 0.55f), 95);
 		break;
 	}
 	}
@@ -176,7 +169,7 @@ void UClockworkBirdComponent::Animate(int32 Index, FMechanism& Mechanism, double
 			// 반박마다 하나씩 불고, 불 때 바깥으로 밀려난다.
 			const double Loud = Ring(Since(Beat, Pipe * 0.5, NumPipes * 0.5) * GetBeatSeconds(), 5.0);
 			Movers[Pipe]->SetRelativeLocation(Movers[Pipe]->GetRelativeRotation().RotateVector(FVector(12.0 + 1.6 * Loud, 0, 0)));
-			SetColor(Movers[Pipe], FMath::Lerp(Metal, GoldColor * 7.f, static_cast<float>(Loud)));
+			PuzzleVisuals::SetColor(Movers[Pipe], FMath::Lerp(Metal, GoldColor * 7.f, static_cast<float>(Loud)));
 		}
 		break;
 
@@ -203,7 +196,7 @@ void UClockworkBirdComponent::Animate(int32 Index, FMechanism& Mechanism, double
 				}
 			}
 			Movers[Hammer + 1]->SetRelativeRotation(FRotator(0, 45.0 + 90.0 * Hammer - 28.0 * Hit, 0));
-			SetColor(Movers[Hammer + 1], FMath::Lerp(Ivory, GoldColor * 5.f, static_cast<float>(Hit)));
+			PuzzleVisuals::SetColor(Movers[Hammer + 1], FMath::Lerp(Ivory, GoldColor * 5.f, static_cast<float>(Hit)));
 		}
 		break;
 
@@ -218,7 +211,7 @@ void UClockworkBirdComponent::Animate(int32 Index, FMechanism& Mechanism, double
 			Movers[Side]->SetRelativeLocation(FVector(Out * 19.5, 7.6 - Hop - 1.2 * Loud, 0));
 			Movers[Side]->SetRelativeRotation(FRotator(0, -Out * 20.0 * Loud, 0));
 			Movers[Side]->SetRelativeScale3D(FVector(-Out, 1, 1));
-			SetColor(Movers[Side], FMath::Lerp(Metal, GoldColor * 6.f, static_cast<float>(Loud)));
+			PuzzleVisuals::SetColor(Movers[Side], FMath::Lerp(Metal, GoldColor * 6.f, static_cast<float>(Loud)));
 		}
 		break;
 
@@ -229,7 +222,7 @@ void UClockworkBirdComponent::Animate(int32 Index, FMechanism& Mechanism, double
 			const double Age = Since(Beat, 0.5 + Leaf * 0.06, 1.0) * GetBeatSeconds();
 			const double Shake = Ring(Age, 6.0);
 			Movers[Leaf]->SetRelativeRotation(FRotator(0, 360.0 * Leaf / NumLeaves + 12.0 * Shake * FMath::Sin(Age * 40.0) + 6.0 * FMath::Sin(Beat * 0.8 + Leaf), 0));
-			SetColor(Movers[Leaf], LeafColor * static_cast<float>(1.0 + 2.5 * Shake));
+			PuzzleVisuals::SetColor(Movers[Leaf], LeafColor * static_cast<float>(1.0 + 2.5 * Shake));
 		}
 		break;
 

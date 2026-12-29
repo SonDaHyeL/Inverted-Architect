@@ -56,10 +56,10 @@ for (let t = 0; t < BARS * 4; t++) click(a, t, t % 2 ? 0.12 : 0.22, 60, 0.3, t %
 save('S_Watermill_Song', room(a, 0.3), 0.22);
 // 바퀴가 돌기 시작할 때: 쏟아지는 물과 춤곡의 끝맺음
 a = new Float64Array(R * 6);
-[50, 57, 62, 66, 69, 74, 78, 81, 86, 90].forEach((m, i) => tone(a, i * 0.09 / beat, hz(m), 0.55, pluck, 2.8, 0.002));
-for (const m of [38, 50, 57, 62, 66, 69]) breath(a, 0.9 / beat, m, 4.4, 0.17, { overtones: 7, dull: 1.4, attack: 0.35, release: 2 });
+[50, 57, 62, 66, 69, 74, 78, 81, 86, 90].forEach((m, i) => tone(a, i / 8, hz(m), 0.55, pluck, 2.8, 0.002));
+for (const m of [38, 50, 57, 62, 66, 69]) breath(a, 1, m, 4.4, 0.17, { overtones: 7, dull: 1.4, attack: 0.35, release: 2 });
 brush(a, 0.3 / beat, 0.16, 0.9, 0.3, 1.2);
-for (const [t, m] of [[1.2, 74], [1.5, 78], [1.8, 81], [2.1, 86]]) tone(a, t / beat, hz(m + 12), 0.3, box, 2);
+for (const [t, m] of [[2, 74], [2.5, 78], [3, 81], [4, 86]]) tone(a, t, hz(m + 12), 0.3, box, 2);
 save('S_Watermill_Chime', a, 0.42);
 
 metronome('S_Watermill_Metronome', 4);

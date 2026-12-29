@@ -28,7 +28,7 @@ UGreatTreeComponent::UGreatTreeComponent()
 	LoadAssets(TEXT("Tree"), Infos, PieceNames, BeatSeconds);
 
 	Grounds = {
-		{TEXT("Grass"), {0.05f, 0.19f, 0.03f}, LeafFinish},
+		{TEXT("Grass"), {0.12f, 0.27f, 0.03f}, LeafFinish},
 		{TEXT("Litter"), {0.6f, 0.24f, 0.04f}, LeafFinish},
 		{TEXT("Pebbles"), {0.3f, 0.26f, 0.2f}, StoneFinish}
 	};

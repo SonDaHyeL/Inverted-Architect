@@ -1,33 +1,35 @@
 #include "Game/GardenCaseComponent.h"
 
 #include "Components/StaticMeshComponent.h"
-#include "Puzzle/PuzzleOrientation.h"
+#include "Game/PuzzleVisuals.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-	constexpr double OpenDegrees = 66.0;
-	constexpr double EaveDistance = 35.6;	// Tools/make_garden_meshes.js의 EAVE
-	constexpr double EaveHeight = 40.2;
+	constexpr double OpenDegrees = 57.0;
+	constexpr double EaveDistance = 38.0;	// Tools/make_garden_meshes.js의 POST
+	constexpr double EaveHeight = 42.6;
 
-	const FLinearColor StoneColor(0.3f, 0.27f, 0.22f);
-	const FLinearColor PaintColor(0.62f, 0.7f, 0.62f);
+	const FLinearColor WalnutColor(0.17f, 0.07f, 0.028f);
+	const FLinearColor PaintColor(0.76f, 0.7f, 0.56f);
 	const FLinearColor BrassColor(0.85f, 0.5f, 0.15f);
-	const FLinearColor SoilColor(0.045f, 0.022f, 0.01f);
-	const FLinearColor MeadowColor(0.07f, 0.24f, 0.03f);
-	const FLinearColor VineColor(0.04f, 0.15f, 0.025f);
-	const FLinearColor RoseColor(0.75f, 0.12f, 0.2f);
-	const FPuzzleFinish StoneFinish{0.f, 0.85f, 0.02f};
-	const FPuzzleFinish PaintFinish{0.1f, 0.35f, 0.03f};
+	const FLinearColor MossColor(0.13f, 0.27f, 0.03f);
+	const FLinearColor VineColor(0.06f, 0.2f, 0.03f);
+	const FLinearColor RoseColor(0.72f, 0.03f, 0.05f);
+	const FLinearColor DaisyColor(0.88f, 0.86f, 0.78f);
+	const FLinearColor HeartColor(0.95f, 0.5f, 0.04f);
+	const FPuzzleFinish WalnutFinish{0.f, 0.4f, 0.03f};
+	const FPuzzleFinish PaintFinish{0.05f, 0.35f, 0.04f};
 	const FPuzzleFinish BrassFinish{0.95f, 0.24f, 0.03f};
-	const FPuzzleFinish LeafFinish{0.f, 0.65f, 0.03f};
-	const FPuzzleFinish RoseFinish{0.f, 0.5f, 0.05f};
+	const FPuzzleFinish LeafFinish{0.f, 0.6f, 0.04f};
+	const FPuzzleFinish PetalFinish{0.f, 0.5f, 0.06f};
 }
 
 UGardenCaseComponent::UGardenCaseComponent()
 {
-	const TCHAR* const Names[] = {TEXT("SM_Case_Base"), TEXT("SM_Case_Feet"), TEXT("SM_Case_Columns"), TEXT("SM_Box_CaseRim"), TEXT("SM_Garden_CaseFrame"), TEXT("SM_Garden_CasePane"), TEXT("SM_Garden_CaseSoil"),
-		TEXT("SM_Garden_CaseMeadow"), TEXT("SM_Garden_CaseRoofFrame"), TEXT("SM_Garden_CaseRoofPane"), TEXT("SM_Garden_CaseVine"), TEXT("SM_Garden_CaseRoses")};
+	const TCHAR* const Names[] = {TEXT("SM_Garden_CaseBase"), TEXT("SM_Garden_CasePosts"), TEXT("SM_Garden_CaseArches"), TEXT("SM_Garden_CaseEaves"), TEXT("SM_Garden_CaseBrass"), TEXT("SM_Garden_CaseGlass"),
+		TEXT("SM_Garden_CaseMoss"), TEXT("SM_Garden_CaseDaisies"), TEXT("SM_Garden_CaseHearts"), TEXT("SM_Garden_CaseVine"), TEXT("SM_Garden_CaseRoses"),
+		TEXT("SM_Garden_CaseRoofFrame"), TEXT("SM_Garden_CaseRoofBars"), TEXT("SM_Garden_CaseRoofPane")};
 	LoadMeshes(Names);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlassFinder(TEXT("/Game/Materials/M_Glass.M_Glass"));
 	GlassMaterial = GlassFinder.Object;
@@ -46,33 +48,28 @@ void UGardenCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double Fa
 	};
 
 	const FTransform Body(GetStanding());
-	AddPiece(0, TEXT("SM_Case_Base"), Body, -Up, StoneColor, StoneFinish);
-	AddPiece(0, TEXT("SM_Case_Feet"), Body, -Up, BrassColor, BrassFinish);
-	AddPiece(2, TEXT("SM_Case_Columns"), Body, Up, PaintColor, PaintFinish);
-	AddPiece(3, TEXT("SM_Box_CaseRim"), Body, Up, PaintColor, PaintFinish);
-	AddPiece(3, TEXT("SM_Garden_CaseSoil"), Body, Up, SoilColor, LeafFinish);
-	AddPiece(3, TEXT("SM_Garden_CaseMeadow"), Body, Up, MeadowColor, LeafFinish);
+	AddPiece(0, TEXT("SM_Garden_CaseBase"), Body, -Up, WalnutColor, WalnutFinish, true);
+	AddPiece(1, TEXT("SM_Garden_CasePosts"), Body, Up, PaintColor, PaintFinish);
+	AddPiece(2, TEXT("SM_Garden_CaseArches"), Body, Up, PaintColor, PaintFinish);
+	AddPiece(2, TEXT("SM_Garden_CaseBrass"), Body, Up, BrassColor, BrassFinish);
+	AddGlass(2, TEXT("SM_Garden_CaseGlass"), Body, Up, nullptr);
+	AddPiece(3, TEXT("SM_Garden_CaseEaves"), Body, Up, PaintColor, PaintFinish);
+	AddPiece(3, TEXT("SM_Garden_CaseMoss"), Body, Up, MossColor, LeafFinish);
+	AddPiece(5, TEXT("SM_Garden_CaseDaisies"), Body, FVector::ZeroVector, DaisyColor, PetalFinish);
+	AddPiece(5, TEXT("SM_Garden_CaseHearts"), Body, FVector::ZeroVector, HeartColor, PetalFinish);
 	AddPiece(5, TEXT("SM_Garden_CaseVine"), Body, FVector::ZeroVector, VineColor, LeafFinish);
-	AddPiece(5, TEXT("SM_Garden_CaseRoses"), Body, FVector::ZeroVector, RoseColor, RoseFinish);
+	AddPiece(5, TEXT("SM_Garden_CaseRoses"), Body, FVector::ZeroVector, RoseColor, PetalFinish);
 	for (const EPuzzleDir Dir : AllPuzzleDirs)
 	{
 		const FVector Out(PuzzleDirToVector(Dir));
 		if (FMath::Abs(FVector::DotProduct(Out, Up)) < 0.5)
 		{
-			const FTransform Panel(FPuzzleOrientation::Align(FVector::UpVector, Out), Out * FaceDistance);
-			AddPiece(1, TEXT("SM_Garden_CaseFrame"), Panel, Out, PaintColor, PaintFinish);
-			AddGlass(1, TEXT("SM_Garden_CasePane"), Panel, Out, nullptr);
-
 			// 경첩의 +X가 바깥, +Z가 위이다.
-			USceneComponent* Hinge = NewObject<USceneComponent>(GetOwner());
-			Hinge->SetupAttachment(this);
-			Hinge->SetRelativeLocationAndRotation(Out * EaveDistance + Up * EaveHeight, FRotationMatrix::MakeFromXZ(Out, Up).ToQuat());
-			Hinge->RegisterComponent();
-			USceneComponent* Leaf = NewObject<USceneComponent>(GetOwner());
-			Leaf->SetupAttachment(Hinge);
-			Leaf->RegisterComponent();
+			USceneComponent* Hinge = PuzzleVisuals::AddPivot(this, FTransform(FRotationMatrix::MakeFromXZ(Out, Up).ToQuat(), Out * EaveDistance + Up * EaveHeight));
+			USceneComponent* Leaf = PuzzleVisuals::AddPivot(Hinge);
 			Hinges.Add(Leaf);
 			AddPiece(4, TEXT("SM_Garden_CaseRoofFrame"), FTransform::Identity, FVector(0.5, 0, 0.7), PaintColor, PaintFinish, false, Leaf);
+			AddPiece(4, TEXT("SM_Garden_CaseRoofBars"), FTransform::Identity, FVector(0.5, 0, 0.7), BrassColor, BrassFinish, false, Leaf);
 			AddGlass(4, TEXT("SM_Garden_CaseRoofPane"), FTransform::Identity, FVector(0.5, 0, 0.7), Leaf);
 		}
 	}

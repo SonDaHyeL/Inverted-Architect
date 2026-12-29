@@ -14,16 +14,19 @@ public:
 
 	virtual void Build(const TMap<FName, EPuzzleDir>& Faces, double FaceDistance) override;
 	virtual void Animate(double DeltaSeconds, double Beat, double Open) override;
-	virtual double GetViewDistance() const override { return 165.0; }
+	virtual double GetViewDistance() const override { return 230.0; }
 	virtual double GetViewYaw() const override { return 30.0; }
-	virtual double GetViewHeight() const override { return -12.0; }
-	virtual double GetFootDepth() const override { return 50.0; }
+	virtual double GetViewHeight() const override { return -14.0; }
+	virtual double GetFootDepth() const override { return 46.0; }
 
 private:
 	/** 큰 물레바퀴의 축. */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Wheel;
 
+	/** 용마루 앞의 바람개비. */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Pinwheel;
 	/** 바퀴 아래에서 이는 물거품. */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Foam;

@@ -1,8 +1,10 @@
 #include "Game/CubeDeviceComponent.h"
 
+#include "Algo/Find.h"
 #include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Game/PuzzleVisuals.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Puzzle/PuzzleOrientation.h"
@@ -15,6 +17,41 @@ namespace
 	constexpr float FadeInSpeed = 2.5f;
 	constexpr float FadeOutSpeed = 6.f;
 	constexpr float MetronomeLoudness = 0.4f;	// 메트로놈은 귀 기울이면 들릴 만큼만
+	constexpr float HushDepth = 0.55f;		// 마지막 종이 울릴 때 노래를 줄이는 정도
+
+	/** 노래마다 한 마디의 박 수와 마디마다의 화음. Tools/make_*_music.js의 chords와 같아야 한다. */
+	struct FSong
+	{
+		const TCHAR* Prefix;
+		int32 BeatsPerBar;
+		const TCHAR* Chords;
+	};
+	constexpr FSong Songs[] = {
+		{TEXT("Clock"), 4, TEXT("C Am F G Em Am Dm G")},
+		{TEXT("Box"), 3, TEXT("G Em C D G Bm C D Em Bm C G Am D G D")},
+		{TEXT("Bird"), 4, TEXT("F Dm Bb C F Am Bb C Dm Am Bb F Gm C F C")},
+		{TEXT("Train"), 4, TEXT("G G C G G Em Am D G G C G C G D G")},
+		{TEXT("Lighthouse"), 3, TEXT("D A Bm G D G A D Bm F#m G D G D Em A D A Bm G D G A D")},
+		{TEXT("Globe"), 4, TEXT("D Bm G A D F#m G A Bm G D Em G A D D")},
+		{TEXT("Garden"), 4, TEXT("G D Em C G C Am D Em Bm C G Am C D G")},
+		{TEXT("Watermill"), 4, TEXT("D G D A Bm G A D G D Em A Bm F#m G D")},
+		{TEXT("Pond"), 4, TEXT("Am C D Am F C G Am F G Em Am")},
+		{TEXT("Tree"), 4, TEXT("F C Dm Bb F Gm C F Bb F Gm Dm Bb Am C F")},
+		{TEXT("Island"), 4, TEXT("C F G C Am F G C F C Dm G F Em G C")},
+		{TEXT("Seasons"), 4, TEXT("G D C G C D Bm Em Am Em B Em C G Cm D")},
+		{TEXT("Reef"), 4, TEXT("Eb Cm Ab Bb Eb Gm Ab Bb Fm Gm Ab Bb")},
+		{TEXT("Pearl"), 4, TEXT("D E G D Bm E G A F#m Bm Em A")},
+		{TEXT("Wreck"), 4, TEXT("Dm C Dm A F C Gm A Dm Bb Gm Dm")},
+		{TEXT("Sub"), 4, TEXT("C D C G Am D F G Em Am D G")},
+		{TEXT("Temple"), 4, TEXT("Am D Am G C G D Em Am D G Am")},
+		{TEXT("Whale"), 4, TEXT("E B C#m A E G#m A B C#m G#m A B")},
+		{TEXT("Rocket"), 4, TEXT("F C Dm Bb F C Bb C Gm Bb F C")},
+		{TEXT("Saucer"), 4, TEXT("G Em C D G B Em C Am D G D")},
+		{TEXT("Rover"), 4, TEXT("D E Bm A D E G A Bb C D D")},
+		{TEXT("Robot"), 4, TEXT("C Em F Fm C D F G Am Em F Fm")},
+		{TEXT("Station"), 4, TEXT("A F#m D Dm A C#m F G D E F G")},
+		{TEXT("Wormhole"), 4, TEXT("Em Cm Em Cm G Eb Bm C Em Cm Am B")}
+	};
 }
 
 const FLinearColor UCubeDeviceComponent::Metal(0.6f, 0.33f, 0.1f);
@@ -36,6 +73,17 @@ UCubeDeviceComponent::UCubeDeviceComponent()
 void UCubeDeviceComponent::LoadAssets(const TCHAR* Prefix, TConstArrayView<FCubeMechanismInfo> Infos, TConstArrayView<const TCHAR*> PieceNames, double NewBeatSeconds)
 {
 	SecondsPerBeat = NewBeatSeconds;
+	const FSong* Song = Algo::FindByPredicate(Songs, [Prefix](const FSong& Each) { return FCString::Strcmp(Each.Prefix, Prefix) == 0; });
+	check(Song);
+	BeatsPerBar = Song->BeatsPerBar;
+	TArray<FString> Names;
+	FString(Song->Chords).ParseIntoArrayWS(Names);
+	for (const FString& Name : Names)
+	{
+		constexpr int32 Naturals[] = {9, 11, 0, 2, 4, 5, 7};	// A부터 G까지
+		const int32 Shift = Name.Contains(TEXT("#")) ? 1 : Name.Contains(TEXT("b"), ESearchCase::CaseSensitive) ? 11 : 0;
+		Chords.Add({(Naturals[Name[0] - 'A'] + Shift) % 12, Name.EndsWith(TEXT("m"))});
+	}
 	const auto FindMesh = [](const FString& Name) { return ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Meshes/%s.%s"), *Name, *Name)).Object; };
 	const auto FindSound = [Prefix](const TCHAR* Name) { return ConstructorHelpers::FObjectFinder<USoundBase>(*FString::Printf(TEXT("/Game/Audio/S_%s_%s.S_%s_%s"), Prefix, Name, Prefix, Name)).Object; };
 	for (const TCHAR* Name : PieceNames)
@@ -75,17 +123,9 @@ void UCubeDeviceComponent::AddMechanism(int32 Mechanism, EPuzzleDir Out, const F
 	const FVector Normal(PuzzleDirToVector(Out));
 	const bool bHasUp = !Up.IsNearlyZero() && FMath::IsNearlyZero(FVector::DotProduct(Up, Normal));
 	FMechanism& Made = Mechanisms[Mechanism];
-	Made.Root = NewObject<USceneComponent>(GetOwner());
-	Made.Root->SetupAttachment(this);
-	Made.Root->SetRelativeLocationAndRotation(Center, bHasUp ? FRotationMatrix::MakeFromZY(Normal, -Up).ToQuat() : FPuzzleOrientation::Align(FVector::UpVector, Normal));
-	Made.Root->RegisterComponent();
+	Made.Root = PuzzleVisuals::AddPivot(this, FTransform(bHasUp ? FRotationMatrix::MakeFromZY(Normal, -Up).ToQuat() : FPuzzleOrientation::Align(FVector::UpVector, Normal), Center));
 	BuildMechanism(Mechanism, Made);
 	Made.Root->SetVisibility(false, true);
-}
-
-void UCubeDeviceComponent::SetColor(UStaticMeshComponent* Mesh, const FLinearColor& Color)
-{
-	CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), Color);
 }
 
 double UCubeDeviceComponent::StepOnBeat(double Beat) const
@@ -112,6 +152,10 @@ void UCubeDeviceComponent::SetAwake(int32 Mechanism, bool bAwake)
 void UCubeDeviceComponent::StartClock()
 {
 	ClockStart = FPlatformTime::Seconds();
+	if (bSilent)
+	{
+		return;
+	}
 	if (!Metronome)
 	{
 		UGameplayStatics::PrimeSound(ChimeSound);
@@ -131,6 +175,10 @@ void UCubeDeviceComponent::StartMusic()
 {
 	bPlaying = true;
 	StartClock();	// 같은 프레임에 함께 틀어야 메트로놈과 음악이 어긋나지 않는다.
+	if (bSilent)
+	{
+		return;
+	}
 	if (Voices.IsEmpty())
 	{
 		for (USoundBase* Layer : Layers)
@@ -182,6 +230,28 @@ float UCubeDeviceComponent::GetSecondsToBeat(float MinSeconds, double Step) cons
 	return MinSeconds + (FMath::CeilToDouble(Earliest) - Earliest) * Step * SecondsPerBeat;
 }
 
+double UCubeDeviceComponent::GetBeatsToBar(double Beat) const
+{
+	const double Bars = Beat / BeatsPerBar;
+	return (FMath::CeilToDouble(Bars - 1.e-4) - Bars) * BeatsPerBar;
+}
+
+int32 UCubeDeviceComponent::GetChordNote(double Beat, int32 Lowest) const
+{
+	// 음악이 시작되기 전에는 첫 화음이 울린다고 본다. 박자가 바뀌기 직전이면 다음 화음으로 친다.
+	const FChord& Chord = Chords[bPlaying ? FMath::FloorToInt32(FMath::Max(Beat + 0.1, 0.0) / BeatsPerBar) % Chords.Num() : 0];
+	int32 Note = Lowest;
+	while (true)
+	{
+		const int32 Above = (Note + 120 - Chord.Root) % 12;
+		if (Above == 0 || Above == (Chord.bMinor ? 3 : 4) || Above == 7)
+		{
+			return Note;
+		}
+		++Note;
+	}
+}
+
 void UCubeDeviceComponent::SetFinale(float NewWind, float NewGold)
 {
 	if (NewWind >= 1.f && Wind < 1.f)
@@ -225,9 +295,9 @@ void UCubeDeviceComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 		{
 			Mechanism.Root->SetVisibility(bShown, true);
 		}
-		if (bPlaying && Voices[Index])
+		if (Voices.IsValidIndex(Index) && bPlaying && Voices[Index])
 		{
-			const float Target = Goal * Volume;
+			const float Target = Goal * Volume * (1.f - HushDepth * Hush);
 			const float Now = Voices[Index]->VolumeMultiplier;
 			Voices[Index]->SetVolumeMultiplier(FMath::FInterpTo(Now, Target, DeltaTime, Target > Now ? FadeInSpeed : FadeOutSpeed));
 		}

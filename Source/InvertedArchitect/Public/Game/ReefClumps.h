@@ -38,6 +38,8 @@ enum class EReefClump : uint8
 	Valve,
 	Stack,
 	Barnacles,
+	/** 신전의 항아리. */
+	Urn,
 	Num
 };
 

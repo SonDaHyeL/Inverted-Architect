@@ -7,12 +7,13 @@
 class UCubeCaseComponent;
 class UCubeDeviceComponent;
 
-/** 시작 화면에서 큐브를 나누는 묶음. 몸통의 재질도 여기에 맞춘다. */
+/** 진열장에서 큐브를 나누는 묶음. 묶음마다 선반 한 단을 쓴다. 몸통의 재질도 여기에 맞춘다. */
 enum class EPuzzleTheme : uint8
 {
 	Workshop,	// 금속
 	Nature,		// 이끼가 번지는 돌
-	Sea			// 산호가 번지는 젖은 바위
+	Sea,		// 산호가 번지는 젖은 바위
+	Space		// 외계. 우주선의 매끈한 금속
 };
 
 /** 바다 묶음의 큐브를 꾸미는 모습. USeaSceneComponent가 쓴다. */
@@ -22,10 +23,24 @@ enum class ESeaStyle : uint8
 	Pearl,	// 조가비와 진주가 박힌 모래빛 돌
 	Wreck,	// 쇠를 두른 낡은 널빤지
 	Submarine,	// 못을 박은 청록 철판
+	Temple,	// 금줄을 두른 청록 대리석
 	Whale	// 산호와 해초가 자란 푸른 돌
 };
 
-inline constexpr ESeaStyle AllSeaStyles[] = {ESeaStyle::Reef, ESeaStyle::Pearl, ESeaStyle::Wreck, ESeaStyle::Submarine, ESeaStyle::Whale};
+inline constexpr ESeaStyle AllSeaStyles[] = {ESeaStyle::Reef, ESeaStyle::Pearl, ESeaStyle::Wreck, ESeaStyle::Submarine, ESeaStyle::Temple, ESeaStyle::Whale};
+
+/** 외계 묶음의 큐브마다 다른 몸통의 모습. CubeBody가 쓴다. */
+enum class EAlienStyle : uint8
+{
+	Rocket,	// 둥근 창과 환기구가 달린 선체
+	Saucer,	// 미스터리 서클이 빛나는 진줏빛 금속
+	Rover,	// 주황 줄눈에 바퀴와 사다리를 매단 짐칸
+	Robot,	// 단추와 계기, 톱니바퀴가 달린 장난감
+	Station,	// 태양 전지판과 철골을 두른 모듈
+	Wormhole	// 별자리를 금으로 새긴 별하늘 돌
+};
+
+inline constexpr EAlienStyle AllAlienStyles[] = {EAlienStyle::Rocket, EAlienStyle::Saucer, EAlienStyle::Rover, EAlienStyle::Robot, EAlienStyle::Station, EAlienStyle::Wormhole};
 
 /** 공방에서 고를 수 있는 큐브 하나. 새 큐브는 GetPuzzleCubes에 한 줄을 더해 만든다. */
 struct FPuzzleCube
@@ -43,8 +58,9 @@ struct FPuzzleCube
 	FLinearColor ClearedColor;
 	EPuzzleTheme Theme = EPuzzleTheme::Workshop;
 	ESeaStyle Sea = ESeaStyle::Reef;
+	EAlienStyle Alien = EAlienStyle::Rocket;
 
-	bool IsStone() const { return Theme != EPuzzleTheme::Workshop; }
+	bool IsStone() const { return Theme == EPuzzleTheme::Nature || Theme == EPuzzleTheme::Sea; }
 };
 
 INVERTEDARCHITECT_API const TArray<FPuzzleCube>& GetPuzzleCubes();

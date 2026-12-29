@@ -1,6 +1,7 @@
 #include "Game/NatureDeviceComponent.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 
 namespace
 {
@@ -15,11 +16,6 @@ namespace
 	double Ring(double Seconds, double Decay)
 	{
 		return FMath::Exp(-Seconds * Decay);
-	}
-
-	FVector Around(double Radius, double Degrees)
-	{
-		return FRotator(0, Degrees, 0).RotateVector(FVector(Radius, 0, 0));
 	}
 
 	/** 돌아다녀서 뿌리가 없는 것. */
@@ -185,17 +181,17 @@ void UNatureDeviceComponent::Animate(int32 Index, FMechanism& Mechanism, double 
 			}
 
 			double Dry = 1.0;
-			const FVector Place = Around(Radius, Degrees);
+			const FVector Place = PuzzleVisuals::Around(Radius, Degrees);
 			if (Roams(Plants.Motion))
 			{
 				Height += WaterLift * (1.0 - StayDry(Mechanism, Shrunk[RingIndex][Plant], Place));
 			}
 			else if (Plants.Motion != ENatureMotion::Ripple)
 			{
-				Dry = FMath::Max(StayDry(Mechanism, Shrunk[RingIndex][Plant], Around(Plants.Radius + (Plants.Motion == ENatureMotion::Spin ? 0.0 : PlantReach), Degrees)), 0.01);
+				Dry = FMath::Max(StayDry(Mechanism, Shrunk[RingIndex][Plant], PuzzleVisuals::Around(Plants.Radius + (Plants.Motion == ENatureMotion::Spin ? 0.0 : PlantReach), Degrees)), 0.01);
 			}
 			const FQuat Facing = FRotator(0, Heading, 0).Quaternion();
-			const FVector Root = Around(Plants.Radius, Degrees);
+			const FVector Root = PuzzleVisuals::Around(Plants.Radius, Degrees);
 			const FVector Location = Roams(Plants.Motion) || Plants.Motion == ENatureMotion::Ripple ? Place + FVector(0, 0, Height) : Root + (Place - Root) * Dry;
 			const bool bFlat = Plants.Motion == ENatureMotion::Ripple;
 			for (const FNaturePiece& Piece : Plants.Pieces)
@@ -208,7 +204,7 @@ void UNatureDeviceComponent::Animate(int32 Index, FMechanism& Mechanism, double 
 					Mesh->SetRelativeScale3D(Scale * FVector(1, Piece.bWing ? Mirror : 1.0, 1) * (bFlat ? 1.0 : Plants.Size * Dry));
 					if (Light > 0 || Plants.Motion == ENatureMotion::Twinkle)
 					{
-						SetColor(Mesh, (Plant % 2 ? Piece.OtherColor : Piece.Color) * static_cast<float>(1.0 + Light));
+						PuzzleVisuals::SetColor(Mesh, (Plant % 2 ? Piece.OtherColor : Piece.Color) * static_cast<float>(1.0 + Light));
 					}
 				}
 			}

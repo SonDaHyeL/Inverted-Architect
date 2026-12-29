@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Game/PuzzleVisuals.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -69,15 +70,8 @@ void USubmarineCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double
 		Puffs.Last()->SetCastShadow(false);
 		Puffs.Last()->SetVisibility(false);
 	}
-	Cabin = NewObject<UPointLightComponent>(GetOwner());
-	Cabin->SetupAttachment(Scope->GetAttachParent());
-	Cabin->SetRelativeLocation(FVector(58, 0, 14));
-	Cabin->SetLightColor(FLinearColor(1.f, 0.75f, 0.45f));
-	Cabin->SetAttenuationRadius(110.f);
-	Cabin->SetCastShadows(false);
+	Cabin = PuzzleVisuals::AddLight(Scope->GetAttachParent(), FVector(58, 0, 14), FLinearColor(1.f, 0.75f, 0.45f), 110.f);
 	Cabin->SetSpecularScale(0.2f);
-	Cabin->SetIntensity(0);
-	Cabin->RegisterComponent();
 }
 
 void USubmarineCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
