@@ -23,6 +23,8 @@ public:
 	virtual double GetFootDepth() const override { return 82.0; }
 
 private:
+	double FirstBar = 0;
+
 	/** 기계에서 나온 껌볼. 차례로 접시에 떨어졌다가 탁자로 굴러간다. */
 	TArray<USceneComponent*> Rolling;
 	TArray<USceneComponent*> Pile;

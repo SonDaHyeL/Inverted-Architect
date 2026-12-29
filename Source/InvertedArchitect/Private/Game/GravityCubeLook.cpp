@@ -561,7 +561,9 @@ void AGravityCubeManager::UpdateColors()
 			HatchBases[Index]->SetVisibility(Bump.Phase == ShownPhase, true);
 			PuzzleVisuals::SetColor(HatchLamps[Index], Bump.bSunk == bShownHatchesTurned ? SinksColor : RisesColor);
 		}
-		BumpHeights[Index] = FMath::FInterpConstantTo(BumpHeights[Index], bUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 1.f / GateSeconds);
+		// 해치는 회전이 딱 걸리는 박자에 맞춰 다 움직인다.
+		const float MoveSeconds = Bump.bHatch && bHatchMoves && Stage == EStage::Turning ? FMath::Max(StageDuration * LatchPoint, 0.05f) : GateSeconds;
+		BumpHeights[Index] = FMath::FInterpConstantTo(BumpHeights[Index], bUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 1.f / MoveSeconds);
 		BumpMeshes[Index]->SetVisibility(Bump.Phase == ShownPhase && (BumpHeights[Index] > 0 || Bump.bHatch));
 	}
 

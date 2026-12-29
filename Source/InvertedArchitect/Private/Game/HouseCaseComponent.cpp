@@ -252,6 +252,7 @@ void UHouseCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
 {
 	Turned = Open > 0 ? Turned + DeltaSeconds : 0;
 	const double Move = Grow(Open, 0.1, 0.9);
+	const double Flow = FlowBeats(Beat, Move);
 	// 문이 활짝 열리고 집 안의 불이 켜진다.
 	Door->SetRelativeRotation(FRotator(0, FMath::Lerp(-62.0, -112.0, Grow(Open, 0.0, 0.6)) + 2.0 * Move * FMath::Sin(Beat * UE_DOUBLE_PI / 2.0), 0));
 	const double Lit = Grow(Open, 0.2, 0.5);
@@ -262,21 +263,20 @@ void UHouseCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
 	// 굴뚝에서 솜사탕이 뭉게뭉게 피어오른다.
 	for (int32 Index = 0; Index < Smoke.Num(); ++Index)
 	{
-		const double Share = FMath::Frac(Beat / 12.0 * Move + static_cast<double>(Index) / Smoke.Num());
+		const double Share = FMath::Frac(Flow / 12.0 + static_cast<double>(Index) / Smoke.Num());
 		Smoke[Index]->SetRelativeLocationAndRotation(ChimneyTop + FVector(-6.0 * Share, 9.0 * FMath::Sin(Share * 4.0 + 0.4) + 10.0 * Share, 52.0 * Share), FRotator(0, 90.0 * Index + 60.0 * Share, 0));
 		SetSize(Smoke[Index], (0.55 + 0.75 * Share) * FMath::Clamp(FMath::Min(Share * 7.0, (1.0 - Share) * 3.5), 0.0, 1.0));
 	}
 	for (int32 Index = 0; Index < Whirls.Num(); ++Index)
 	{
-		Whirls[Index]->SetRelativeRotation(FRotator(0, 0, (Index % 2 ? -24.0 : 24.0) * Move * Beat));
+		Whirls[Index]->SetRelativeRotation(FRotator(0, 0, (Index % 2 ? -24.0 : 24.0) * Flow));
 	}
 
 	const bool bOutside = Open > 0 && !IsExhibit();
 	const double Radius = FMath::Lerp(DomeStart, DomeRadius, FMath::Pow(FMath::SmoothStep(0.0, 0.62, Open), 3.0));
-	const double Under = bOutside ? FMath::SmoothStep(0.3, 0.8, Open) : 0.0;
-	Sky->SetVisibility(bOutside);
-	Sky->SetRelativeScale3D(FVector(Radius / 100.0));
-	Land->SetVisibility(Under > 0, true);
+	const double Under = bOutside ? FMath::SmoothStep(0.46, 0.9, Open) : 0.0;	// 하늘이 카메라를 삼킨 다음에 땅이 솟는다.
+	SetSky(*Sky, bOutside ? Radius : 0.0);
+	SetScenery(*Land, Under > 0);
 	Land->SetRelativeLocation(FVector(0, 0, -LandRise * (1.0 - Under)));
 	constexpr double Brightness[] = {5600.0, 2800.0, 2600.0};
 	for (int32 Index = 0; Index < Lights.Num(); ++Index)

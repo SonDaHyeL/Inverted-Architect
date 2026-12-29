@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Game/PuzzleCube.h"
 #include "Puzzle/PuzzleOrientation.h"
 #include "Puzzle/PuzzleSession.h"
 #include "Puzzle/PuzzleSolver.h"
@@ -1406,11 +1407,36 @@ bool FPuzzleDragTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleThemesTest, "InvertedArchitect.Puzzle.Themes", PuzzleTests::Flags)
+bool FPuzzleThemesTest::RunTest(const FString&)
+{
+	const TArray<FPuzzleCube>& Cubes = GetPuzzleCubes();
+	const int32 Last = static_cast<int32>(Cubes.Last().Theme);
+	TestEqual(TEXT("Only the first theme is open at first"), CountOpenThemes({}), 1);
+	TSet<int32> Done;
+	for (int32 Index = 0; Index < Cubes.Num(); ++Index)
+	{
+		const int32 Theme = static_cast<int32>(Cubes[Index].Theme);
+		// 진열장은 번호가 테마의 차례대로라고 보고 모형을 만든다.
+		TestTrue(TEXT("Cubes are listed in theme order"), Index == 0 || Theme - static_cast<int32>(Cubes[Index - 1].Theme) == 0 || Theme - static_cast<int32>(Cubes[Index - 1].Theme) == 1);
+		TestEqual(*FString::Printf(TEXT("Themes open before cube %d is done"), Index), CountOpenThemes(Done), Theme + 1);
+		const TSet<int32> Open = FindOpenCubes(Done);
+		TestTrue(*FString::Printf(TEXT("Cube %d waits for the one before it"), Index), Open.Num() == Index + 1 && Open.Contains(Index));
+		Done.Add(Index);
+	}
+	TestEqual(TEXT("Everything is open in the end"), CountOpenThemes(Done), Last + 1);
+	TestEqual(TEXT("Every cube is out in the end"), FindOpenCubes(Done).Num(), Cubes.Num());
+	Done.Remove(0);
+	TestEqual(TEXT("A later theme never opens before an earlier one is finished"), CountOpenThemes(Done), 1);
+	TestEqual(TEXT("Finished cubes stay out"), FindOpenCubes(Done).Num(), Cubes.Num());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleSoundsTest, "InvertedArchitect.Puzzle.Sounds", PuzzleTests::Flags)
 bool FPuzzleSoundsTest::RunTest(const FString&)
 {
 	// 효과음이 되풀이되게 저장되면 한 번 난 소리가 그치지 않고 겹쳐 쌓인다.
-	TArray<FString> Names = {TEXT("S_Bubble"), TEXT("S_Warp"), TEXT("S_Tunnel"), TEXT("S_Caramel"), TEXT("S_Jelly")};
+	TArray<FString> Names = {TEXT("S_Bubble"), TEXT("S_Warp"), TEXT("S_Tunnel"), TEXT("S_Hatch"), TEXT("S_Caramel"), TEXT("S_Jelly"), TEXT("S_UI_Hover"), TEXT("S_UI_Click"), TEXT("S_UI_Back"), TEXT("S_UI_Touch"), TEXT("S_UI_Pick"), TEXT("S_UI_Slide"), TEXT("S_UI_Place"), TEXT("S_UI_Unlock")};
 	for (const TCHAR* Theme : {TEXT("Workshop"), TEXT("Nature"), TEXT("Sea"), TEXT("Space"), TEXT("Candy")})
 	{
 		for (const TCHAR* Name : {TEXT("Turn"), TEXT("Bias"), TEXT("Land"), TEXT("Lock"), TEXT("Note")})

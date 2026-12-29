@@ -32,7 +32,7 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
 for name in import_all('Audio/*.wav', '/Game/Audio'):
     wave = U.load_asset('/Game/Audio/' + name)
     # 음악의 겹만 되풀이한다. 효과음까지 되풀이하면 한 번 난 소리가 그치지 않는다.
-    once = name.endswith(('_Chime', '_Bubble', '_Turn', '_Bias', '_Land', '_Lock', '_Note', '_Warp', '_Tunnel', '_Caramel', '_Jelly'))
+    once = name.startswith('S_UI_') or name.endswith(('_Chime', '_Bubble', '_Turn', '_Bias', '_Land', '_Lock', '_Note', '_Warp', '_Tunnel', '_Hatch', '_Caramel', '_Jelly'))
     wave.set_editor_property('looping', not once)
     if not once:
         # 아직 안 들리는 겹도 같은 자리에서 계속 돌아야 박자가 맞는다.
@@ -40,6 +40,22 @@ for name in import_all('Audio/*.wav', '/Game/Audio'):
         wave.set_editor_property('loading_behavior', U.SoundWaveLoadingBehavior.FORCE_INLINE)
     U.EditorAssetLibrary.save_loaded_asset(wave)
     U.log('sound %s %.4f' % (name, wave.get_editor_property('duration')))
+
+# 화면에 그대로 그리는 그림. 색이 뭉개지지 않게 압축하지 않는다.
+for name in import_all('Textures/*.png', '/Game/Textures'):
+    texture = U.load_asset('/Game/Textures/' + name)
+    texture.set_editor_property('compression_settings', U.TextureCompressionSettings.TC_EDITOR_ICON)
+    texture.set_editor_property('mip_gen_settings', U.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    texture.set_editor_property('lod_group', U.TextureGroup.TEXTUREGROUP_UI)
+    texture.set_editor_property('never_stream', True)
+    U.EditorAssetLibrary.save_loaded_asset(texture)
+    U.log('texture %s %d x %d' % (name, texture.blueprint_get_size_x(), texture.blueprint_get_size_y()))
+
+for name in import_all('Fonts/*.ttf', '/Game/Fonts'):
+    font = U.load_asset('/Game/Fonts/' + name)
+    font.set_editor_property('loading_policy', U.FontLoadingPolicy.INLINE)
+    U.EditorAssetLibrary.save_loaded_asset(font)
+    U.log('font ' + name)
 
 # 돌아가는 물건에 쓰는 나무. M_Wood는 월드 좌표를 써서 물건이 돌면 무늬가 흐른다.
 if not U.EditorAssetLibrary.does_asset_exist('/Game/Materials/M_Case'):

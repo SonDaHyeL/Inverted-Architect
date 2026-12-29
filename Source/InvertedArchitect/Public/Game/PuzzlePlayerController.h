@@ -5,9 +5,13 @@
 #include "PuzzlePlayerController.generated.h"
 
 class AGravityCubeManager;
+enum class EPuzzleUiSound : uint8;
 class APuzzleCameraPawn;
 class AShelfSet;
 class SPuzzleScreen;
+class UFontFace;
+class USoundBase;
+class UTexture2D;
 enum class EPuzzleScreen : uint8;
 
 /** 마우스와 키보드 입력을 큐브 조작과 시점 이동으로 바꾼다. */
@@ -17,6 +21,8 @@ class INVERTEDARCHITECT_API APuzzlePlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	APuzzlePlayerController();
+
 	virtual void PlayerTick(float DeltaTime) override;
 
 	/** 시작 화면이나 메뉴를 닫고 퍼즐로 돌아간다. */
@@ -40,6 +46,11 @@ private:
 	void OpenMenu();
 	/** 시작 화면으로 돌아간다. */
 	void OpenTitle();
+	/** 완성한 큐브가 있으면 그중 하나를 풀던 큐브 대신 탁자에 올린다. Index를 주면 그 큐브를 올린다. */
+	void ShowTitleModel(int32 Index = INDEX_NONE);
+	/** 완성품을 치우고 풀던 큐브를 되돌려 놓는다. */
+	void HideTitleModel();
+	void SetTableCubeShown(bool bShown);
 	/** 진열장에서 공방의 시점으로 돌아온다. */
 	void LeaveShelf();
 	/** 가리킨 큐브를 앞으로 내고, 누르면 그 큐브를 시작한다. */
@@ -50,7 +61,17 @@ private:
 	/** 월드 위치가 화면에서 차지하는 자리. 왼쪽 위가 (0, 0), 오른쪽 아래가 (1, 1)이다. */
 	FVector2D GetScreenSpot(const FVector& Location) const;
 	void PlayNextCube();
+	/** 탁자의 큐브를 처음 상태의 다른 큐브로 바꾼다. */
+	void ChangeCube(int32 Index);
+	/** 완성한 기록과 열린 선반을 모두 지우고 처음으로 돌아간다. 시작 화면에서만 부른다. */
+	void ResetProgress();
+	/** 다음 큐브가 있고 그 선반이 나와 있는지. */
 	bool HasNextCube() const;
+	/** 테마를 다 끝내서 진열장에 가면 새 선반이 열리는지. */
+	bool HasNewShelf() const;
+	/** 진열장에 나와 있는 선반의 수를 저장한다. 다음에 켜면 이미 나와 있다. */
+	void SaveOpenRows();
+	void PlayUiSound(EPuzzleUiSound Sound) const;
 	bool IsCubeDone(int32 Index) const { return DoneCubes.Contains(Index); }
 	/** 완성한 큐브를 기억해 진열장에 완성품으로 놓는다. */
 	void MarkCubeDone();
@@ -88,7 +109,7 @@ private:
 	/** 구멍들이 서로 반대쪽에 있어서 어디서 봐도 하나는 가려지는지. */
 	bool AreHolesOpposite() const;
 
-	FText GetPhaseText() const;
+	FText GetGoalText() const;
 	FText GetNoticeText() const;
 
 	UPROPERTY()
@@ -96,6 +117,25 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<AShelfSet> Shelf;
+
+	/** 시작 화면의 탁자에 올려 둔 완성품. */
+	UPROPERTY()
+	TObjectPtr<AGravityCubeManager> TitleModel;
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> Logo;
+
+	/** SPuzzleScreen::FontNames의 순서이다. */
+	UPROPERTY()
+	TArray<TObjectPtr<UFontFace>> UiFonts;
+
+	/** 단추와 판의 그림. SPuzzleScreen::ArtNames의 순서이다. */
+	UPROPERTY()
+	TArray<TObjectPtr<UTexture2D>> UiArt;
+
+	/** EPuzzleUiSound의 순서이다. */
+	UPROPERTY()
+	TArray<TObjectPtr<USoundBase>> UiSounds;
 
 	/** 어두워지는 중에만 있다. */
 	TFunction<void()> PendingSwitch;
@@ -130,7 +170,12 @@ private:
 	/** 완성품을 보여주는 카메라. 큐브를 바꿔도 부드럽게 돌아온다. */
 	double Showcase = 0;
 
+	/** 시작 화면에서 탁자를 오른쪽으로 밀어 두는 정도. */
+	double Aside = 1;
+
 	TSet<int32> DoneCubes;
+	int32 SavedRows = 1;
+	bool bPretending = false;	// 완성한 척하는 동안에는 저장하지 않는다.
 	EPuzzleScreen Screen{};	// 시작 화면부터
 	float Volume = 0.8f;
 	TSharedPtr<SPuzzleScreen> Hud;

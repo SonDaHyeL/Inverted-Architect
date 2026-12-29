@@ -26,8 +26,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogPuzzleAutoPlay, Log, All);
  * key=Z 는 키 하나, down=/up= 은 누른 채 두기와 떼기, mouse=X:Y 는 마우스 이동, wait=초 는 기다리기,
  * grab=X:Y 는 화면의 그 픽셀을 왼쪽 버튼으로 잡기, drag=X:Y 는 거기까지 끌기, drop 은 놓기, click=X:Y 는 누르기,
  * exec=명령 은 콘솔 명령 실행, cube=번호 는 큐브 바꾸기 (0 시계, 1 오르골).
- * shelf 는 진열장 열기, done=개수 는 앞에서부터 그만큼 완성한 것으로 보이기 (저장하지 않는다), point=X:Y 는 누르지 않고 가리키기.
+ * shelf 는 진열장 열기, done=개수 는 앞에서부터 그만큼 완성한 것으로 보이기 (저장하지 않는다. 시작 화면이면 그 마지막 큐브를 탁자에 올린다), point=X:Y 는 누르지 않고 가리키기.
  * 시작 화면은 건너뛴다. 첫 지시가 title 이면 그대로 둔다. shot 은 화면 저장, quit 은 종료.
+ * film=초 는 그동안 모든 프레임을 저장한다. 깜빡임을 찾을 때 쓴다.
  * shot=초 는 다음 지시를 바로 이어 하면서 그만큼 뒤에 화면을 저장한다. 움직이는 도중을 찍을 때 쓴다.
  */
 class FPuzzleAutoPlay
@@ -77,6 +78,12 @@ private:
 				LateShots.RemoveAt(Index);
 			}
 		}
+		if (Film > 0)
+		{
+			Film -= DeltaTime;
+			FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Film_%04d.png"), Frame++), false, false);
+			return true;
+		}
 		Wait -= DeltaTime;
 		if (Wait > 0 || (bGrabbing ? Hand != HandTarget : !Cube->IsIdle()))
 		{
@@ -124,6 +131,10 @@ private:
 		{
 			LateShots.Add({FString::Printf(TEXT("AutoPlay_%02d.png"), Next), FCString::Atof(*Token.RightChop(5))});
 			Wait = 0;
+		}
+		else if (Token.StartsWith(TEXT("film=")))
+		{
+			Film = FCString::Atof(*Token.RightChop(5));
 		}
 		else if (Token == TEXT("quit"))
 		{
@@ -306,6 +317,8 @@ private:
 	TArray<FString> Tokens;
 	/** 나중에 저장할 화면의 이름과 남은 시간. */
 	TArray<TPair<FString, float>> LateShots;
+	float Film = 0;
+	int32 Frame = 0;
 	TWeakObjectPtr<UWorld> WeakWorld;
 	TArray<FKey> Held;
 	FString LastKeys;

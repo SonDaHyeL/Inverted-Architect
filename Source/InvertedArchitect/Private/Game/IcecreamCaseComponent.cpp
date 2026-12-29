@@ -89,10 +89,10 @@ void UIcecreamCaseComponent::Build(const TMap<FName, EPuzzleDir>& Faces, double 
 void UIcecreamCaseComponent::Animate(double DeltaSeconds, double Beat, double Open)
 {
 	const double Move = Grow(Open, 0.1, 0.9);
-	const double Way = Move * Beat;
+	const double Way = 0.5 * FlowBeats(Beat, Move);	// 바퀴와 길이 함께 느긋하게 흐른다.
 	for (int32 Index = 0; Index < Wheels.Num(); ++Index)
 	{
-		Wheels[Index]->SetRelativeRotation(FRotator(0, 0, -100.0 * Way));
+		Wheels[Index]->SetRelativeRotation(FRotator(0, 0, 100.0 * Way));	// 운전석(+y) 쪽으로 굴러간다.
 		Wheels[Index]->SetRelativeScale3D(FVector(1.0, 1.0, 1.0 - 0.03 * Move * FMath::Abs(FMath::Sin((Beat + 0.25 * Index) * UE_DOUBLE_PI))));
 	}
 	// 길의 하얀 줄이 뒤로 흘러간다. 끝에서는 작아져 사라진다.

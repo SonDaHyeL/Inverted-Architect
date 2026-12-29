@@ -186,10 +186,18 @@ void APuzzleCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 
 void APuzzleCameraPawn::SetShowcase(double Alpha, double Distance, double Height)
 {
-	const double Back = FMath::Min(Distance, WallDistance - Arm->TargetArmLength) * Alpha;
+	const double Room = WallDistance - Arm->TargetArmLength;
+	const double Back = FMath::Min(FMath::Min(Distance, Room) * Alpha + AsideBack, Room);
 	Arm->SetRelativeLocation(FVector(0, 0, Height * Alpha));
-	Camera->SetRelativeLocation(FVector(-Back, 0, 0));
+	const double HalfWidth = (Arm->TargetArmLength + Back) * FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * 0.5));
+	Camera->SetRelativeLocation(FVector(-Back, -HalfWidth * AsideShift, 0));
 	Camera->PostProcessSettings.DepthOfFieldFocalDistance = Arm->TargetArmLength + Back;
+}
+
+void APuzzleCameraPawn::SetAside(double Side, double Back)
+{
+	AsideShift = Side;
+	AsideBack = Back;
 }
 
 void APuzzleCameraPawn::StepBack(double Distance)

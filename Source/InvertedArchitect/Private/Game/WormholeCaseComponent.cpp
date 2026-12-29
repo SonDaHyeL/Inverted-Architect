@@ -185,12 +185,10 @@ void UWormholeCaseComponent::AnimateGalaxy(double DeltaSeconds, double Open)
 	Travelled = Open > 0 ? Travelled + DeltaSeconds : 0;
 	const double Swallow = IsExhibit() ? 0.0 : Grow(Open, 0.15, 0.6);
 	const double Arrive = IsExhibit() ? 0.0 : Grow(Open, 0.45, 0.55);
-	Dome->SetVisibility(Swallow > 0);
-	Dome->SetRelativeScale3D(FVector(FMath::Lerp(DomeStart, DomeRadius, FMath::Pow(Swallow, 3.0)) / 100.0));
+	SetSky(*Dome, Swallow > 0 ? FMath::Lerp(DomeStart, DomeRadius, FMath::Pow(Swallow, 3.0)) : 0.0);
 	// 바위섬은 탁자가 사라진 자리로 떠오른다.
-	Island->SetVisibility(Arrive > 0);
 	Island->SetRelativeLocation(FVector(0, 0, -IslandDepth - 260.0 * (1.0 - Arrive)));
-	Island->SetRelativeScale3D(FVector(0.2));	// 외장은 다섯 배로 저장한다.
+	SetScenery(*Island, Arrive > 0, 0.2);	// 외장은 다섯 배로 저장한다.
 	for (int32 Index = 0; Index < Drifters.Num(); ++Index)
 	{
 		USceneComponent* Drifter = Drifters[Index];

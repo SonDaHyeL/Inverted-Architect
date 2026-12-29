@@ -37,6 +37,9 @@ public:
 	/** 공방이 통째로 사라져 다른 곳이 되는 정도. 0보다 크면 탁자가 어둠 속으로 내려가고, 1이면 공방이 보이지 않는다. */
 	virtual double GetRoomAway(double Open) const { return 0; }
 
+	/** 큐브에서 퍼져 나와 방을 대신하는 하늘의 반지름. 카메라를 삼키면 그 바깥의 공방은 보이지 않는다. */
+	double GetSkyRadius() const { return SkyRadius; }
+
 	/** 진열장에 놓을 작은 모형으로 만든다. 방 전체를 쓰는 연출은 큐브 둘레로 줄이거나 뺀다. Build 다음에 부른다. */
 	void SetExhibit() { bExhibit = true; }
 	/** 조각의 +X가 앞, +Z가 위인 좌표를 큐브 기준으로 바꾼다. Build 다음에 쓴다. */
@@ -83,6 +86,12 @@ protected:
 	UStaticMeshComponent* AddProp(const TCHAR* Mesh, const FLinearColor& Color, const FPuzzleFinish& Finish);
 
 	bool IsExhibit() const { return bExhibit; }
+	/** 하늘을 Radius까지 펼친다. 0이면 아직 없다. */
+	void SetSky(UStaticMeshComponent& Dome, double Radius);
+	/** 방을 대신할 풍경을 보이거나 숨긴다. 외장이 붙는 동안 점만 하게 미리 그려 두어서, 처음 나타날 때 한 프레임이 까맣게 되지 않는다. */
+	void SetScenery(USceneComponent& Root, bool bShown, double Scale = 1.0);
+	/** 완성된 뒤로 움직인 박자 수. Move(0~1)만큼 서서히 빨라진다. Beat에 Move를 바로 곱하면 그동안 흐른 박자를 한꺼번에 따라잡느라 휙 돈다. */
+	double FlowBeats(double Beat, double Move);
 	/** 조각이 외장을 Turn만큼 돌렸을 때 들어가는 상자. */
 	FBox GetPieceBox(const UStaticMeshComponent& Piece, const FQuat& Turn) const;
 
@@ -98,6 +107,10 @@ private:
 	TArray<FPiece> Pieces;
 	FQuat LocalStanding = FQuat::Identity;
 	double ShownSteps = -1;
+	double SkyRadius = 0;
+	TSet<USceneComponent*> ShownScenery;
+	double Flowed = 0;
+	double LastBeat = 0;
 	bool bExhibit = false;
 
 	UPROPERTY()

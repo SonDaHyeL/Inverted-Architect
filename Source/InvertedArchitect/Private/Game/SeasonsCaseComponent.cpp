@@ -387,10 +387,9 @@ void USeasonsCaseComponent::Animate(double DeltaSeconds, double Beat, double Ope
 
 	const bool bOutside = Open > 0 && !IsExhibit();
 	const double Radius = FMath::Lerp(DomeStart, DomeRadius, FMath::Pow(Smooth(0.0, 0.62, Open), 3.0));
-	const double Under = bOutside ? Smooth(0.3, 0.8, Open) : 0.0;
-	Sky->SetVisibility(bOutside);
-	Sky->SetRelativeScale3D(FVector(Radius / 100.0));
-	Land->SetVisibility(Under > 0, true);
+	const double Under = bOutside ? Smooth(0.46, 0.9, Open) : 0.0;	// 하늘이 카메라를 삼킨 다음에 땅이 솟는다.
+	SetSky(*Sky, bOutside ? Radius : 0.0);
+	SetScenery(*Land, Under > 0);
 	Land->SetRelativeLocation(FVector(0, 0, -LandRise * (1.0 - Under)));
 	constexpr double Brightness[] = {11000.0, 6000.0, 5000.0};
 	for (int32 Index = 0; Index < Lights.Num(); ++Index)

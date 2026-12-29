@@ -19,6 +19,7 @@ public:
 	AWorkshopSet();
 
 	static constexpr float TableTop = -105.f;	// 탁자 윗면의 높이
+	static constexpr double ClearRadius = 520.0;	// 큐브에서 이만큼까지는 벽과 선반이 없다.
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -26,6 +27,10 @@ public:
 	void SetDim(double NewDim);
 	/** 탁자를 어둠 속으로 내린다. 1이면 공방 전체를 숨긴다. */
 	void SetAway(double NewAway);
+	/** 큐브에서 퍼져 나온 하늘의 맨 아래 높이. 탁자와 마루가 하늘을 뚫고 둥글게 비치지 않게 그 아래로 밀어 둔다. */
+	void PushDown(double NewSkyBottom);
+	/** 큐브에서 퍼져 나온 하늘이 카메라까지 삼켰는지. 남은 벽과 선반, 탁자가 하늘을 뚫고 보이지 않게 숨긴다. 불빛은 남는다. */
+	void SetSwallowed(bool bNewSwallowed);
 
 protected:
 	virtual void BeginPlay() override;
@@ -34,6 +39,9 @@ private:
 	/** 카메라가 탁자보다 내려가면 숨겨서 큐브 밑면이 보이게 한다. */
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Table;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Floor;
 
 	UPROPERTY()
 	TObjectPtr<USkyLightComponent> Sky;
@@ -46,6 +54,10 @@ private:
 
 	double Dim = 0;
 	double Away = 0;
+	double SkyBottom = 0;
+	bool bSwallowed = false;
+
+	void PlaceGround();
 
 	void BuildWall(int32 Side);
 	void FillShelf(USceneComponent* Wall, float Height, FRandomStream& Random);
