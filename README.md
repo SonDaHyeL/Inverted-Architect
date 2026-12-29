@@ -40,6 +40,14 @@ powershell -ExecutionPolicy Bypass -File Tools/UpdateCube.ps1 Box
 2. `UCubeDeviceComponent`를 물려받아 부품마다 깨어나는 장치를, `UCubeCaseComponent`를 물려받아 완성된 겉모습을 만든다.
 3. `Source/InvertedArchitect/Private/Game/PuzzleCube.cpp`의 목록에 넣으면 진열장에서 `Theme`의 선반에 놓인다. 한 단에는 여섯 개까지 들어가고, 완성품의 크기는 외장의 조각에 맞춰 정해진다. `PuzzleTests.cpp`의 `AllStages`에도 정답과 함께 넣는다.
 
+## 번역 고치기
+
+화면의 글자는 코드에 한국어로 쓰고(`LOCTEXT`), 영어는 `Content/Localization/Game/en/Game.po`의 `msgstr`에 쓴다. 코드의 한국어를 고치거나 더하면 영어도 다시 써야 한다. 에디터를 닫고 아래를 실행하면 새 글자가 `Game.po`에 나타나고, 번역을 채운 뒤 한 번 더 실행하면 게임에 들어간다.
+
+```powershell
+& "C:\Program Files\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\InvertedArchitect.uproject" -run=GatherText -config=Config/Localization/Game.ini -unattended
+```
+
 ## 배포판 만들기
 
 언리얼 에디터를 닫고 실행하면 `Packaged/InvertedArchitect-버전-Windows.zip`이 생긴다. 버전은 `Config/DefaultGame.ini`의 `ProjectVersion`이다.

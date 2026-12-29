@@ -155,12 +155,12 @@ public:
 	/** 퍼즐을 풀 때 큐브 전체가 보이는 카메라 거리. */
 	double GetPlayDistance() const;
 
-	void SetVolume(float NewVolume);
+	void SetVolume(float Music, float Effect);
 	/** 곧 다른 큐브로 바뀔 때 노래를 서서히 줄인다. */
 	void FadeMusicAway() const;
 	/** 음악이 비어 있는 동안 메트로놈을 들려줄지. */
 	void SetTicking(bool bTicking) const;
-	/** 바꾼 소리 크기를 들려준다. */
+	/** 바꾼 효과음 크기를 들려준다. */
 	void PlayVolumeSample() const { PlayEffect(GetSounds().Lock); }
 
 	FText GetNotice() const;
@@ -434,7 +434,8 @@ private:
 	/** 구멍이 있는 부품의 인덱스. */
 	TArray<int32> SlotParts;
 
-	float Volume = 1.f;
+	float MusicVolume = 1.f;
+	float EffectVolume = 1.f;
 	bool bBiasPreview = false;
 	FText Notice;
 	double NoticeUntil = 0;

@@ -80,13 +80,27 @@ private:
 	void Quit();
 	void Undo();
 	void ResetPhase();
-	void SetVolume(float NewVolume);
+	void SetMusicVolume(float NewVolume);
+	void SetEffectVolume(float NewVolume);
 	/** 다음에 켰을 때도 같은 크기로 들리게 저장한다. */
 	void SaveVolume();
+	void SaveEffectVolume();
 	void ToggleGoals();
 	bool IsFullscreen() const;
 	/** 전체 화면과 창 모드를 오가고, 다음에 켰을 때도 유지되게 저장한다. */
 	void ToggleFullscreen();
+	/** 그래픽 품질. 0은 낮음, 1은 보통, 2는 높음이다. */
+	int32 GetQuality() const;
+	/** 다음 품질로 바꾸고 저장한다. 높음 다음은 낮음이다. */
+	void NextQuality();
+	/** 품질에 맞게 그리는 해상도를 줄인다. 저장되지 않는 값이라 켤 때마다 부른다. */
+	void ApplyRenderLimit() const;
+	/** 1초에 그리는 장면 수의 제한. 0이면 모니터에 맞춘다. */
+	int32 GetFrameLimit() const;
+	void NextFrameLimit();
+	/** 한국어와 영어를 오가고 저장한다. */
+	void ToggleLanguage();
+	void ApplyLanguage() const;
 
 	void ShowHint();
 	/** 이 수를 어디로 돌려야 하는지 기울여 보여준다. 지금 할 수 없는 수면 false. */
@@ -179,7 +193,9 @@ private:
 	int32 SavedRows = 1;
 	bool bPretending = false;	// 완성한 척하는 동안에는 저장하지 않는다.
 	EPuzzleScreen Screen{};	// 시작 화면부터
-	float Volume = 0.8f;
+	FString Language;	// "ko"나 "en"
+	float MusicVolume = 0.8f;
+	float EffectVolume = 0.8f;
 	/** 단계마다 나오는 설명글을 보일지. 저장된다. */
 	bool bShowGoals = true;
 	bool bSettingsOpen = false;

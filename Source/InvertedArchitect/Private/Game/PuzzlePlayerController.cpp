@@ -10,7 +10,12 @@
 #include "Game/ShelfSet.h"
 #include "Game/WorkshopSet.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "Internationalization/Culture.h"
+#include "Internationalization/Internationalization.h"
+#include "Internationalization/TextLocalizationManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetInternationalizationLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Sound/SoundBase.h"
@@ -22,8 +27,11 @@
 namespace
 {
 	const TCHAR* SettingsSection = TEXT("InvertedArchitect.Settings");
-	const TCHAR* VolumeKey = TEXT("Volume");
+	const TCHAR* OldVolumeKey = TEXT("Volume");	// 음악과 효과음을 나누기 전에 저장한 크기
+	const TCHAR* MusicVolumeKey = TEXT("MusicVolume");
+	const TCHAR* EffectVolumeKey = TEXT("EffectVolume");
 	const TCHAR* ShowGoalsKey = TEXT("ShowGoals");
+	const TCHAR* LanguageKey = TEXT("Language");
 	const TCHAR* OpenRowsKey = TEXT("OpenShelves");
 	constexpr double ShowcaseSpeed = 10.0;
 	constexpr float FadeSeconds = 0.3f;
@@ -39,6 +47,12 @@ namespace
 	{
 		return FString(TEXT("Done.")) + GetPuzzleCubes()[Index].Key;
 	}
+
+	// 고를 수 있는 프레임 제한. 0은 제한 없이 모니터의 주사율에 맞춘다.
+	constexpr int32 FrameLimits[] = {30, 60, 120, 0};
+
+	// 품질마다 그리는 해상도의 한계(16:9 화면의 세로 줄 수). 0이면 엔진이 화면 크기에 맞춰 정한 대로 둔다.
+	constexpr float MaxRenderLines[] = {600.f, 720.f, 0.f};
 
 	constexpr double ShowcasePitch = -12.0;
 	constexpr double WindowRatio = 0.75;		// 창 모드의 크기. 모니터에 들어가는 16:9의 비율.
@@ -85,9 +99,21 @@ void APuzzlePlayerController::BeginPlay()
 	Mode.SetHideCursorDuringCapture(false);	// 잡고 끄는 손이 계속 보여야 한다.
 	SetInputMode(Mode);
 
-	GConfig->GetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
-	SetVolume(Volume);
+	GConfig->GetFloat(SettingsSection, OldVolumeKey, MusicVolume, GGameUserSettingsIni);
+	EffectVolume = MusicVolume;
+	GConfig->GetFloat(SettingsSection, MusicVolumeKey, MusicVolume, GGameUserSettingsIni);
+	GConfig->GetFloat(SettingsSection, EffectVolumeKey, EffectVolume, GGameUserSettingsIni);
+	SetMusicVolume(MusicVolume);
+	SetEffectVolume(EffectVolume);
 	GConfig->GetBool(SettingsSection, ShowGoalsKey, bShowGoals, GGameUserSettingsIni);
+	ApplyRenderLimit();
+	// 고른 적이 없으면 컴퓨터의 언어를 따르고, 번역이 없는 언어면 영어로 보여준다.
+	// 에디터의 글자는 영어로 둘 때가 많아, 에디터 안에서는 에디터의 언어 대신 컴퓨터의 언어를 본다.
+	const FInternationalization& International = FInternationalization::Get();
+	const FCultureRef Preferred = GIsEditor ? International.GetDefaultLanguage() : International.GetCurrentLanguage();
+	Language = Preferred->GetTwoLetterISOLanguageName() == TEXT("ko") ? TEXT("ko") : TEXT("en");
+	GConfig->GetString(SettingsSection, LanguageKey, Language, GGameUserSettingsIni);
+	ApplyLanguage();
 
 	TArray<FText> CubeNames;
 	TArray<int32> CubeGroups;
@@ -129,10 +155,15 @@ void APuzzlePlayerController::BeginPlay()
 		.CanReset(SessionState(&FPuzzleSession::CanResetPhase))
 		.IsCleared(SessionState(&FPuzzleSession::IsCleared))
 		.IsFinaleDone_Lambda([this] { return Cube && Cube->IsFinaleDone(); })
-		.Volume_Lambda([this] { return Volume; })
+		.MusicVolume_Lambda([this] { return MusicVolume; })
+		.EffectVolume_Lambda([this] { return EffectVolume; })
 		.IsFullscreen_UObject(this, &APuzzlePlayerController::IsFullscreen)
 		.CanChangeWindow(!GIsEditor)
 		.OnToggleFullscreen_UObject(this, &APuzzlePlayerController::ToggleFullscreen)
+		.Quality_UObject(this, &APuzzlePlayerController::GetQuality)
+		.OnNextQuality_UObject(this, &APuzzlePlayerController::NextQuality)
+		.FrameLimit_UObject(this, &APuzzlePlayerController::GetFrameLimit)
+		.OnNextFrameLimit_UObject(this, &APuzzlePlayerController::NextFrameLimit)
 		.IsSettingsOpen_Lambda([this] { return bSettingsOpen; })
 		.OnSettings_Lambda([this] { bSettingsOpen = true; })
 		.OnCloseSettings_Lambda([this] { bSettingsOpen = false; })
@@ -165,8 +196,11 @@ void APuzzlePlayerController::BeginPlay()
 		.OnSolve_Lambda([this] { ToggleSolve(IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift)); })
 		.OnUndo_UObject(this, &APuzzlePlayerController::Undo)
 		.OnReset_UObject(this, &APuzzlePlayerController::ResetPhase)
-		.OnVolumeChanged_UObject(this, &APuzzlePlayerController::SetVolume)
-		.OnVolumeCommitted_UObject(this, &APuzzlePlayerController::SaveVolume);
+		.OnMusicVolumeChanged_UObject(this, &APuzzlePlayerController::SetMusicVolume)
+		.OnMusicVolumeCommitted_UObject(this, &APuzzlePlayerController::SaveVolume)
+		.OnEffectVolumeChanged_UObject(this, &APuzzlePlayerController::SetEffectVolume)
+		.OnEffectVolumeCommitted_UObject(this, &APuzzlePlayerController::SaveEffectVolume)
+		.OnToggleLanguage_UObject(this, &APuzzlePlayerController::ToggleLanguage);
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
 	{
 		Viewport->AddViewportWidgetContent(Hud.ToSharedRef());
@@ -484,7 +518,7 @@ void APuzzlePlayerController::ChangeCube(int32 Index)
 	Cube = GetWorld()->SpawnActorDeferred<AGravityCubeManager>(AGravityCubeManager::StaticClass(), FTransform::Identity);
 	Cube->SetCubeIndex(Index);
 	Cube->FinishSpawning(FTransform::Identity);
-	Cube->SetVolume(Volume);
+	Cube->SetVolume(MusicVolume, EffectVolume);
 	if (APuzzleCameraPawn* CameraPawn = GetPawn<APuzzleCameraPawn>())
 	{
 		CameraPawn->StepBack(Cube->GetPlayDistance() - OldDistance);	// 긴 큐브는 더 물러나서 본다. 휠로 맞춘 만큼은 남는다.
@@ -535,7 +569,7 @@ void APuzzlePlayerController::SaveOpenRows()
 
 void APuzzlePlayerController::PlayUiSound(EPuzzleUiSound Sound) const
 {
-	UGameplayStatics::PlaySound2D(this, UiSounds[static_cast<int32>(Sound)], Volume);
+	UGameplayStatics::PlaySound2D(this, UiSounds[static_cast<int32>(Sound)], EffectVolume);
 }
 
 void APuzzlePlayerController::PlayNextCube()
@@ -750,21 +784,57 @@ void APuzzlePlayerController::ResetPhase()
 	Cube->RequestReset();
 }
 
-void APuzzlePlayerController::SetVolume(float NewVolume)
+void APuzzlePlayerController::SetMusicVolume(float NewVolume)
 {
-	Volume = FMath::Clamp(NewVolume, 0.f, 1.f);
-	Shelf->SetVolume(Volume);
+	MusicVolume = FMath::Clamp(NewVolume, 0.f, 1.f);
 	if (Cube)
 	{
-		Cube->SetVolume(Volume);
+		Cube->SetVolume(MusicVolume, EffectVolume);
+	}
+}
+
+void APuzzlePlayerController::SetEffectVolume(float NewVolume)
+{
+	EffectVolume = FMath::Clamp(NewVolume, 0.f, 1.f);
+	Shelf->SetVolume(EffectVolume);
+	if (Cube)
+	{
+		Cube->SetVolume(MusicVolume, EffectVolume);
 	}
 }
 
 void APuzzlePlayerController::SaveVolume()
 {
-	GConfig->SetFloat(SettingsSection, VolumeKey, Volume, GGameUserSettingsIni);
+	GConfig->SetFloat(SettingsSection, MusicVolumeKey, MusicVolume, GGameUserSettingsIni);
+	GConfig->SetFloat(SettingsSection, EffectVolumeKey, EffectVolume, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void APuzzlePlayerController::SaveEffectVolume()
+{
+	SaveVolume();
 	Cube->PlayVolumeSample();
+}
+
+void APuzzlePlayerController::ToggleLanguage()
+{
+	Language = Language == TEXT("ko") ? TEXT("en") : TEXT("ko");
+	GConfig->SetString(SettingsSection, LanguageKey, *Language, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	ApplyLanguage();
+}
+
+void APuzzlePlayerController::ApplyLanguage() const
+{
+#if WITH_EDITOR
+	if (GIsEditor)
+	{
+		// 에디터 안에서 언어를 바꾸면 게임이 아니라 에디터의 글자가 바뀐다. 플레이를 멈추면 에디터가 되돌린다.
+		FTextLocalizationManager::Get().EnableGameLocalizationPreview(Language);
+		return;
+	}
+#endif
+	UKismetInternationalizationLibrary::SetCurrentLanguageAndLocale(Language, true);
 }
 
 void APuzzlePlayerController::ToggleGoals()
@@ -798,6 +868,54 @@ void APuzzlePlayerController::ToggleFullscreen()
 	}
 	Settings->ApplyResolutionSettings(false);
 	Settings->ConfirmVideoMode();
+	Settings->SaveSettings();
+}
+
+int32 APuzzlePlayerController::GetQuality() const
+{
+	// 세 품질은 전역 조명의 단계가 서로 다르다.
+	return FMath::Clamp(GEngine->GetGameUserSettings()->GetGlobalIlluminationQuality() - 1, 0, 2);
+}
+
+void APuzzlePlayerController::NextQuality()
+{
+	const int32 Quality = (GetQuality() + 1) % 3;
+	UGameUserSettings* Settings = GEngine->GetGameUserSettings();
+	Settings->SetOverallScalabilityLevel(Quality + 1);
+	// 텍스처와 그림자는 가벼운 편이고, 단계를 낮추면 로고가 흐려지거나 그림자가 깨질 수 있어 덜 낮춘다.
+	Settings->SetTextureQuality(3);
+	Settings->SetShadowQuality(FMath::Max(Quality + 1, 2));
+	// 0이면 엔진이 화면 크기에 맞는 해상도를 고른다. 다른 값을 한 번 쓰면 엔진이 0으로 되돌리지 못하므로,
+	// 품질마다 다른 비율은 ApplyRenderLimit에서 정한다.
+	Settings->SetResolutionScaleValueEx(0.f);
+	Settings->ApplyNonResolutionSettings();
+	Settings->SaveSettings();
+	ApplyRenderLimit();
+}
+
+void APuzzlePlayerController::ApplyRenderLimit() const
+{
+	if (GIsEditor)
+	{
+		return;	// 에디터의 화면까지 바꾸지 않는다.
+	}
+	if (IConsoleVariable* Limit = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage.MaxResolution")))
+	{
+		Limit->Set(MaxRenderLines[GetQuality()], ECVF_SetByGameSetting);
+	}
+}
+
+int32 APuzzlePlayerController::GetFrameLimit() const
+{
+	return FMath::RoundToInt32(GEngine->GetGameUserSettings()->GetFrameRateLimit());
+}
+
+void APuzzlePlayerController::NextFrameLimit()
+{
+	const int32 Next = (MakeArrayView(FrameLimits).Find(GetFrameLimit()) + 1) % UE_ARRAY_COUNT(FrameLimits);
+	UGameUserSettings* Settings = GEngine->GetGameUserSettings();
+	Settings->SetFrameRateLimit(FrameLimits[Next]);
+	Settings->ApplyNonResolutionSettings();
 	Settings->SaveSettings();
 }
 

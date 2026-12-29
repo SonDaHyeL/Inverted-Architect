@@ -27,7 +27,8 @@ namespace
 void AGravityCubeManager::SetExhibit(double Yaw, const FVector& FrontDirection)
 {
 	bExhibit = true;
-	Volume = 0;
+	MusicVolume = 0;
+	EffectVolume = 0;
 	ExhibitYaw = Yaw;
 	ExhibitFront = FrontDirection;
 }

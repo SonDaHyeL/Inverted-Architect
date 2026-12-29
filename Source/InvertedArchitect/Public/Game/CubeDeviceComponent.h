@@ -45,7 +45,8 @@ public:
 
 	/** 깨우거나 다시 재운다. 첫 장치가 깨어날 때 음악이 처음부터 시작한다. */
 	void SetAwake(int32 Mechanism, bool bAwake);
-	void SetVolume(float NewVolume) { Volume = NewVolume; }
+	/** Music은 노래와 메트로놈, Effect는 완성할 때의 종소리에 쓴다. */
+	void SetVolume(float Music, float Effect) { Volume = Music; EffectVolume = Effect; }
 	/** 움직이기만 하고 소리를 내지 않는다. 등록하기 전에만 부른다. */
 	void SetSilent() { bSilent = true; }
 	/** 이 큐브를 떠날 때 노래를 서서히 줄인다. 그 뒤로는 다시 틀지 않는다. */
@@ -143,6 +144,7 @@ private:
 	bool bSilent = false;
 	bool bSoftStart = false;
 	float Volume = 1.f;
+	float EffectVolume = 1.f;
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UStaticMesh>> Pieces;

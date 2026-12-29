@@ -15,6 +15,7 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -107,13 +108,6 @@ TSharedRef<STextBlock> SPuzzleScreen::MakeText(const TAttribute<FText>& Text, in
 		.ShadowOffset(FVector2D(1, 1))
 		.Visibility(EVisibility::HitTestInvisible);
 }
-TSharedRef<SWidget> SPuzzleScreen::MakeVolumeText(const FArguments& Args, int32 Size)
-{
-	return MakeText(TAttribute<FText>::CreateLambda([Volume = Args._Volume]
-	{
-		return FText::Format(LOCTEXT("Volume", "소리 크기  {0}"), FText::AsPercent(Volume.Get()));
-	}), Size, Cream);
-}
 TSharedRef<SButton> SPuzzleScreen::MakeButton(const TAttribute<FText>& Text, int32 Size, const FSimpleDelegate& Action, const TAttribute<bool>& Enabled, EPuzzleUiSound Sound)
 {
 	return SNew(SButton)
@@ -148,15 +142,34 @@ TSharedRef<SWidget> SPuzzleScreen::OnPanel(const TSharedRef<SWidget>& Content, c
 		.Padding(Inside + FMargin(FrameEdge))[Content];
 }
 
-TSharedRef<SWidget> SPuzzleScreen::MakeWindowButton(const FArguments& Args, int32 Size)
+TSharedRef<SWidget> SPuzzleScreen::MakeWindowButtons(const FArguments& Args, int32 Size)
 {
 	return SNew(SBox)
 		.Visibility(Args._CanChangeWindow ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed)
 		[
-			MakeButton(TAttribute<FText>::CreateLambda([IsFullscreen = Args._IsFullscreen]
-			{
-				return IsFullscreen.Get() ? LOCTEXT("Fullscreen", "화면  전체 화면") : LOCTEXT("Windowed", "화면  창 모드");
-			}), Size, Args._OnToggleFullscreen)
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				MakeButton(TAttribute<FText>::CreateLambda([IsFullscreen = Args._IsFullscreen]
+				{
+					return IsFullscreen.Get() ? LOCTEXT("Fullscreen", "화면  전체 화면") : LOCTEXT("Windowed", "화면  창 모드");
+				}), Size, Args._OnToggleFullscreen)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)
+			[
+				MakeButton(TAttribute<FText>::CreateLambda([Quality = Args._Quality]
+				{
+					const FText Names[] = {LOCTEXT("QualityLow", "낮음"), LOCTEXT("QualityMedium", "보통"), LOCTEXT("QualityHigh", "높음")};
+					return FText::Format(LOCTEXT("Quality", "그래픽 품질  {0}"), Names[Quality.Get()]);
+				}), Size, Args._OnNextQuality)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				MakeButton(TAttribute<FText>::CreateLambda([FrameLimit = Args._FrameLimit]
+				{
+					return FrameLimit.Get() > 0 ? FText::Format(LOCTEXT("FrameLimit", "프레임 제한  {0}"), FrameLimit.Get()) : LOCTEXT("NoFrameLimit", "프레임 제한  모니터에 맞춤");
+				}), Size, Args._OnNextFrameLimit)
+			]
 		];
 }
 
@@ -208,7 +221,14 @@ TSharedRef<SWidget> SPuzzleScreen::MakeSign(int32 Group, const FText& Name, TFun
 			.Image(&ArtBrushes[FMath::Min<int32>(FirstMark + Group, NumArt - 1)])
 			.ColorAndOpacity(MarkColor)
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 63, 0, 0)[MakeText(Name, 20, Cream, TEXT("Title"))]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 63, 0, 0)
+		[
+			// 영어 이름은 길어서, 판보다 넓으면 줄인다.
+			SNew(SBox).MaxDesiredWidth(100).HeightOverride(30)
+			[
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)[MakeText(Name, 20, Cream, TEXT("Title"))]
+			]
+		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 100, 0, 0)
 		[
 			MakeText(TAttribute<FText>::CreateLambda([Count]
@@ -245,17 +265,25 @@ TSharedRef<SWidget> SPuzzleScreen::MakeResetButton(const FArguments& Args)
 		];
 }
 
-TSharedRef<SWidget> SPuzzleScreen::MakeVolumeSlider(const FArguments& Args)
+TSharedRef<SWidget> SPuzzleScreen::MakeVolume(const FText& Label, const TAttribute<float>& Volume, const TDelegate<void(float)>& OnChanged, const FSimpleDelegate& OnCommitted)
 {
-	return SNew(SSlider)
-		.Style(&SliderStyle)
-		.IsFocusable(false)
-		.Cursor(EMouseCursor::Hand)
-		.SliderBarColor(Brass * 0.6f)
-		.SliderHandleColor(FLinearColor::White)
-		.Value(Args._Volume)
-		.OnValueChanged(Args._OnVolumeChanged)
-		.OnMouseCaptureEnd(Args._OnVolumeCommitted);
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+		[
+			MakeText(TAttribute<FText>::CreateLambda([Label, Volume] { return FText::Format(Label, FText::AsPercent(Volume.Get())); }), 16, Cream)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SSlider)
+			.Style(&SliderStyle)
+			.IsFocusable(false)
+			.Cursor(EMouseCursor::Hand)
+			.SliderBarColor(Brass * 0.6f)
+			.SliderHandleColor(FLinearColor::White)
+			.Value(Volume)
+			.OnValueChanged(OnChanged)
+			.OnMouseCaptureEnd(OnCommitted)
+		];
 }
 
 void SPuzzleScreen::Construct(const FArguments& Args)
@@ -286,6 +314,8 @@ void SPuzzleScreen::Construct(const FArguments& Args)
 
 TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 {
+	const TSharedRef<STextBlock> GoalText = MakeText(Args._GoalText, 18, Cream);
+	GoalText->SetWrapTextAt(900.f);	// 영어 설명글은 길어서 두 줄이 되기도 한다.
 	const TAttribute<bool> IsCleared = Args._IsCleared;
 	const TAttribute<bool> IsFinaleDone = Args._IsFinaleDone;
 	const TAttribute<bool> HasNextCube = Args._HasNextCube;
@@ -375,7 +405,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 				[
 					SNew(SBox)
 					.Visibility(ShowWhen([Goal = Args._GoalText] { return !Goal.Get().IsEmpty(); }))
-					[MakeText(Args._GoalText, 18, Cream)]
+					[GoalText]
 				])
 			]
 			// 푸는 동안의 알림은 설명글을 가리지 않게 그 아래에 붙인다.
@@ -666,8 +696,18 @@ TSharedRef<SWidget> SPuzzleScreen::MakeSettingsLayer(const FArguments& Args)
 				[
 					SNew(SImage).Image(&ArtBrushes[Rule]).Visibility(EVisibility::HitTestInvisible)
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)[MakeVolumeText(Args, 16)]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 24)[MakeVolumeSlider(Args)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 14)
+				[
+					MakeVolume(LOCTEXT("MusicVolume", "음악  {0}"), Args._MusicVolume, Args._OnMusicVolumeChanged, Args._OnMusicVolumeCommitted)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 24)
+				[
+					MakeVolume(LOCTEXT("EffectVolume", "효과음  {0}"), Args._EffectVolume, Args._OnEffectVolumeChanged, Args._OnEffectVolumeCommitted)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
+				[
+					MakeButton(LOCTEXT("Language", "언어  한국어"), 16, Args._OnToggleLanguage)
+				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
 				[
 					MakeButton(TAttribute<FText>::CreateLambda([AreGoalsShown = Args._AreGoalsShown]
@@ -675,7 +715,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakeSettingsLayer(const FArguments& Args)
 						return AreGoalsShown.Get() ? LOCTEXT("GoalsOn", "단계 설명글  켜짐") : LOCTEXT("GoalsOff", "단계 설명글  꺼짐");
 					}), 16, Args._OnToggleGoals)
 				]
-				+ SVerticalBox::Slot().AutoHeight()[MakeWindowButton(Args, 16)]
+				+ SVerticalBox::Slot().AutoHeight()[MakeWindowButtons(Args, 16)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 26, 0, 0)
 				[
 					MakeButton(LOCTEXT("CloseSettings", "돌아가기 (Esc)"), 19, Args._OnCloseSettings, true, EPuzzleUiSound::Back)
