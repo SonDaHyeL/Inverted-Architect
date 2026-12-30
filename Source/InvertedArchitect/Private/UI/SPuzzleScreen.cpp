@@ -357,12 +357,12 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 		];
 	}
 
-	const auto MakeNotice = [this, Notice](const TAttribute<bool>& IsShown)
+	const auto MakeNotice = [this, Notice](const TAttribute<bool>& IsShown, float Right = 0.f)
 	{
 		return SNew(SBorder)
 			.Visibility_Lambda([Notice, IsShown] { return Notice.Get().IsEmpty() || !IsShown.Get() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 			.BorderImage(&ArtBrushes[Button])
-			.Padding(FMargin(28, 12))
+			.Padding(FMargin(28 + Right, 9, 28 - Right, 15))	// 글자는 줄의 아래쪽에 놓이므로 그만큼 올려야 가운데로 보인다.
 			[MakeText(Notice, 18, Cream)];
 	};
 
@@ -413,7 +413,7 @@ TSharedRef<SWidget> SPuzzleScreen::MakePlayingLayer(const FArguments& Args)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24, 110)
 		[
-			MakeNotice(IsCleared)
+			MakeNotice(IsCleared, 2.f)	// 느낌표 뒤의 빈 폭만큼 오른쪽으로 민다.
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(PanelGap)
 		[

@@ -97,7 +97,7 @@ class Mesh {
 		const f = a => a.map(x => x.toFixed(4)).join(' ');
 		let s = 'o ' + this.name + '\n';
 		for (const [p] of this.v) s += 'v ' + f(p) + '\n';
-		for (const [p] of this.v) s += 'vt ' + f((this.v.uv ?? (q => [(q[0] + 50) / 100, (q[1] + 50) / 100]))(p)) + '\n';
+		for (const [p] of this.v) s += 'vt ' + f((this.v.uv ?? (() => [0, 0]))(p)) + '\n';	// 물 말고는 무늬 좌표를 쓰지 않는다. 비워 두면 용량이 크게 준다.
 		for (const [, n] of this.v) s += 'vn ' + f(n) + '\n';
 		for (let i = 1; i < this.v.length; i += 3) s += `f ${i}/${i}/${i} ${i + 1}/${i + 1}/${i + 1} ${i + 2}/${i + 2}/${i + 2}\n`;
 		fs.writeFileSync(`${Mesh.out}/${this.name}.obj`, s);

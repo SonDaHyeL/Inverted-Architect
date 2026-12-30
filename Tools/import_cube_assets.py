@@ -18,6 +18,9 @@ def import_all(pattern, destination):
     return [os.path.splitext(os.path.basename(t.get_editor_property('filename')))[0] for t in tasks]
 
 
+# 비치거나 빛나는 재질과 물은 나나이트로 그리지 못해 예비 모델이 그대로 보인다.
+SEE_THROUGH = ('SM_Ball', '_CaseBubble', '_JellyBell', '_CaseBowl', '_CaseRim', '_CaseGlass', '_CaseGlobe', '_Halo', '_CometTrail', 'Beam', 'SM_Water', 'Stream', '_CaseFall', '_SeaDome', '_SkyStars', '_SkyLines')
+
 for name in import_all('Meshes/*.obj', '/Game/Meshes'):
     mesh = U.load_asset('/Game/Meshes/' + name)
     box = mesh.get_bounding_box()
@@ -26,6 +29,12 @@ for name in import_all('Meshes/*.obj', '/Game/Meshes'):
         # 정점을 굽이치게 하거나 방보다 커서 나나이트를 쓰지 않는다.
         nanite = mesh.get_editor_property('nanite_settings')
         nanite.set_editor_property('enabled', False)
+        mesh.set_editor_property('nanite_settings', nanite)
+    elif not name.endswith(SEE_THROUGH):
+        # 예비 모델은 빛 계산에만 쓰이므로 더 단순하게 해서 용량을 줄인다.
+        nanite = mesh.get_editor_property('nanite_settings')
+        nanite.set_editor_property('fallback_target', U.NaniteFallbackTarget.RELATIVE_ERROR)
+        nanite.set_editor_property('fallback_relative_error', 3.0)
         mesh.set_editor_property('nanite_settings', nanite)
     U.EditorAssetLibrary.save_loaded_asset(mesh)
 
