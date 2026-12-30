@@ -91,7 +91,7 @@ quarter(make('CaseSpring'), border[1], border[0], 3.4, (x, y) => 0.9 * wave(x, y
 quarter(make('CaseSummer'), border[2], border[1], 3.8, (x, y) => 1.1 * wave(x, y, 0.1, 2)).scaled(S).save();
 quarter(make('CaseAutumn'), r => border[3](r), r => border[2](r) + 360, 3.4, (x, y) => 0.9 * wave(x, y, 0.12, 3)).scaled(S).save();
 quarter(make('CaseWinter'), border[4], border[3], 5.2, (x, y) => 1.7 * wave(x, y, 0.1, 0.4)).scaled(S).save();
-m = make('CaseStream'); surface(m, (u, v) => { const r = 2 + 64.6 * clamp(u), a = border[0](r) - 3 + (border[4](r) - border[0](r) + 6) * clamp(v); return [...polar(r, a), FLOOR + 0.1 + 0.25 * Math.sin(r * 0.5 + v * 3)]; }, 60, 10); m.v.uv = ([x, y]) => [Math.hypot(x, y) / S / 66, clamp((Math.atan2(y, x) / rad + 20) / 40)]; m.scaled(S).save();
+m = make('CaseStream'); surface(m, (u, v) => { const r = 2 + 64.6 * clamp(u), a = border[0](r) - 3 + (border[4](r) - border[0](r) + 6) * clamp(v); return [...polar(r, a), FLOOR + 0.1 + 0.25 * Math.sin(r * 0.5 + v * 3)]; }, 60, 10); m.scaled(S); m.v.uv = ([x, y]) => [(x + 50) / 100, (y + 50) / 100]; m.save();
 m = make('CaseStones'); for (const [r, a, k] of [[30, -14, 3.4], [47, 11, 3], [58, -13, 4], [18, 12, 2.4]]) blob(m, [...polar(r, a), FLOOR + 1.4], [k, k * 0.85, k * 0.7], 20); m.scaled(S).save();
 
 // 큐브를 감싸 오르는 나무 네 그루. 뿌리가 갈라진 밑동에서 휘어 올라 큐브 위로 모인다. 도는 큐브에 닿지 않게 옆에서는 반지름 50 밖에 있다.

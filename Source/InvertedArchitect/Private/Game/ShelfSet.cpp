@@ -504,6 +504,7 @@ void AShelfSet::UpdateItem(int32 Index, float DeltaSeconds)
 	}
 	const float Goal = Hovered == Index ? 1.f : 0.f;
 	const bool bMoving = Item.Hover != Goal || Goal > 0;
+	Exhibit->SetExhibitLively(bMoving);
 	Item.Hover = FMath::FInterpTo(Item.Hover, Goal, DeltaSeconds, HoverSpeed);
 	if (FMath::Abs(Item.Hover - Goal) < 0.002f)
 	{

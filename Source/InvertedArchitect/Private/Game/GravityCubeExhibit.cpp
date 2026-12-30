@@ -22,6 +22,7 @@ namespace
 	constexpr float ExhibitGray = 0.58f;	// 풀지 않은 모형에서 색을 빼는 정도
 	constexpr float ExhibitDim = 0.85f;
 	constexpr float ExhibitSpeed = 1.7f;	// 모형이 조립되는 빠르기
+	constexpr float RestSeconds = 0.03f;	// 쉬는 모형이 움직이는 간격. 60프레임에서 두 프레임에 한 번이 되도록 1/30초보다 조금 짧다.
 }
 
 void AGravityCubeManager::SetExhibit(double Yaw, const FVector& FrontDirection)
@@ -51,6 +52,7 @@ void AGravityCubeManager::FinishExhibit(bool bAssemble)
 	ClearStart = 0;
 	ClearTime = bAssemble ? 0.01f : GetClearFinaleTime() + OpenSeconds;
 	Settling = ExhibitSettle;
+	RestDelta = FMath::Frac(CubeIndex * 0.618f) * RestSeconds;	// 모형마다 어긋나게 해서 한 프레임에 몰리지 않게 한다.
 	SetExhibitActive(true);
 }
 
@@ -89,8 +91,17 @@ void AGravityCubeManager::TickExhibit(float DeltaSeconds)
 			SetExhibitActive(false);
 			return;
 		}
-		Case->Animate(DeltaSeconds, Device->GetBeat(), Open);
+		// 서른 개를 매 프레임 움직이면 무거우므로, 눈길이 간 것만 매번 움직이고 나머지는 서로 어긋나게 조금씩 쉰다.
+		Device->SetComponentTickEnabled(false);
+		RestDelta += DeltaSeconds;
+		if (!bLively && RestDelta < RestSeconds)
+		{
+			return;
+		}
+		Device->TickComponent(RestDelta, LEVELTICK_All, &Device->PrimaryComponentTick);
+		Case->Animate(RestDelta, Device->GetBeat(), Open);
 		CubeRoot->SetRelativeRotation(Standing * Case->GetCubeTumble());
+		RestDelta = 0;
 		return;
 	}
 	else

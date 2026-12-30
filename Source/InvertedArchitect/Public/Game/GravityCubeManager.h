@@ -106,6 +106,8 @@ public:
 	void FinishExhibit(bool bAssemble);
 	/** 모형이 보이는 동안에만 움직인다. */
 	void SetExhibitActive(bool bActive);
+	/** 눈길이 간 모형은 매 프레임 움직인다. */
+	void SetExhibitLively(bool bNewLively) { bLively = bNewLively; }
 	/** 풀지 않은 모습과 완성품이 들어가는 상자. 액터가 원점이다. */
 	FBox GetExhibitBox(bool bFinished) const;
 	/** 완성품으로 바뀐 정도. */
@@ -312,6 +314,9 @@ private:
 	FBox FinishedBox = FBox(ForceInit);
 	/** 모형이 자리를 잡을 때까지 남은 시간. 지나면 완성품의 움직이는 부분만 진행한다. */
 	float Settling = 0;
+	/** 쉬는 동안 밀린 시간 */
+	float RestDelta = 0;
+	bool bLively = false;
 
 	/** 잿빛으로 바꾼 재질의 값. 다른 곳에서 색을 다시 칠하면 Shown과 달라진다. */
 	struct FFadedColor
